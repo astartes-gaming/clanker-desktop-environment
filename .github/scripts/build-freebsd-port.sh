@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run in a fresh FreeBSD 15.1 guest. The ports framework owns every build phase.
+# Run in a fresh FreeBSD guest. The ports framework owns every build phase.
 set -eu
 export BATCH=yes ASSUME_ALWAYS_YES=yes
 job=/var/tmp/cde-ci
@@ -7,9 +7,10 @@ logs=$job/diagnostics
 mkdir -p "$logs" "$job/packages"
 
 test "$(uname -sm)" = 'FreeBSD amd64'
+target=${2:?Expected the resolved FreeBSD release}
 case "$(freebsd-version -u)" in
-    15.1-RELEASE*) ;;
-    *) echo 'Expected a FreeBSD 15.1-RELEASE userland' >&2; exit 1 ;;
+    "$target"|"$target"-p[0-9]*) ;;
+    *) echo "Expected a FreeBSD $target userland" >&2; exit 1 ;;
 esac
 freebsd-version -kru > "$logs/freebsd-version.txt"
 cd "$job"

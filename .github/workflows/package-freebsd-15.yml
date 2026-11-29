@@ -1,4 +1,4 @@
-name: CDE package CI - FreeBSD 15.1
+name: CDE package CI - FreeBSD 15
 
 on:
   push:
@@ -9,12 +9,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: cde-package-freebsd-15.1-${{ github.ref }}
+  group: cde-package-freebsd-15-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   package:
-    name: Build and install x11/cde-devel on FreeBSD 15.1 amd64
+    name: Build and install x11/cde-devel on FreeBSD 15 amd64
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     defaults:
@@ -52,16 +52,18 @@ jobs:
 
       - name: Boot the official FreeBSD release image
         id: vm
-        run: bash .github/scripts/start-freebsd-vm.sh
+        run: bash .github/scripts/start-freebsd-vm.sh 15
 
       - name: Build, check and install the CDE port
         id: build
+        env:
+          FREEBSD_RELEASE: ${{ steps.vm.outputs.release }}
         run: |
           job="$RUNNER_TEMP/freebsd-ci"
           ssh -F "$job/ssh_config" freebsd 'mkdir -p /var/tmp/cde-ci/diagnostics'
           scp -F "$job/ssh_config" "$job/cde-source.tar.gz" "$job/source.sha256" \
             .github/scripts/build-freebsd-port.sh .github/scripts/report-freebsd-motif.py freebsd:/var/tmp/cde-ci/
-          ssh -F "$job/ssh_config" freebsd sh /var/tmp/cde-ci/build-freebsd-port.sh "$CDE_SHA" \
+          ssh -F "$job/ssh_config" freebsd sh /var/tmp/cde-ci/build-freebsd-port.sh "$CDE_SHA" "$FREEBSD_RELEASE" \
             2>&1 | tee "$job/diagnostics/port.log"
 
       - name: Collect FreeBSD diagnostics
@@ -91,11 +93,13 @@ jobs:
 
       - name: Analyze the ports build log
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        env:
+          FREEBSD_RELEASE: ${{ steps.vm.outputs.release }}
         run: |
           logs="$RUNNER_TEMP/freebsd-ci/diagnostics"
           if test -s "$logs/port.log"; then
             python3 .github/scripts/analyze-build-log.py \
-              --log "$logs/port.log" --label 'FreeBSD 15.1 amd64 / x11/cde-devel' \
+              --log "$logs/port.log" --label "FreeBSD $FREEBSD_RELEASE amd64 / x11/cde-devel" \
               --output-dir "$logs/analyzer" --summary-file "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -116,13 +120,13 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: cde-freebsd-15.1-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          name: cde-freebsd-15-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/freebsd-ci/diagnostics
           if-no-files-found: warn
 
       - name: Upload the FreeBSD package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: cde-freebsd-15.1-amd64-${{ env.CDE_SHA }}
+          name: cde-freebsd-${{ steps.vm.outputs.release }}-amd64-${{ env.CDE_SHA }}
           path: ${{ runner.temp }}/freebsd-ci/packages/*.pkg
           if-no-files-found: error

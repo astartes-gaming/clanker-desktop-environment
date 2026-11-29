@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boot FreeBSD's release image with a per-job SSH key on the loopback interface.
+# Boot the latest FreeBSD release or CURRENT snapshot with a per-job SSH key on the loopback interface.
 set -euo pipefail
 
 job=$RUNNER_TEMP/freebsd-ci
@@ -8,15 +8,68 @@ logs=$job/diagnostics
 mkdir -p "$vm/seed" "$logs"
 cd "$vm"
 
-image=FreeBSD-15.1-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2
-url=https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest
-if [[ ! -f $image.xz ]]; then
-    curl --fail --verbose --show-error --location --retry 3 --connect-timeout 20 \
-        --max-time 900 "$url/$image.xz" -o "$image.xz"
+target=${1:?Specify a FreeBSD major version or current}
+download=https://download.freebsd.org
+curl_options=(--fail --verbose --show-error --location --retry 3 --connect-timeout 20
+    --max-time 900 --proto '=https' --proto-redir '=https')
+
+# Discover the newest published production release or development series.
+# Never select beta, RC, or STABLE snapshots for a production job.
+if [[ "$target" == current ]]; then
+    root=$download/snapshots/VM-IMAGES
+    pattern='[0-9]+\.[0-9]+-CURRENT'
+elif [[ "$target" =~ ^[1-9][0-9]*$ ]]; then
+    root=$download/releases/VM-IMAGES
+    pattern="$target"'\.[0-9]+-RELEASE'
+else
+    echo "Unsupported FreeBSD target: $target" >&2
+    exit 1
 fi
-# FreeBSD's CHECKSUM.SHA256 for the compressed 15.1-RELEASE amd64 image.
-printf '%s  %s\n' e4ca4db889f8559c9b9dfcacc70405c038476f4b6d41649b152d3809a2ed9e1f \
-    "$image.xz" | sha256sum --check
+curl "${curl_options[@]}" "$root/" -o "$logs/image-index.html"
+release=$(sed -nE "s|.*href=\"($pattern)/\".*|\\1|p" "$logs/image-index.html" | sort -Vu | tail -n 1)
+if [[ ! "$release" =~ ^$pattern$ ]]; then
+    echo "No published FreeBSD image series found for $target" >&2
+    exit 1
+fi
+echo "Selected FreeBSD $release"
+series=$root/$release/amd64
+manifest=$logs/CHECKSUM.SHA256
+curl "${curl_options[@]}" "$series/Latest/CHECKSUM.SHA256" -o "$manifest"
+
+if [[ "$target" == current ]]; then
+    # The filename includes the snapshot date and revision. Fetch from the
+    # dated directory so Latest cannot change between manifest and image.
+    release_pattern=${release/./\\.}
+    mapfile -t entries < <(sed -nE \
+        "s/^SHA256 \\(FreeBSD-$release_pattern-amd64-BASIC-CLOUDINIT-([0-9]{8}-[0-9a-f]+-[0-9]+)-ufs\\.qcow2\\.xz\\) = ([0-9a-f]{64})$/\\1 \\2/p" \
+        "$manifest")
+    if (( ${#entries[@]} != 1 )); then
+        echo 'Expected exactly one CURRENT amd64 UFS cloud image in CHECKSUM.SHA256' >&2
+        exit 1
+    fi
+    read -r snapshot_id checksum <<< "${entries[0]}"
+    image=FreeBSD-$release-amd64-BASIC-CLOUDINIT-$snapshot_id-ufs.qcow2
+    url=$series/${snapshot_id%%-*}
+else
+    image=FreeBSD-$release-amd64-BASIC-CLOUDINIT-ufs.qcow2
+    url=$series/Latest
+    checksum=$(awk -v filename="$image.xz" '$1 == "SHA256" && $2 == "(" filename ")" && $3 == "=" { print $4 }' "$manifest")
+fi
+if [[ ! "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Missing or ambiguous SHA256 for $image.xz" >&2
+    exit 1
+fi
+{
+    printf 'FreeBSD release: %s\n' "$release"
+    printf 'FreeBSD snapshot: %s\n' "${snapshot_id:-not applicable}"
+    printf 'FreeBSD image URL: %s/%s.xz\n' "$url" "$image"
+    printf 'FreeBSD image SHA256: %s\n' "$checksum"
+} | tee "$logs/image.txt" >> "$GITHUB_STEP_SUMMARY"
+printf 'release=%s\n' "$release" >> "$GITHUB_OUTPUT"
+if [[ ! -f $image.xz ]]; then
+    curl "${curl_options[@]}" "$url/$image.xz" -o "$image.xz"
+fi
+printf '%s  %s\n' "$checksum" "$image.xz" | sha256sum --check
 xz --decompress "$image.xz"
 qemu-img resize -q "$image" 20G
 
