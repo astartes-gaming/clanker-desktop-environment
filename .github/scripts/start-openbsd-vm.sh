@@ -37,10 +37,11 @@ snapshot="$OPENBSD_SNAPSHOT_URL/amd64"
 
     # Derive the set suffix from the verified manifest to follow release transitions.
     version=$(sed -nE 's/^SHA256 \(base([0-9]+)\.tgz\) = [0-9a-f]{64}$/\1/p' SHA256)
-    if [[ ! "$version" =~ ^[0-9]+$ ]]; then
-        echo 'Expected one base set in the signed OpenBSD snapshot manifest.' >&2
+    if [[ ! "$version" =~ ^8[0-9]$ ]]; then
+        echo 'Expected one OpenBSD 8.x base set in the signed snapshot manifest.' >&2
         exit 1
     fi
+    printf '%s.%s\n' "${version:0:1}" "${version:1}" > "$logs/snapshot-release.txt"
     files=(BUILDINFO pxeboot bsd.rd bsd bsd.mp)
     for set in base comp man game xbase xfont xserv xshare; do
         files+=("$set$version.tgz")
@@ -53,6 +54,12 @@ snapshot="$OPENBSD_SNAPSHOT_URL/amd64"
         --remote-name-all --retry 3 "${urls[@]}"
     signify-openbsd -Cp "$verified_key" -x SHA256.sig "${files[@]}"
     cp BUILDINFO "$logs/snapshot-buildinfo.txt"
+    cp SHA256.sig "$logs/snapshot-SHA256.sig"
+    {
+        printf 'OpenBSD snapshot release: %s\n' "$(cat "$logs/snapshot-release.txt")"
+        printf 'OpenBSD snapshot signing key: %s\n' "$(basename "$verified_key")"
+        cat "$logs/snapshot-buildinfo.txt"
+    } | tee "$logs/snapshot.txt" >> "$GITHUB_STEP_SUMMARY"
 )
 cp "$sets/pxeboot" "$tftp/auto_install"
 cp "$sets/bsd.rd" "$tftp/bsd.rd"
@@ -133,3 +140,11 @@ until ssh -F "$job/ssh_config" openbsd true 2> "$logs/ssh.log"; do
 done
 # Use the public OpenBSD mirror after installation from the loopback server.
 ssh -F "$job/ssh_config" openbsd 'echo https://cdn.openbsd.org/pub/OpenBSD > /etc/installurl; uname -a'
+# Match the running guest to the release in the verified snapshot manifest.
+expected=$(cat "$logs/snapshot-release.txt")
+actual=$(ssh -F "$job/ssh_config" openbsd 'uname -r')
+if [[ "$actual" != "$expected" ]]; then
+    printf 'Expected OpenBSD %s, booted %s\n' "$expected" "$actual" >&2
+    exit 1
+fi
+ssh -F "$job/ssh_config" openbsd 'sysctl kern.version' | tee "$logs/kernel-version.txt" >> "$GITHUB_STEP_SUMMARY"
