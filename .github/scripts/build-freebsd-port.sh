@@ -17,9 +17,19 @@ cd "$job"
 test "$(sha256 -q cde-source.tar.gz)" = "$(cat source.sha256)"
 
 # Ports main uses the latest package repository for its dependencies.
+# FreeBSD 14 uses the legacy FreeBSD repository name; disable it to avoid
+# mixing quarterly and latest packages. Define the SRV and signature settings
+# explicitly rather than relying on defaults from a newer FreeBSD release.
 mkdir -p /usr/local/etc/pkg/repos
 cat > /usr/local/etc/pkg/repos/FreeBSD.conf <<'EOF'
-FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }
+FreeBSD: { enabled: false }
+FreeBSD-ports: {
+    url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest",
+    enabled: true,
+    mirror_type: "srv",
+    signature_type: "fingerprints",
+    fingerprints: "/usr/share/keys/pkg"
+}
 EOF
 pkg install -y -r FreeBSD-ports git-lite python3
 archive_commit=$(gzip -dc cde-source.tar.gz | git get-tar-commit-id)
