@@ -20,7 +20,7 @@ mkdir -p /usr/local/etc/pkg/repos
 cat > /usr/local/etc/pkg/repos/FreeBSD.conf <<'EOF'
 FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }
 EOF
-pkg install -y -r FreeBSD-ports git-lite
+pkg install -y -r FreeBSD-ports git-lite python3
 archive_commit=$(gzip -dc cde-source.tar.gz | git get-tar-commit-id)
 test "$archive_commit" = "$1"
 
@@ -37,6 +37,9 @@ cd /usr/ports/x11/cde-devel
 cp Makefile distinfo "$logs/"
 make install-missing-packages
 pkg query '%n-%v' | sort > "$logs/dependencies.txt"
+
+python3 "$job/report-freebsd-motif.py" --phase build --output-dir "$logs"
+
 make extract
 
 work=$(realpath "$(make -V WRKDIR)")
@@ -78,6 +81,7 @@ pkg check -ds cde-devel
 dt=$(make -V DT_PREFIX)
 test -x "$dt/bin/dtterm"
 test -x "$dt/bin/dtwm"
+python3 "$job/report-freebsd-motif.py" --phase install --output-dir "$logs"
 "$dt/bin/dtksh" -c 'print "FreeBSD CDE package smoke test passed"'
 pkg info -l cde-devel > "$logs/package-contents.txt"
 sha256 "$package" | tee "$logs/package.sha256"
