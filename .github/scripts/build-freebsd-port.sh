@@ -66,8 +66,19 @@ package=$(make -V WRKDIR_PKGFILE)
 test ! -e "$package"
 make patch
 make stage
+make check-plist
+make stage-qa
 make package
 test -s "$package"
 
+# Install the newly built archive and exercise the installed desktop shell.
+pkg add "$package"
+test "$(pkg query '%o' cde-devel)" = x11/cde-devel
+pkg check -ds cde-devel
+dt=$(make -V DT_PREFIX)
+test -x "$dt/bin/dtterm"
+test -x "$dt/bin/dtwm"
+"$dt/bin/dtksh" -c 'print "FreeBSD CDE package smoke test passed"'
+pkg info -l cde-devel > "$logs/package-contents.txt"
 sha256 "$package" | tee "$logs/package.sha256"
 cp -p "$package" "$job/packages/"
