@@ -28,7 +28,19 @@ fi
 curl "${curl_options[@]}" "$root/" -o "$logs/image-index.html"
 release=$(sed -nE "s|.*href=\"($pattern)/\".*|\\1|p" "$logs/image-index.html" | sort -Vu | tail -n 1)
 if [[ ! "$release" =~ ^$pattern$ ]]; then
-    echo "No published FreeBSD image series found for $target" >&2
+    if [[ "$target" == current ]]; then
+        tee -a "$GITHUB_STEP_SUMMARY" "$logs/snapshot-unavailable.txt" >&2 <<'EOF'
+FreeBSD-CURRENT is temporarily unavailable.
+
+No CURRENT snapshot is currently published on the
+official FreeBSD download server.
+
+CDE compilation was not attempted.
+EOF
+        echo '::error title=FreeBSD-CURRENT snapshot unavailable::CDE compilation was not attempted.'
+    else
+        echo "No published FreeBSD image series found for $target" >&2
+    fi
     exit 1
 fi
 echo "Selected FreeBSD $release"
