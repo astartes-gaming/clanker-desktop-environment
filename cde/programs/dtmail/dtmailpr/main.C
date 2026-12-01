@@ -204,6 +204,7 @@ main (int argc, char **argv)
 			if (write (fileno (msgFile), buf, n) != n)
 			{
 				perror ("write");
+				unlink (name);
 				exit (1);
 			}
 		}
