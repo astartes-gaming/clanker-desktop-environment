@@ -124,15 +124,16 @@ fi
 pgrep -u "`id -u`" -x xfsettingsd >/dev/null 2>&1 && exit 1
 
 mkdir -p "$dt"
+# Decided before the block below: its redirection empties $conf first.
+name=CDE
+if [ "$1" = reload ] && running &&
+   grep -q '^Net/ThemeName "CDE"' "$conf" 2>/dev/null; then
+    name=CDE-B
+fi
 {
     echo "# Written by dtxsettings (CDE session): GTK theme in the CDE palette,"
     echo "# CDE's icons (Settings > Session > Icons)."
     if colors && [ -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
-        name=CDE
-        if [ "$1" = reload ] && running &&
-           grep -q '^Net/ThemeName "CDE"' "$conf" 2>/dev/null; then
-            name=CDE-B
-        fi
         [ -e "$themes/CDE-B" ] || ln -s CDE "$themes/CDE-B"
         echo "Net/ThemeName \"$name\""
         echo "Gtk/OverlayScrolling 0"
