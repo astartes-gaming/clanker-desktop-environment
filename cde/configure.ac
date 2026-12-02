@@ -646,13 +646,21 @@ AM_CONDITIONAL([HAVE_XI2], [test "$have_xi2" = yes])
 dnl Backdrop pictures: Motif 2.3's PNG reader gets the colours of RGB,
 dnl palette and greyscale PNGs wrong, so CDE reads PNG itself when
 dnl libpng is available (lib/DtWidget/Picture.c).  Optional.
+dnl pkg-config first: some systems (openSUSE) have only libpng16.so and
+dnl include/libpng16/png.h, which plain -lpng and <png.h> miss.
 have_libpng=no
-AC_CHECK_LIB([png], [png_create_read_struct],
-    [AC_CHECK_HEADER([png.h], [have_libpng=yes])])
 PNGLIB=
+PKG_CHECK_MODULES([LIBPNG], [libpng], [have_libpng=yes],
+    [PKG_CHECK_MODULES([LIBPNG], [libpng16], [have_libpng=yes], [:])])
+if test "$have_libpng" = yes; then
+    CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} ${LIBPNG_CFLAGS}"
+    PNGLIB="${LIBPNG_LIBS}"
+else
+    AC_CHECK_LIB([png], [png_create_read_struct],
+        [AC_CHECK_HEADER([png.h], [have_libpng=yes; PNGLIB=-lpng])])
+fi
 if test "$have_libpng" = yes; then
     AC_DEFINE([HAVE_LIBPNG], [1], [Define if libpng is available])
-    PNGLIB=-lpng
 fi
 AC_SUBST(PNGLIB)
 
