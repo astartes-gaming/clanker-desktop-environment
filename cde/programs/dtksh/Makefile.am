@@ -60,8 +60,10 @@ dtksh_SOURCES = init.c \
                 extra.c \
                 msgs.c
 
+# ksh93 has its own feature detection and header search paths.  Use
+# the separately configured flags rather than CDE's augmented CFLAGS.
 ksh93/bin/ksh:
-	ksh93/bin/package flat make CCFLAGS='$(CFLAGS) $(KSH93_SHOPTS)'
+	ksh93/bin/package flat make CCFLAGS='$(KSH93_CFLAGS) $(KSH93_SHOPTS)'
 
 init.c: ksh93/bin/ksh
 	$(CP) ksh93/src/cmd/ksh93/sh/init.c ./

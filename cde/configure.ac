@@ -30,7 +30,14 @@ AC_CANONICAL_HOST
 AC_CANONICAL_BUILD
 
 dnl These must be up here for the compiler search list to actually work
+AC_ARG_VAR([KSH93_CFLAGS],
+    [C compiler flags for bundled ksh93 (default: initial CFLAGS)])
+
 AC_PROG_CC([cc gcc clang])
+dnl Preserve the caller's flags (or the compiler defaults) before CDE
+dnl adds dependency include paths and other project-specific options.
+dnl An explicitly empty KSH93_CFLAGS is a valid override.
+AS_IF([test "${KSH93_CFLAGS+set}" != set], [KSH93_CFLAGS="$CFLAGS"])
 AC_PROG_CXX([c++ g++ clang++])
 
 LT_INIT
