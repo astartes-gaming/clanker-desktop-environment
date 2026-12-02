@@ -50,6 +50,14 @@ def strip_esc(text):
     return re.sub(r"\x1b[()][0-9A-Za-z]", "", text)
 
 
+def answer_queries(s, data):
+    """Reply to cursor-position queries (ESC [6n): systemd 257 asks the
+    serial console for its size before getty prints the login prompt,
+    and waits for the answer."""
+    for _ in range(data.count(b"\x1b[6n")):
+        s.sendall(b"\x1b[24;80R")
+
+
 def read_until(s, pattern, timeout):
     """Read from s until regex pattern matches; return the text read."""
     buf = ""
@@ -63,6 +71,7 @@ def read_until(s, pattern, timeout):
             continue
         if not data:
             break
+        answer_queries(s, data)
         buf += data.decode("utf-8", "replace")
         if rx.search(strip_esc(buf)):
             return strip_esc(buf)
@@ -153,6 +162,7 @@ def shell(s, timeout=240):
         except socket.timeout:
             data = b""
         if data:
+            answer_queries(s, data)
             last_data = time.time()
             buf = (buf + data.decode("utf-8", "replace"))[-4000:]
         tail = strip_esc(buf).rstrip(" ")
