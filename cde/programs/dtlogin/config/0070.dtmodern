@@ -223,6 +223,9 @@ if [ -n "$DBUS_SESSION_BUS_ADDRESS" ] &&
   _dtm_vars="$_dtm_vars XDG_SESSION_TYPE DESKTOP_SESSION"
   _dtm_vars="$_dtm_vars GTK_THEME GTK2_RC_FILES GTK_OVERLAY_SCROLLING"
   _dtm_vars="$_dtm_vars QT_QPA_PLATFORMTHEME"
+  # Flatpak's and CDE's folders (step 1): the portals read CDE's
+  # back-end choice (share/xdg-desktop-portal/CDE-portals.conf) there
+  _dtm_vars="$_dtm_vars XDG_DATA_DIRS"
   # KDE applications (step 1a), e.g. kwalletd started by D-Bus
   [ -n "$KDE_FULL_SESSION" ] &&
     _dtm_vars="$_dtm_vars KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX"
