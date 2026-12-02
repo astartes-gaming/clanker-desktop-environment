@@ -1,0 +1,5 @@
+Motif's cursor and message-box bitmaps (X11/bitmaps/xm_*), copied
+unchanged from Motif 2.3.  CDE includes them in HourGlass.c, dtcm,
+dtcopy and dtwm.  Most systems install them with Motif's development
+package; openSUSE's does not, so configure adds this folder to the
+include path when the system has none (Motif's license, LGPL).

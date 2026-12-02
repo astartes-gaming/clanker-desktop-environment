@@ -643,6 +643,11 @@ AC_CHECK_LIB([Xi], [XISelectEvents],
         [#include <X11/Xlib.h>])], [], $X_LIBS)
 AM_CONDITIONAL([HAVE_XI2], [test "$have_xi2" = yes])
 
+dnl Motif's cursor and message bitmaps (X11/bitmaps/xm_*): openSUSE's
+dnl Motif package leaves them out, so use CDE's copy when they are missing.
+AC_CHECK_HEADER([X11/bitmaps/xm_error], [],
+    [CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} "'-I$(top_srcdir)/include/motif-bitmaps'])
+
 dnl Backdrop pictures: Motif 2.3's PNG reader gets the colours of RGB,
 dnl palette and greyscale PNGs wrong, so CDE reads PNG itself when
 dnl libpng is available (lib/DtWidget/Picture.c).  Optional.
