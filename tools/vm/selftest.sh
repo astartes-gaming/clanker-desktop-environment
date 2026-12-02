@@ -133,7 +133,7 @@ if command -v readelf >/dev/null 2>&1; then
     check "dtwm is built with full RELRO" \
           sh -c "readelf -d /usr/dt/bin/dtwm | grep -q BIND_NOW"
     check "dtsession uses stack protection" \
-          sh -c "readelf --dyn-syms /usr/dt/bin/dtsession | grep -q __stack_chk_fail"
+          sh -c "readelf -W --dyn-syms /usr/dt/bin/dtsession | grep -q __stack_chk_fail"
 else
     skp "binary hardening (install binutils to check)"
 fi
