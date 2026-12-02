@@ -156,6 +156,13 @@ SysCmdRun(char **argv, const char *input, int timeoutSec,
             dup2(devnull, 0);
         dup2(out[1], 1);
         dup2(out[1], 2);
+        /* Close the originals: a daemon the command starts in the
+         * background would inherit them and hold the pipe open, so we
+         * would never see EOF and the timeout would kill the daemon. */
+        if (out[1] > 2)
+            close(out[1]);
+        if (input && in[0] > 2)
+            close(in[0]);
         /* answer "C" so the output is parseable */
         putenv("LC_ALL=C");
         execv("/bin/sh", args);
