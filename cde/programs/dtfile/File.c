@@ -1057,21 +1057,9 @@ FilterFiles(
       }
 
 
-      /* if we want to show the hidden files no more should be filtered out */
-      if(show_hidden)
-         continue;
-
-      /* don't show .trashinfo in the trash directory */
-      if(trashFileMgrData == file_mgr_data &&
-        (strcmp(file_view_data[i]->file_data->file_name, ".trashinfo") == 0))
-      {
-         filterCount++;
-         file_view_data[i]->filtered = True;
-         continue;
-      }
-
-      /* The search box (Application Manager): only names or labels that
-       * contain the text, in any case; ".." stays to go back up. */
+      /* The search box: only names or labels that contain the text, in
+       * any case; ".." stays to go back up.  Applies even when hidden
+       * files are shown. */
       if (file_mgr_data->search && file_mgr_data->search[0] &&
           strcmp(file_view_data[i]->file_data->file_name, "..") != 0 &&
           strcmp(file_view_data[i]->file_data->file_name, ".") != 0 &&
@@ -1084,6 +1072,19 @@ FilterFiles(
             GroupHasMatch(file_mgr_data->current_directory,
                           file_view_data[i]->file_data->file_name,
                           file_mgr_data->search)))
+      {
+         filterCount++;
+         file_view_data[i]->filtered = True;
+         continue;
+      }
+
+      /* if we want to show the hidden files no more should be filtered out */
+      if(show_hidden)
+         continue;
+
+      /* don't show .trashinfo in the trash directory */
+      if(trashFileMgrData == file_mgr_data &&
+        (strcmp(file_view_data[i]->file_data->file_name, ".trashinfo") == 0))
       {
          filterCount++;
          file_view_data[i]->filtered = True;

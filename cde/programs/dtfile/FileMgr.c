@@ -206,6 +206,8 @@ static void SearchChangedCB(Widget w, XtPointer client_data,
                             XtPointer call_data);
 static void SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
                            Boolean shown);
+static void SearchActivateCB(Widget w, XtPointer client_data,
+                             XtPointer call_data);
 static void SearchKeyEH(Widget w, XtPointer client_data, XEvent *event,
                         Boolean *cont);
 static void Create(
@@ -977,6 +979,8 @@ Create(
                      SearchChangedCB, (XtPointer) file_mgr_rec);
       XtAddEventHandler (file_mgr_rec->search_text, KeyPressMask, False,
                          SearchKeyEH, NULL);
+      XtAddCallback (file_mgr_rec->search_text, XmNactivateCallback,
+                     SearchActivateCB, (XtPointer) file_mgr_rec);
    }
 
    n = 0;
@@ -1769,7 +1773,7 @@ SetValues(
 
    XtManageChild(file_mgr_rec->header_frame);
    XtManageChild(file_mgr_rec->directoryBarBtn);
-   SetSearchShown(file_mgr_rec, file_mgr_data, file_mgr_data->toolbox);
+   SetSearchShown(file_mgr_rec, file_mgr_data, True);
 
 
    if(showFilesystem && !TrashView)
@@ -3256,6 +3260,17 @@ ShowNewDirectory(
    }
 
    file_mgr_rec = (FileMgrRec *) file_mgr_data->file_mgr_rec;
+
+   /* A new folder starts unfiltered (the Application Manager keeps its
+    * search, so a group opened from the results shows the matches). */
+   if (!file_mgr_data->toolbox && file_mgr_data->search &&
+       (file_mgr_data->current_directory == NULL ||
+        strcmp(file_mgr_data->current_directory, directory_name) != 0))
+   {
+      XtFree (file_mgr_data->search);
+      file_mgr_data->search = NULL;
+      SetSearchShown(file_mgr_rec, file_mgr_data, True);
+   }
 
    /*  Set the icon name for this view to the directory name.  */
 
@@ -6521,6 +6536,69 @@ SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
       XtSetValues (file_mgr_rec->status_line, args, 1);
       XtUnmanageChild (file_mgr_rec->search_form);
    }
+}
+
+/*
+ * Enter in the search box searches the folders below too: the Find
+ * dialog opens on this folder with a case-insensitive "*text*" name
+ * pattern and starts at once.
+ */
+static void
+SearchActivateCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec  *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData  *dialog_data;
+   FileMgrData *file_mgr_data;
+   FindRec     *find_rec;
+   char        *text, *pat, *p, *t;
+
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   if (file_mgr_data->toolbox || file_mgr_data->current_directory == NULL)
+      return;
+   text = XmTextFieldGetString (w);
+   if (text == NULL || *text == '\0')
+   {
+      XtFree (text);
+      return;
+   }
+
+   /* "abc" -> "*[aA][bB][cC]*"; glob characters are taken literally. */
+   pat = p = XtMalloc (strlen (text) * 4 + 3);
+   *p++ = '*';
+   for (t = text; *t; t++)
+   {
+      unsigned char c = (unsigned char) *t;
+
+      if (isalpha (c))
+      {
+         *p++ = '['; *p++ = tolower (c); *p++ = toupper (c); *p++ = ']';
+      }
+      else if (c == '*' || c == '?' || c == '[' || c == ']' || c == '\\')
+      {
+         *p++ = '['; *p++ = c; *p++ = ']';
+      }
+      else
+         *p++ = c;
+   }
+   *p++ = '*';
+   *p = '\0';
+   XtFree (text);
+
+   if (file_mgr_rec->menuStates & FIND)
+      ShowFindDialog (NULL, (XtPointer) file_mgr_rec, NULL);
+   find_rec = (FindRec *) _DtGetDialogInstance (file_mgr_data->find);
+   if (find_rec != NULL && !find_rec->searchInProgress)
+   {
+      XmTextFieldSetString (find_rec->searchDirectory,
+                            file_mgr_data->current_directory);
+      XmTextFieldSetString (find_rec->fileNameFilter, pat);
+      XmTextFieldSetString (find_rec->content, "");
+      XtCallCallbacks (find_rec->start, XmNactivateCallback, NULL);
+   }
+   XtFree (pat);
 }
 
 /* Escape in the search box clears it (everything shows again). */
