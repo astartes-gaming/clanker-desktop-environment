@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Drive the Clanker/CDE test VM built by build-vm.sh (no root needed).
 
-    vmctl.py boot [--ram MB] [--cpus N]  start QEMU in the background (KVM)
+    vmctl.py boot [--ram MB] [--cpus N] [--window]
+                                   start QEMU in the background (KVM);
+                                   --window shows the screen in a GTK window
 
     VM_OUT=dir selects another VM built with VM_OUT=dir build-vm.sh
     vmctl.py provision             install CDE + deps inside the VM
@@ -68,7 +70,7 @@ def monitor(cmd):
     return out
 
 
-def boot(ram, cpus=1):
+def boot(ram, cpus=1, window=False):
     if os.path.exists(PIDFILE):
         try:
             os.kill(int(open(PIDFILE).read()), 0)
@@ -85,12 +87,33 @@ def boot(ram, cpus=1):
         "-drive", "file=%s/disk.qcow2,if=virtio,format=qcow2" % OUT,
         "-drive", "file=%s/payload.tar,if=virtio,format=raw,readonly=on" % OUT,
         "-nic", "user,model=virtio-net-pci",
-        "-vga", "std", "-display", "none",
+        "-vga", "std",
+        "-display", "gtk,zoom-to-fit=on" if window else "none",
         "-serial", "unix:%s,server=on,wait=off" % SERIAL,
         "-monitor", "unix:%s,server=on,wait=off" % MONITOR,
-        "-pidfile", PIDFILE, "-daemonize",
+        "-pidfile", PIDFILE,
     ]
-    subprocess.run(cmd, check=True)
+    if window:
+        # A GTK window cannot come up after -daemonize: detach ourselves.
+        cmd += ["-name", "Clanker test VM"]
+        proc = subprocess.Popen(cmd, start_new_session=True,
+                                stdin=subprocess.DEVNULL)
+        # QEMU makes its sockets before it opens the window, so a GTK
+        # failure (no display) comes after them: keep watching a moment.
+        deadline = time.time() + 10
+        grace = None
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                sys.exit("QEMU exited with status %d" % proc.returncode)
+            if grace is None and os.path.exists(MONITOR):
+                grace = time.time() + 2
+            if grace is not None and time.time() >= grace:
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit("QEMU did not come up within 10 s")
+    else:
+        subprocess.run(cmd + ["-daemonize"], check=True)
     print("booted with %d MB RAM, %d CPU(s)" % (ram, cpus))
 
 
@@ -187,6 +210,8 @@ def main():
     b = sub.add_parser("boot")
     b.add_argument("--ram", type=int, default=384)
     b.add_argument("--cpus", type=int, default=1)
+    b.add_argument("--window", action="store_true",
+                   help="show the VM screen in a window")
     sub.add_parser("provision")
     r = sub.add_parser("run")
     r.add_argument("command")
@@ -201,7 +226,7 @@ def main():
     a = ap.parse_args()
 
     if a.cmd == "boot":
-        boot(a.ram, a.cpus)
+        boot(a.ram, a.cpus, a.window)
     elif a.cmd == "provision":
         sys.exit(run("mkdir -p /root/payload && tar -xf /dev/vdb -C /root/payload"
                      " && sh /root/payload/provision.sh 2>&1 | tail -5", 1800))
