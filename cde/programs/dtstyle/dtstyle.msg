@@ -513,10 +513,9 @@ $ _DtMessage 27 is for the new ColorUse dialog when you press ok.
 at your next session.
 
 $ _DtMessage 28 is a warning message that appears on Black and White systems
-28 The new palette is used at once by window frames, GTK and Qt\n\
-applications and every window opened from now on.  CDE windows\n\
-already open, such as the Front Panel, keep their colors until\n\
-they are restarted or you log in again.
+28 The new palette is used at once by window frames, CDE, GTK and\n\
+Qt applications, including windows already open.  Other X\n\
+applications use it when they are restarted.
 
 $ _DtMessage 29 appears in a warning dialog
 29 A palette named '%s' aleady exists.\n\

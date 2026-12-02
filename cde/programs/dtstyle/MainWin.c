@@ -715,7 +715,7 @@ callCancels( void )
      dialogStates[0] = '\0';
 
    if(style.colorDialog != NULL && XtIsManaged(style.colorDialog)) {
-       CancelBut.button_position = CANCEL_BUTTON;
+       CancelBut.button_position = C_CANCEL_BUTTON;
        XtCallCallbacks(style.colorDialog, XmNcallback, &CancelBut);
    }
 
