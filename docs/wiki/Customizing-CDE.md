@@ -109,7 +109,8 @@ CONTROL Home
 
 `DELETE True` in a control removes it, and `LOCKED True` (in
 `/etc/dt`) stops users from changing it. Then **Restart Workspace
-Manager** from the Workspace menu.
+Manager** from the Workspace menu (right-click the desktop background:
+opened over a window, as with Alt+F10, that entry is greyed out).
 
 ## Window manager: menus, keys and mouse
 
@@ -134,6 +135,7 @@ standard file includes.
 | Alt+Up, Alt+Down | Shuffle windows up/down |
 | Alt+Space, Shift+Escape | Window menu |
 | Alt+F4 | Close the window |
+| Alt+F10 | Workspace menu (this binding wins over the window menu's Alt+F10 for Maximize) |
 | Alt+F5, F7, F8, F9 | Restore, move, resize, minimize (shown in the window menu) |
 | Alt+F6 | Next window of the same application |
 | Windows key (alone), Alt+F2 | Application menu |
@@ -233,7 +235,7 @@ before changing it, and restart dtlogin
 | `Xresources` (`<language>/Xresources`) | The look and the text of the login screen |
 | `Xsetup`, `Xstartup`, `Xreset` | Scripts run before the login screen, at login, and at logout (as root) |
 | `Xaccess` | Which remote hosts may use XDMCP |
-| `Xsession` | Starts the CDE session |
+| `Xsession` (in `/usr/dt/bin`) | Starts the CDE session |
 
 Using another login screen instead (SDDM, GDM, LightDM...) is in
 [[Installing on your distribution]] and the results of each in

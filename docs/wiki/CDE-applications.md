@@ -36,7 +36,6 @@ menu).
 | Action runner | `dtaction` | Runs an action by name: `dtaction Dtpad /etc/hosts`. |
 | Application integration | `dtappintegrate` | Links an application's CDE files (actions, icons, help) into the system search paths. See [[Customizing CDE]]. |
 | Search paths | `dtsearchpath`, `dtappgather` | Print the search paths the session uses; gather the Application Manager folders. |
-| Font editor | `dtudcfonted` | Draws user-defined characters for Asian fonts. |
 | Input methods | `dtimsstart` | Chooses and starts an input method (for example for Japanese). |
 
 ## Commands Clanker adds
