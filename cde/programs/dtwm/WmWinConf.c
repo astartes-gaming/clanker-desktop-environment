@@ -2207,9 +2207,12 @@ void ProcessNewConfiguration (ClientData *pCD, int x, int y, unsigned int width,
 	    }
 	  else
 	    {
+	      /* xoff/yoff: this window's offsets.  offsetX/offsetY are
+	       * set only by an interactive move or resize, so they are
+	       * stale for f.tile_left and other programmatic moves. */
 	      XMoveWindow (DISPLAY, pCD->clientFrameWin, 
-			   pCD->maxX - offsetX,
-			   pCD->maxY - offsetY);
+			   pCD->maxX - xoff,
+			   pCD->maxY - yoff);
 	    }
 	  /* End fix 5217 */
 	}
@@ -2224,8 +2227,8 @@ void ProcessNewConfiguration (ClientData *pCD, int x, int y, unsigned int width,
             else
             {
                 XMoveWindow (DISPLAY, pCD->clientFrameWin,
-                             pCD->clientX - offsetX,
-                             pCD->clientY - offsetY);
+                             pCD->clientX - xoff,
+                             pCD->clientY - yoff);
             }
 	}
 	SetFrameInfo (pCD);
