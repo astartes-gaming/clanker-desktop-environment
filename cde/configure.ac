@@ -799,6 +799,29 @@ AC_SUBST(XDMCPLIB)
 dnl iconv
 AM_ICONV
 
+dnl Session entries for display managers (SDDM, GDM, LightDM, greetd,
+dnl ly...), so "CDE" is offered at their login screens after make install.
+dnl --with-xsessions-dir=no / --with-wayland-sessions-dir=no skip them
+dnl (packages that install them themselves).
+case "x$prefix" in
+  x/usr|x/usr/local|x/usr/dt|xNONE) _cde_sessions_base=/usr/share ;;
+  *) _cde_sessions_base="${prefix}/share" ;;
+esac
+AC_ARG_WITH([xsessions-dir],
+  AS_HELP_STRING([--with-xsessions-dir=DIR],
+    [where to install the CDE X session entry (default: /usr/share/xsessions, or PREFIX/share/xsessions; "no" to skip)]),
+  [XSESSIONS_DIR="$withval"],
+  [XSESSIONS_DIR="${_cde_sessions_base}/xsessions"])
+AC_ARG_WITH([wayland-sessions-dir],
+  AS_HELP_STRING([--with-wayland-sessions-dir=DIR],
+    [where to install the CDE (Xwayland) session entry (default: /usr/share/wayland-sessions, or PREFIX/share/wayland-sessions; "no" to skip)]),
+  [WAYLAND_SESSIONS_DIR="$withval"],
+  [WAYLAND_SESSIONS_DIR="${_cde_sessions_base}/wayland-sessions"])
+AC_SUBST(XSESSIONS_DIR)
+AC_SUBST(WAYLAND_SESSIONS_DIR)
+AM_CONDITIONAL([INSTALL_XSESSION], [test "x$XSESSIONS_DIR" != xno])
+AM_CONDITIONAL([INSTALL_WAYLAND_SESSION], [test "x$WAYLAND_SESSIONS_DIR" != xno])
+
 dnl figure out pam support
 dnl Right now this only works on linux and netbsd (9.2 tested)
 

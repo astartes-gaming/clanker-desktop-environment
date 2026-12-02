@@ -4,5 +4,6 @@ DesktopNames=CDE
 Comment=Use this session to boot into the Common Desktop Environment
 Keywords=Common Desktop Environment
 Exec=@CDE_BINDIR@/Xsession
+TryExec=@CDE_BINDIR@/Xsession
 Icon=Dtlogo.pm
 Type=Application
