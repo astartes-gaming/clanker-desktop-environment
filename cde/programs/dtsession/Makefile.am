@@ -49,7 +49,7 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 # xdg-desktop-portal back-ends for CDE sessions; found through
 # XDG_DATA_DIRS like the entries above.
 cdeportaldir = $(CDE_INSTALLATION_TOP)/share/xdg-desktop-portal
-dist_cdeportal_DATA = CDE-portals.conf
+dist_cdeportal_DATA = cde-portals.conf
 
 # xfwm4 defaults for CDE sessions (Xsession.d/0070.dtmodern)
 xfconfdir = $(CDE_INSTALLATION_TOP)/config/xdg/xfce4/xfconf/xfce-perchannel-xml
