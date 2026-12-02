@@ -207,6 +207,21 @@ PanelAutoHideInit(void)
     StartTimer();			/* hide shortly after login */
 }
 
+/* The panel's rectangle while it stays on screen: mapped and without
+ * auto-hide (an auto-hidden panel slides over windows by design). */
+Boolean
+PanelShownRect(int *x, int *y, int *w, int *h)
+{
+    XWindowAttributes wa;
+
+    if (enabled || !panel.shell || !XtIsRealized(panel.shell))
+        return False;
+    if (!XGetWindowAttributes(DISPLAY, XtWindow(panel.shell), &wa) ||
+        wa.map_state != IsViewable)
+        return False;
+    return PanelGeometry(x, y, w, h);
+}
+
 /* Show the panel now (e.g. f.toggle_frontpanel, a drag); it hides
  * again once the pointer has left it. */
 void
