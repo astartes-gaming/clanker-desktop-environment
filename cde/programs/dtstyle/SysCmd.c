@@ -213,7 +213,8 @@ SysCmdHave(const char *prog)
     if ((path = getenv("PATH")) == NULL)
         path = "/usr/bin:/bin";
     path = XtNewString(path);
-    buf = XtMalloc(strlen(path) + strlen(prog) + 2);
+    /* room for "dir/prog" and for "/usr/sbin/prog" below */
+    buf = XtMalloc(strlen(path) + strlen(prog) + sizeof("/usr/sbin/") + 1);
     for (dir = strtok(path, ":"); dir && !found; dir = strtok(NULL, ":"))
     {
         sprintf(buf, "%s/%s", *dir ? dir : ".", prog);

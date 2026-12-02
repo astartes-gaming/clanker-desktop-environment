@@ -494,10 +494,15 @@ NetActiveDone(int rc, char *out, XtPointer data)
         /* NAME:TYPE:DEVICE */
         if (SysCmdSplitTerse(line, f, 3) < 3 || strcmp(f[1], "loopback") == 0)
             continue;
-        if (strlen(netStatus) + strlen(f[0]) + strlen(f[2]) + 8 >=
-            sizeof(netStatus))
-            break;
-        strcat(netStatus, netStatus[0] ? ", " : MSG(12, "Connected: "));
+        {
+            const char *sep = netStatus[0] ? ", " : MSG(12, "Connected: ");
+
+            /* sep, NAME, " (", DEVICE, ")" and the NUL */
+            if (strlen(netStatus) + strlen(sep) + strlen(f[0]) +
+                strlen(f[2]) + 4 > sizeof(netStatus))
+                break;
+            strcat(netStatus, sep);
+        }
         strcat(netStatus, f[0]);
         strcat(netStatus, " (");
         strcat(netStatus, f[2]);
