@@ -42,6 +42,14 @@ def connect(path, timeout=30):
             time.sleep(0.5)
 
 
+def strip_esc(text):
+    """Drop terminal escapes: CSI (colors), OSC (e.g. systemd's OSC 3008
+    context markers on Fedora/Arch) and charset selection (openSUSE)."""
+    text = re.sub(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "", text)
+    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    return re.sub(r"\x1b[()][0-9A-Za-z]", "", text)
+
+
 def read_until(s, pattern, timeout):
     """Read from s until regex pattern matches; return the text read."""
     buf = ""
@@ -56,8 +64,8 @@ def read_until(s, pattern, timeout):
         if not data:
             break
         buf += data.decode("utf-8", "replace")
-        if rx.search(buf):
-            return buf
+        if rx.search(strip_esc(buf)):
+            return strip_esc(buf)
     raise TimeoutError("timed out waiting for %r; got tail: %r" % (pattern, buf[-500:]))
 
 
@@ -147,13 +155,15 @@ def shell(s, timeout=240):
         if data:
             last_data = time.time()
             buf = (buf + data.decode("utf-8", "replace"))[-4000:]
-        tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf).rstrip(" ")
+        tail = strip_esc(buf).rstrip(" ")
         if re.search(r"login: ?$", tail):
             send(b"root\n"); buf = ""
         elif re.search(r"(root password|password again|Password)[^\n]*: ?$", tail):
             # login prompt, or systemd-firstboot setting the root password
             send((credential("rootpw") + "\n").encode()); buf = ""
-        elif re.search(r"(root@[^\s#]*:[^\n#]*# ?|(^|[\r\n])# ?)$", tail):
+        # root@host:~#  root@host ~ #  [root@host ~]#  host:~ #  or a bare #
+        elif re.search(r"(root@[^\s#]+[^\n#]*|\[root@[^\]\n]*\]|"
+                       r"[\w.-]+:[^\n#]*|(^|[\r\n]))\s?# ?$", tail):
             send(b"stty -echo; dmesg -n 1; export PS1='# ' TERM=dumb\n")
             read_until(s, r"(^|[\r\n])\s*# ?$", 15)
             return
