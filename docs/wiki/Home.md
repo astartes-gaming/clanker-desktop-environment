@@ -15,6 +15,10 @@ today.
   optional runtime packages.
 - **[[Flatpak, portals and theming]]**: GTK/Qt/Flatpak applications in
   the CDE colors, and XDG desktop portals.
+- **[[CDE applications]]**: every CDE program (File Manager, Text
+  Editor, Calendar, Mailer, dtksh...) and the commands Clanker adds.
+- **[[Customizing CDE]]**: actions and file types, the Front Panel,
+  window manager menus and keys, resources, sessions, the login screen.
 - **[[Compatibility]]**: which distributions, applications and games
   have been tested, and how they ran.
 - **[[Troubleshooting]]**: features that turn themselves off, locales,

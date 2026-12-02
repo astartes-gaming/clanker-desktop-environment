@@ -4,6 +4,8 @@
 - [[What's new]]
 - [[Installing on your distribution]]
 - [[Flatpak, portals and theming]]
+- [[CDE applications]]
+- [[Customizing CDE]]
 - [[Compatibility]]
 - [[Troubleshooting]]
 - [[Testing with VMs]]
