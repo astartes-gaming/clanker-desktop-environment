@@ -1025,7 +1025,10 @@ Create(
       Arg fargs[8];
       int fn, c;
 
-      work_form = XmCreateForm (work_frame, "work_form", NULL, 0);
+      /* RESIZE_NONE: showing or hiding the header must not make the
+         window ask for a new size (it shrank to the default size). */
+      XtSetArg (fargs[0], XmNresizePolicy, XmRESIZE_NONE);
+      work_form = XmCreateForm (work_frame, "work_form", fargs, 1);
       XtManageChild (work_form);
 
       fn = 0;
@@ -6705,6 +6708,34 @@ FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
    file_mgr_data = (FileMgrData *) dialog_data->data;
 
    len = XLookupString (&event->xkey, buf, sizeof (buf) - 1, &keysym, NULL);
+
+   /* A name being edited (rename) has the focus: the keys are its own.
+      The ones the scrolled window grabs (End, Page Up/Down) arrive here
+      instead of in the text field, so hand them over. */
+   {
+      Widget focus = XmGetFocusWidget (file_mgr_rec->file_window);
+      if (focus && (XmIsText (focus) || XmIsTextField (focus)))
+      {
+         if (w != file_mgr_rec->file_window && XtIsSensitive (focus))
+         {
+            String action = NULL;
+            Boolean shift = (state & ShiftMask) != 0;
+            Boolean ctrl = (state & ControlMask) != 0;
+
+            if (keysym == XK_End || keysym == XK_KP_End)
+               action = ctrl ? "end-of-file" : "end-of-line";
+            else if (keysym == XK_Home || keysym == XK_KP_Home)
+               action = ctrl ? "beginning-of-file" : "beginning-of-line";
+            if (action)
+            {
+               String param = "extend";
+               XtCallActionProc (focus, action, event,
+                                 shift ? &param : NULL, shift ? 1 : 0);
+            }
+         }
+         return;
+      }
+   }
 
    /* parent folder */
    if ((keysym == XK_BackSpace && !(state & (ControlMask | Mod1Mask))) ||
