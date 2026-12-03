@@ -107,6 +107,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <strings.h>
 #include <ctype.h>
 
 #include <Xm/XmP.h>
@@ -3633,6 +3636,84 @@ DropOnPrimaryHotspot (
 
 /************************************************************************
  *
+ *  AppDropOnToolbox
+ *      Files dropped on the Application Manager (the top level, a group
+ *      window or a group icon) that are applications -- AppImages,
+ *      .desktop entries, executables from elsewhere -- become application
+ *      icons there: dtappadd writes an action for each and gathers the
+ *      Application Manager again.  The files themselves stay put.
+ *      Returns True when the drop was such a drop (and, with `run`,
+ *      starts dtappadd for `folder`).
+ *
+ ************************************************************************/
+
+static Boolean
+IsAppFileForToolbox(const char *path)
+{
+   struct stat st;
+   size_t n = strlen(path);
+
+   /* moving icons inside the Application Manager stays as it was */
+   if (strstr(path, "/appmanager/") != NULL)
+      return False;
+   if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+      return False;
+   if ((n > 9 && strcasecmp(path + n - 9, ".appimage") == 0) ||
+       (n > 8 && strcmp(path + n - 8, ".desktop") == 0))
+      return True;
+   return (st.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0;
+}
+
+static Boolean
+AppDropOnToolbox(
+     FileMgrData *file_mgr_data,
+     const char *folder,
+     DtDndDropCallbackStruct *dropInfo,
+     Boolean run)
+{
+   int i, n;
+   char **argv;
+   pid_t pid;
+
+   if (file_mgr_data == NULL || !file_mgr_data->toolbox ||
+       dropInfo->dropData->protocol != DtDND_FILENAME_TRANSFER)
+      return False;
+   n = dropInfo->dropData->numItems;
+   if (n <= 0)
+      return False;
+   for (i = 0; i < n; i++)
+      if (!IsAppFileForToolbox(dropInfo->dropData->data.files[i]))
+         return False;
+   if (!run)
+      return True;
+
+   argv = (char **) XtMalloc((n + 3) * sizeof(char *));
+   argv[0] = "dtappadd";
+   argv[1] = (char *) folder;
+   for (i = 0; i < n; i++)
+      argv[i + 2] = dropInfo->dropData->data.files[i];
+   argv[n + 2] = NULL;
+
+   /* double fork: dtappadd is not our child to wait for */
+   pid = fork();
+   if (pid == 0)
+   {
+      if (fork() == 0)
+      {
+         execv(CDE_INSTALLATION_TOP "/bin/dtappadd", argv);
+         _exit(127);
+      }
+      _exit(0);
+   }
+   else if (pid > 0)
+      waitpid(pid, NULL, 0);
+   XtFree((char *) argv);
+   return True;
+}
+
+
+/************************************************************************
+ *
  *  ProcessDropOnFileWindow
  *
  ************************************************************************/
@@ -3644,6 +3725,20 @@ ProcessDropOnFileWindow (
 {
    char *command = NULL;
    char *fileType;
+
+  /* applications dropped on the Application Manager */
+  if (AppDropOnToolbox(file_mgr_data, file_mgr_data->current_directory,
+                       dropInfo, False))
+  {
+    if (dropInfo->reason != DtCR_DND_DROP_ANIMATE)
+    {
+      AppDropOnToolbox(file_mgr_data, file_mgr_data->current_directory,
+                       dropInfo, True);
+      dropInfo->completeMove = False;
+      dropInfo->status = DtDND_SUCCESS;
+    }
+    return;
+  }
 
   /******************/
   /* transfer phase */
@@ -3826,6 +3921,24 @@ ProcessDropOnObject(
                 (DirectorySet *) file_view_data->directory_set;
    FileMgrData *file_mgr_data = (FileMgrData *) directory_data->file_mgr_data;
    char *command = NULL;
+
+   /* applications dropped on an Application Manager group icon */
+   if (file_view_data->file_data->is_subdir &&
+       AppDropOnToolbox(file_mgr_data, NULL, dropInfo, False))
+   {
+      if (dropInfo->reason != DtCR_DND_DROP_ANIMATE)
+      {
+         char *folder = XtMalloc(strlen(directory_data->name) +
+                           strlen(file_view_data->file_data->file_name) + 2);
+         sprintf(folder, "%s/%s", directory_data->name,
+                 file_view_data->file_data->file_name);
+         AppDropOnToolbox(file_mgr_data, folder, dropInfo, True);
+         XtFree(folder);
+         dropInfo->completeMove = False;
+         dropInfo->status = DtDND_SUCCESS;
+      }
+      return;
+   }
 
    /******************/
    /* transfer phase */

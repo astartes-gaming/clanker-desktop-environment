@@ -36,6 +36,7 @@ examples/tt/broadcast
 programs/dtopen/dtopen
 programs/dtopen/dtpkgfind
 programs/dtopen/dtrunapp
+programs/dtopen/dtappadd
 programs/dsdm/dsdm
 programs/dtaction/dtaction
 programs/dtappintegrate/dtappintegrate

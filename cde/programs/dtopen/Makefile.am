@@ -1,13 +1,13 @@
 MAINTAINERCLEANFILES = Makefile.in
 
-dist_bin_SCRIPTS = dtopen dtpkgfind dtrunapp
+dist_bin_SCRIPTS = dtopen dtpkgfind dtrunapp dtappadd
 
 LOCAL_CPP_DEFINES = -DCDE_INSTALLATION_TOP=$(CDE_INSTALLATION_TOP) \
 -DCDE_DATA_TOP=$(CDE_DATA_TOP) \
 		-DCDE_CONFIGURATION_TOP=$(CDE_CONFIGURATION_TOP) \
 		-DKORNSHELL=$(KSH)
 
-BUILT_SOURCES = dtopen dtpkgfind dtrunapp
+BUILT_SOURCES = dtopen dtpkgfind dtrunapp dtappadd
 CLEANFILES = $(BUILT_SOURCES)
 
 dtopen: dtopen.src
@@ -22,6 +22,12 @@ dtpkgfind: dtpkgfind.src
 	chmod +x $@
 
 dtrunapp: dtrunapp.src
+	$(RM) $@
+	sed -e 's|^XCOMM|#|' \
+	    -e 's|CDE_INSTALLATION_TOP|$(CDE_INSTALLATION_TOP)|g' $< > $@
+	chmod +x $@
+
+dtappadd: dtappadd.src
 	$(RM) $@
 	sed -e 's|^XCOMM|#|' \
 	    -e 's|CDE_INSTALLATION_TOP|$(CDE_INSTALLATION_TOP)|g' $< > $@
