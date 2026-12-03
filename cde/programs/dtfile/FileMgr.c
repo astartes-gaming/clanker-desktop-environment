@@ -989,7 +989,7 @@ Create(
       XtAddCallback (file_mgr_rec->search_text, XmNvalueChangedCallback,
                      SearchChangedCB, (XtPointer) file_mgr_rec);
       XtAddEventHandler (file_mgr_rec->search_text, KeyPressMask, False,
-                         SearchKeyEH, NULL);
+                         SearchKeyEH, (XtPointer) file_mgr_rec);
       XtAddCallback (file_mgr_rec->search_text, XmNactivateCallback,
                      SearchActivateCB, (XtPointer) file_mgr_rec);
    }
@@ -7165,18 +7165,26 @@ SearchActivateCB(Widget w, XtPointer client_data, XtPointer call_data)
    XtFree (pat);
 }
 
-/* Escape in the search box clears it (everything shows again). */
+/* Escape in the search box clears it (everything shows again); Escape
+ * in an empty box, or Down, goes back to the files. */
 static void
 SearchKeyEH(Widget w, XtPointer client_data, XEvent *event, Boolean *cont)
 {
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   KeySym keysym = XLookupKeysym (&event->xkey, 0);
    char *text;
 
-   if (XLookupKeysym (&event->xkey, 0) != XK_Escape)
+   if (keysym != XK_Escape && keysym != XK_Down && keysym != XK_KP_Down)
       return;
    text = XmTextFieldGetString (w);
-   if (text && *text)
+   if (keysym == XK_Escape && text && *text)
    {
       XmTextFieldSetString (w, "");
+      *cont = False;
+   }
+   else if (file_mgr_rec)
+   {
+      XmProcessTraversal (file_mgr_rec->file_window, XmTRAVERSE_CURRENT);
       *cont = False;
    }
    XtFree (text);

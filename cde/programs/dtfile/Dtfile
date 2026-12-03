@@ -54,6 +54,19 @@ Dtfile*selectAll.accelerator:                         %|nls-20-#Ctrl<Key>slash#|
 Dtfile*deselectAll.acceleratorText:                   %|nls-21-#Ctrl+\\#|
 Dtfile*deselectAll.accelerator:                       %|nls-22-#Ctrl<Key>backslash#|
 
+!# The keys of other file managers: F2 rename, F5 refresh, Ctrl+L go to
+!# a folder by typing it, Ctrl+Shift+N new folder.  (Delete, Backspace,
+!# Home and End are handled in the file area itself, so that they keep
+!# working in text fields.)
+Dtfile*actionMenu.rename.acceleratorText:             F2
+Dtfile*actionMenu.rename.accelerator:                 <Key>F2
+Dtfile*viewMenu.refresh.acceleratorText:              F5
+Dtfile*viewMenu.refresh.accelerator:                  <Key>F5
+Dtfile*fileMenu.changeTo.acceleratorText:             Ctrl+L
+Dtfile*fileMenu.changeTo.accelerator:                 Ctrl<Key>l
+Dtfile*fileMenu.newFolder.acceleratorText:            Ctrl+Shift+N
+Dtfile*fileMenu.newFolder.accelerator:                Ctrl Shift<Key>n
+
 !######
 !# Here are some additional accelerators we decided not to set by 
 !# default, but a user could if they so choose
