@@ -72,7 +72,10 @@ echo "== CDE (shared build, copied into RAM)"
 # (everything reading it hangs).  It lives in the VM's RAM, so it
 # still costs no disk.  After a rebuild, run this script again.
 systemctl stop dtlogin 2>/dev/null
-mountpoint -q /usr/dt && [ "$(stat -f -c %T /usr/dt)" != tmpfs ] && umount /usr/dt
+# (earlier read-only bind mounts: detach them even if still in use)
+while [ "$(findmnt -n -o FSTYPE --mountpoint /usr/dt | tail -1)" = 9p ]; do
+    umount -l /usr/dt || { echo "cannot unmount the old /usr/dt"; exit 1; }
+done
 mkdir -p /usr/dt
 mountpoint -q /usr/dt || mount -t tmpfs -o mode=755,size=512m cde-usr-dt /usr/dt
 find /usr/dt -mindepth 1 -delete

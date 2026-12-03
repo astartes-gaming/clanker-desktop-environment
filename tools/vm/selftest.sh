@@ -488,14 +488,24 @@ if x python3 -c 'import ctypes' 2>/dev/null; then
 else
     skp "system tray (no python3)"
 fi
-# The busy light, above Exit, opens a task manager.
+# The busy light, above Exit, opens a task manager.  It sits at the
+# right end of the switch (the full-height part of the panel holding
+# the workspace buttons), in its top fifth; the panel's layout depends
+# on the screen size, so find the switch rather than use one offset.
 fp=`x xdotool search --classname FrontPanel 2>/dev/null | while read w; do
     x xprop -id $w _NET_WM_WINDOW_TYPE | grep -q DOCK && echo $w; done | head -1`
 # under plain dtwm the panel isn't a DOCK window: take the shell itself
 [ -z "$fp" ] && fp=`x xdotool search --classname FrontPanel 2>/dev/null | head -1`
-set -- `x xwininfo -id ${fp:-0} 2>/dev/null | awk '/Absolute upper-left [XY]/ {print $4}'`
+set -- `x xwininfo -id ${fp:-0} -tree 2>/dev/null | awk '
+    $1 ~ /^0x/ && match($0, /[0-9]+x[0-9]+[+]-?[0-9]+[+]-?[0-9]+ +[+]-?[0-9]+[+]-?[0-9]+/) {
+        split(substr($0, RSTART, RLENGTH), f, /[x+ ]+/)
+        if (!pw) { pw = f[1]; ph = f[2]; next }
+        if (f[4] == 0 && f[1] < pw / 2 && f[2] >= ph - 4) {
+            print f[5] + f[1] - 15, f[6] + int(f[2] / 5); exit
+        }
+    }'`
 if [ -n "$2" ]; then
-    x xdotool mousemove $(($1 + 649)) $(($2 + 15)) click 1; sleep 6
+    x xdotool mousemove $1 $2 click 1; sleep 6
     tm=`x xdotool search --onlyvisible --name '^Task Manager' 2>/dev/null | head -1`
     check "the busy light opens the Task Manager" test -n "$tm"
     [ -n "$tm" ] && x xdotool windowclose $tm 2>/dev/null
