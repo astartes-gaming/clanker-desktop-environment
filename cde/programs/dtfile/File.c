@@ -5832,7 +5832,7 @@ UpdateOneFileIcon(
    n++;
    argi_imageName = n;
    preview = NULL;
-   if (file_mgr_data->view != BY_NAME &&
+   if (file_mgr_data->view != BY_NAME && !BehaviorOff("fm-previews") &&
        file_view_data->file_data->errnum == 0 &&
        file_view_data->file_data->physical_type != DtDIRECTORY)
      preview = GetPreviewImage((Widget) file_window, directory_set->name,

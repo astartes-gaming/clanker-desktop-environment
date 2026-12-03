@@ -108,6 +108,7 @@
 #include <stdint.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include <strings.h>
 #include <ctype.h>
@@ -3657,6 +3658,47 @@ DropOnPrimaryHotspot (
 
 /************************************************************************
  *
+ *  BehaviorOff
+ *      True when Settings > Behavior turned the feature `name` off
+ *      (~/.dt/behavior/NAME-off exists).  Asked for every icon drawn, so
+ *      each answer is kept for two seconds.
+ *
+ ************************************************************************/
+
+Boolean
+BehaviorOff(const char *name)
+{
+   static struct { const char *name; time_t checked; Boolean off; } cache[8];
+   static int n_cache;
+   time_t now = time(NULL);
+   char path[MAX_PATH];
+   const char *home;
+   int i;
+
+   for (i = 0; i < n_cache; i++)
+      if (strcmp(cache[i].name, name) == 0)
+         break;
+   if (i < n_cache && now - cache[i].checked < 2)
+      return cache[i].off;
+   if (i == n_cache)
+   {
+      if (n_cache == (int) XtNumber(cache))
+         i = 0;                    /* more names than expected: reuse */
+      else
+         n_cache++;
+      cache[i].name = name;
+   }
+   home = getenv("HOME");
+   snprintf(path, sizeof(path), "%s/.dt/behavior/%s-off", home ? home : "",
+            name);
+   cache[i].off = access(path, F_OK) == 0;
+   cache[i].checked = now;
+   return cache[i].off;
+}
+
+
+/************************************************************************
+ *
  *  AppDropOnToolbox
  *      Files dropped on the Application Manager (the top level, a group
  *      window or a group icon) that are applications -- AppImages,
@@ -3697,7 +3739,8 @@ AppDropOnToolbox(
    pid_t pid;
 
    if (file_mgr_data == NULL || !file_mgr_data->toolbox ||
-       dropInfo->dropData->protocol != DtDND_FILENAME_TRANSFER)
+       dropInfo->dropData->protocol != DtDND_FILENAME_TRANSFER ||
+       BehaviorOff("appdrop"))
       return False;
    n = dropInfo->dropData->numItems;
    if (n <= 0)
@@ -6737,6 +6780,9 @@ FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
       }
    }
 
+   if (BehaviorOff("fm-keys"))
+      return;
+
    /* parent folder */
    if ((keysym == XK_BackSpace && !(state & (ControlMask | Mod1Mask))) ||
        ((keysym == XK_Up || keysym == XK_KP_Up) && (state & Mod1Mask)))
@@ -6880,6 +6926,10 @@ SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
 
    if (file_mgr_rec->search_form == NULL)
       return;
+   /* Settings > Behavior can take the box away from folder windows (the
+      Application Manager keeps it) */
+   if (shown && !file_mgr_data->toolbox && BehaviorOff("fm-search"))
+      shown = False;
 
    /* The box shows this window's search (none for a reused window).
     * Set quietly: the change callback would redraw a window that is

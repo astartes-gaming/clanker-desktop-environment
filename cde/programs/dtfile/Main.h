@@ -990,6 +990,7 @@ extern void UpdateHeaders(
                         FileMgrRec *file_mgr_rec,
                         FileMgrData *file_mgr_data,
                         Boolean icons_changed) ;
+extern Boolean BehaviorOff(const char *name);
 extern void UpdateColumnHeader(
                         FileMgrRec *file_mgr_rec,
                         FileMgrData *file_mgr_data) ;

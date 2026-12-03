@@ -17,7 +17,8 @@ XCOMM Package managers: flatpak, brew (Homebrew, no root needed), and the
 XCOMM system one: dnf, zypper, apt, pacman, apk, xbps, emerge, or PackageKit
 XCOMM (pkcon) when none of those is there, and rpm-ostree on image-based systems (Fedora Atomic, Bazzite),
 XCOMM where flatpak and brew come first since rpm-ostree needs a reboot.
-XCOMM DTPKGFIND_NO_STORE=1 skips the software store and uses the terminal.
+XCOMM DTPKGFIND_NO_STORE=1, or the file ~/.dt/behavior/pkgfind-terminal
+XCOMM (Settings > Behavior), skips the software store and uses the terminal.
 
 BIN=CDE_INSTALLATION_TOP/bin
 
@@ -85,6 +86,9 @@ if [ "$1" != "-terminal" ]; then
     MIME=$(MimeOf "$FILE")
     WORDS=$(WordsFor "$MIME")
 
+    # Settings > Behavior: the terminal even when a software store is
+    # installed.
+    [ -e "$HOME/.dt/behavior/pkgfind-terminal" ] && DTPKGFIND_NO_STORE=1
     if [ -z "$DTPKGFIND_NO_STORE" ]; then
         if Have plasma-discover; then
             exec plasma-discover --mime "$MIME"

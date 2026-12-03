@@ -2715,7 +2715,6 @@ static const SesOption sesOptions[] = {
 #define SES_TERM (SES_NOPTIONS + 2)	/* the terminal row (dtterminal) */
 #define SES_ICONS (SES_NOPTIONS + 3)	/* CDE's icons for GTK and Qt */
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
-#define SES_LAPTOP (SES_NOPTIONS + 5)	/* laptop settings shown or not */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
@@ -3212,7 +3211,7 @@ GamescopeSet(Boolean on)
     return fclose(fp) == 0;
 }
 
-/* Settings > Session > Laptop settings: hidden unless turned on.  The
+/* Laptop settings (Settings > Behavior): hidden unless turned on.  The
  * Front Panel file that adds the brightness controls is also the
  * setting itself, so the Mouse and Session settings ask the same. */
 static Boolean
@@ -3278,10 +3277,6 @@ SesRefresh(Panel *p)
              IconsCDE() ? MSG(140, "CDE's, in every application") :
                           MSG(141, "your icon theme's"));
     SesAddRow(p, label, "icon-theme", SES_ICONS);
-    snprintf(label, sizeof(label), "%s: %s",
-             MSG(285, "Laptop settings (brightness, touchpad, suspend)"),
-             LaptopOn() ? MSG(286, "shown") : MSG(287, "hidden"));
-    SesAddRow(p, label, "laptop", SES_LAPTOP);
     if (TermInstalled("gamescope"))
     {
         snprintf(label, sizeof(label), "%s: %s", MSG(131, "Games"),
@@ -3313,16 +3308,6 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (pos < 0 || pos >= sesRows)
         return;
     row = sesRowId[pos];
-    if (row == SES_LAPTOP)
-    {
-        if (!LaptopSettingsShow(!LaptopOn()))
-            ErrDialog(MSG(134, "The setting could not be changed."),
-                      style.shell);
-        SesRefresh(p);
-        if ((pos = SesRowOf(SES_LAPTOP)) >= 0)
-            XmListSelectPos(p->list, pos + 1, False);
-        return;
-    }
     if (row == SES_TERM)
     {
         /* automatic -> kitty -> ghostty -> konsole -> dtterm, the
@@ -3408,7 +3393,7 @@ popup_sessionBB(Widget shell)
                                MSG(70, "Settings - Session"), NULL);
         sesPanel->refresh = SesRefresh;
         XtVaSetValues(sesPanel->list,
-                      XmNvisibleItemCount, SES_NOPTIONS + 6, NULL);
+                      XmNvisibleItemCount, SES_NOPTIONS + 5, NULL);
         PanelButton(sesPanel, MSG(87, "Change"), SesToggleCB);
         XtAddCallback(sesPanel->list, XmNdefaultActionCallback, SesToggleCB,
                       (XtPointer) sesPanel);
@@ -3420,6 +3405,195 @@ popup_sessionBB(Widget shell)
     XMapRaised(style.display, XtWindow(XtParent(sesPanel->dialog)));
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Behavior: turn this desktop's newer conveniences on and off         */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Each setting is a file in ~/.dt/behavior, read by the program it
+ * changes (dtfile, dtrunapp, dtpkgfind): an "-off" file turns a default
+ * off, other files turn something on.  The two key settings are
+ * resources as well, applied at once to applications started from now
+ * on (and kept by the session).  Laptop settings use the Front Panel
+ * file that adds the brightness controls (Laptop.c).
+ */
+
+typedef struct {
+    const char *file;		/* in ~/.dt/behavior */
+    Boolean     onWhenSet;	/* the file turns it on (else off) */
+    int         msg;
+    const char *label;
+} BehOption;
+
+static const BehOption behOptions[] = {
+  { "fm-search-off",    False, 291, "File Manager: search box in every window" },
+  { "fm-previews-off",  False, 292, "File Manager: pictures and application icons as previews" },
+  { "fm-keys-off",      False, 293, "File Manager: type to jump, Backspace for the parent folder, Home/End" },
+  { "appdrop-off",      False, 294, "Application Manager: dropping a program on it adds it" },
+  { "run-apps-off",     False, 295, "Double-click runs AppImages and installs Flatpak files" },
+  { "pkgfind-terminal", True,  296, "No application for a file: search in a terminal, even with a software store" },
+  { "text-keys-off",    False, 297, "Text fields: Ctrl+A, Ctrl+C/X/V, Ctrl+Backspace (applications started afterwards)" },
+  { "xterm-keys-off",   False, 298, "Terminal: Home, End and Ctrl+arrows reach the program, as in xterm (new terminals)" },
+};
+#define BEH_N ((int) XtNumber(behOptions))
+#define BEH_LAPTOP BEH_N	/* the last row */
+
+static Panel *behPanel = NULL;
+
+static void
+BehPath(char *buf, size_t len, const char *file)
+{
+    snprintf(buf, len, "%s/.dt/behavior/%s", style.home, file);
+}
+
+static Boolean
+BehIsOn(int i)
+{
+    char path[1100];
+    Boolean set;
+
+    BehPath(path, sizeof(path), behOptions[i].file);
+    set = access(path, F_OK) == 0;
+    return set == behOptions[i].onWhenSet;
+}
+
+/* The resources behind the two key settings. */
+static void
+BehApplyResources(int i, Boolean on)
+{
+    const char *res = NULL;
+
+    /* the same resources as sys.resources, which they replace */
+    if (strcmp(behOptions[i].file, "text-keys-off") == 0)
+        res = on ?
+            "*XmText*Translations: #override\\n"
+            "Ctrl<Key>u:delete-to-start-of-line()\\nCtrl<Key>k:delete-to-end-of-line()\\n"
+            "Ctrl<Key>a:select-all()\\nCtrl<Key>c:copy-clipboard()\\n"
+            "Ctrl<Key>x:cut-clipboard()\\nCtrl<Key>v:paste-clipboard()\\n"
+            "Ctrl<Key>osfBackSpace:delete-previous-word()\\n"
+            "Ctrl<Key>osfDelete:delete-next-word()\\n"
+            "Ctrl<Key>e:end-of-line()\\nCtrl<Key>p:process-up()\\n"
+            "Ctrl<Key>b:backward-character()\\nCtrl<Key>n:process-down()\\n"
+            "Ctrl<Key>f:forward-character()\n"
+            "*XmTextField*Translations: #override\\n"
+            "Ctrl<Key>u:delete-to-start-of-line()\\nCtrl<Key>k:delete-to-end-of-line()\\n"
+            "Ctrl<Key>a:select-all()\\nCtrl<Key>c:copy-clipboard()\\n"
+            "Ctrl<Key>x:cut-clipboard()\\nCtrl<Key>v:paste-clipboard()\\n"
+            "Ctrl<Key>osfBackSpace:delete-previous-word()\\n"
+            "Ctrl<Key>osfDelete:delete-next-word()\\n"
+            "Ctrl<Key>e:end-of-line()\\nCtrl<Key>b:backward-character()\\n"
+            "Ctrl<Key>f:forward-character()\n" :
+            /* CDE's classic emacs keys only */
+            "*XmText*Translations: #override\\n"
+            "Ctrl<Key>u:delete-to-start-of-line()\\nCtrl<Key>k:delete-to-end-of-line()\\n"
+            "Ctrl<Key>a:beginning-of-line()\\nCtrl<Key>e:end-of-line()\\n"
+            "Ctrl<Key>p:process-up()\\nCtrl<Key>b:backward-character()\\n"
+            "Ctrl<Key>n:process-down()\\nCtrl<Key>f:forward-character()\n"
+            "*XmTextField*Translations: #override\\n"
+            "Ctrl<Key>u:delete-to-start-of-line()\\nCtrl<Key>k:delete-to-end-of-line()\\n"
+            "Ctrl<Key>a:beginning-of-line()\\nCtrl<Key>e:end-of-line()\\n"
+            "Ctrl<Key>b:backward-character()\\nCtrl<Key>f:forward-character()\n";
+    else if (strcmp(behOptions[i].file, "xterm-keys-off") == 0)
+        res = on ?
+            "*DtTerm.translations: #augment <Key>osfLeft: move-cursor(backward)\n" :
+            /* CDE's classic keys: Home/End scroll the window */
+            "*DtTerm.translations: #override :<Key>osfBeginLine: beginning-of-buffer()\\n"
+            "<Key>Home: beginning-of-buffer()\\n"
+            ":<Key>osfEndLine: end-of-buffer()\\n<Key>End: end-of-buffer()\\n"
+            "Ctrl<Key>osfLeft: move-cursor(backward)\\n"
+            "Ctrl<Key>osfRight: move-cursor(forward)\\n"
+            "Ctrl<Key>osfUp: move-cursor(up)\\nCtrl<Key>osfDown: move-cursor(down)\\n"
+            "Mod1<Key>osfLeft: move-cursor(backward)\\n"
+            "Mod1<Key>osfRight: move-cursor(forward)\\n"
+            "Ctrl<Key>osfDelete: vt-edit-key(delete)\n";
+    if (res)
+        _DtAddToResource(style.display, (char *) res);
+}
+
+static Boolean
+BehSet(int i, Boolean on)
+{
+    char path[1100], dir[1100];
+    Boolean want_file = (on == behOptions[i].onWhenSet);
+    FILE *fp;
+
+    BehPath(path, sizeof(path), behOptions[i].file);
+    if (!want_file)
+    {
+        if (unlink(path) != 0 && errno != ENOENT)
+            return False;
+    }
+    else
+    {
+        snprintf(dir, sizeof(dir), "%s/.dt/behavior", style.home);
+        mkdir(dir, 0755);
+        if ((fp = fopen(path, "w")) == NULL || fclose(fp) != 0)
+            return False;
+    }
+    BehApplyResources(i, on);
+    return True;
+}
+
+static void
+BehRefresh(Panel *p)
+{
+    char label[300];
+    int  i;
+
+    PanelClearItems(p);
+    for (i = 0; i < BEH_N; i++)
+    {
+        snprintf(label, sizeof(label), "[%s] %s", BehIsOn(i) ? "x" : " ",
+                 MSG(behOptions[i].msg, (char *) behOptions[i].label));
+        PanelAddItem(p, label, (char *) behOptions[i].file, "");
+    }
+    snprintf(label, sizeof(label), "[%s] %s", LaptopSettingsShown() ? "x" : " ",
+             MSG(285, "Laptop settings: brightness controls, touchpad, suspend options"));
+    PanelAddItem(p, label, "laptop", "");
+    PanelBusy(p, False);
+    PanelSetStatus(p, MSG(299,
+        "Behavior (each change applies to windows opened afterwards):"));
+}
+
+static void
+BehToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    Panel *p = (Panel *) client_data;
+    int    row = PanelSelected(p);
+    Boolean ok;
+
+    if (row < 0 || row > BEH_LAPTOP)
+        return;
+    if (row == BEH_LAPTOP)
+        ok = LaptopSettingsShow(!LaptopSettingsShown());
+    else
+        ok = BehSet(row, !BehIsOn(row));
+    if (!ok)
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+    BehRefresh(p);
+    XmListSelectPos(p->list, row + 1, False);
+}
+
+void
+popup_behaviorBB(Widget shell)
+{
+    if (!behPanel)
+    {
+        behPanel = PanelCreate(shell, "behaviorDialog",
+                               MSG(300, "Settings - Behavior"), NULL);
+        behPanel->refresh = BehRefresh;
+        XtVaSetValues(behPanel->list, XmNvisibleItemCount, BEH_N + 1, NULL);
+        PanelButton(behPanel, MSG(87, "Change"), BehToggleCB);
+        XtAddCallback(behPanel->list, XmNdefaultActionCallback, BehToggleCB,
+                      (XtPointer) behPanel);
+    }
+    if (XtIsManaged(behPanel->dialog))
+        BehRefresh(behPanel);
+    else
+        XtManageChild(behPanel->dialog);
+    XMapRaised(style.display, XtWindow(XtParent(behPanel->dialog)));
+}
 
 /* ------------------------------------------------------------------ */
 /* Accessibility: keyboard (XKB AccessX), pointer size, keyboard      */

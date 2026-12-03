@@ -27,6 +27,7 @@
 #define INPUT     "Input"
 #define MEDIA     "Media"
 #define BORDERS   "Borders"
+#define BEHAVIOR  "Behavior"
 
 #define NETWORK_ICON   "DtNetwk"
 #define BLUETOOTH_ICON "DtBlue"
@@ -45,6 +46,7 @@
 #define INPUT_ICON      "DtFlag.m"
 #define MEDIA_ICON      "Dtmagtp.m"
 #define BORDERS_ICON    "DtDtwm"
+#define BEHAVIOR_ICON   "DtBehav"
 
 extern void popup_networkBB(Widget shell);
 extern void popup_shortcutsBB(Widget shell);
@@ -54,6 +56,7 @@ extern void popup_autostartBB(Widget shell);
 extern void popup_frontPanelBB(Widget shell);
 extern void popup_sessionBB(Widget shell);
 extern void popup_accessBB(Widget shell);
+extern void popup_behaviorBB(Widget shell);
 /* SysPanelsMore.c */
 extern void popup_searchBB(Widget shell);
 extern void popup_displaysBB(Widget shell);

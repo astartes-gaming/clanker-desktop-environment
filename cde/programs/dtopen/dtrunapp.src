@@ -38,6 +38,8 @@ Terminal()
 }
 
 [ -f "$FILE" ] || Fail "$FILE is not a file."
+[ -e "$HOME/.dt/behavior/run-apps-off" ] &&
+    Fail "Running downloaded applications by double-clicking them is turned off (Settings > Behavior)."
 
 case "$NAME" in
 *.[Aa]pp[Ii]mage)
