@@ -27,6 +27,9 @@ UPSTREAM=https://github.com/astartes-gaming/clanker-desktop-environment.git
 LOG=${HOME:-/tmp}/.dt/update.log
 
 have() { command -v "$1" >/dev/null 2>&1; }
+# The checkout may belong to root (built with "sudo make"): git refuses
+# another user's repository unless told it is safe, for this command.
+git() { command git -c 'safe.directory=*' "$@"; }
 say()  { printf '%s\n' "$*"; }
 die()  { say ""; say "dtupdate: $*"; exit 1; }
 
@@ -91,7 +94,9 @@ asroot() {
     else $ROOT "$@"; fi
 }
 owner() {   # run as whoever may write the checkout
-    if [ -w "$top/.git" ]; then "$@"; else asroot "$@"; fi
+    if [ -w "$top/.git" ]; then "$@"
+    elif [ "$1" = git ]; then shift; asroot git -c 'safe.directory=*' "$@"
+    else asroot "$@"; fi
 }
 
 # --- What is new -----------------------------------------------------
