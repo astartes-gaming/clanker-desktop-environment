@@ -398,9 +398,11 @@ if [ -z "$DT_NO_DISPLAYS" ] && [ -x "$_dtm_bin/dtdisplays" ]; then
 fi
 
 # The Windows key on its own opens the application menu (dtappfind);
-# Windows+key shortcuts are dtwm's (sys.dtwmrc).
+# Windows+key shortcuts are dtwm's (sys.dtwmrc).  CDE's directory is
+# not in PATH yet here when pam_env set it (Ubuntu's /etc/environment),
+# and dtsuperkey runs "dtappfind -menu" by name.
 if [ -z "$DT_NO_SUPERKEY" ] && [ -x "$_dtm_bin/dtsuperkey" ]; then
-  "$_dtm_bin/dtsuperkey" >/dev/null 2>&1 &
+  PATH="$_dtm_bin:$PATH" "$_dtm_bin/dtsuperkey" >/dev/null 2>&1 &
 fi
 
 #
