@@ -73,6 +73,7 @@
 #include <limits.h>
 #include <ctype.h>
 #include <grp.h>
+#include <sys/wait.h>
 
 #ifdef SIA
 #include <sia.h>
@@ -186,6 +187,7 @@ static void RunGreeter( struct display *d, struct greet_info *greet,
                         struct verify_info *verify) ;
 static void SessionExit( struct display *d, int status) ;
 static void SessionPingFailed( struct display *d) ;
+static void WriteLastSession(const char *file, const char *session);
 static int  StartClient(struct verify_info *verify, struct display *d,
                         int *pidp) ;
 static SIGVAL catchAlrm( int arg ) ;
@@ -1208,7 +1210,6 @@ StartClient( struct verify_info *verify, struct display *d, int *pidp )
     int		failsafe = FALSE;	/* do we run the failsafe session? */
     int		password = FALSE;	/* do we run /bin/passwd?	   */
     int		i;
-    FILE	*lastsession;
     char 	lastsessfile[MAXPATHLEN];
 
 #ifdef __AFS
@@ -1553,12 +1554,7 @@ StartClient( struct verify_info *verify, struct display *d, int *pidp )
 		else if(!failsafe) {
 			strcpy(lastsessfile,home); 			/* save user's last session */
 			strcat(lastsessfile,LAST_SESSION_FILE);
-                	if((lastsession = fopen(lastsessfile,"w")) == NULL)
-                        	Debug("Unable to open file for writing: %s\n",lastsessfile);
-                	else{
-                   		fputs(verify->argv[0],lastsession);
-                   		fclose(lastsession);
-                	 }
+                	WriteLastSession(lastsessfile, verify->argv[0]);
 		}
 	}
 #endif
@@ -3245,3 +3241,43 @@ static void KillGreeter( void )
     sia_greeter_pid = 0;
 }
 #endif /* SIA */
+
+
+/***************************************************************************
+ *
+ *  WriteLastSession
+ *
+ *  Remember the session the user started, for the "last session" choice.
+ *  This process is still the display manager's: under SELinux (xdm_t) it
+ *  may not create files in the user's home.  Then write it from a child
+ *  that executes a shell, which enters the user's context the way the
+ *  session itself will (pam_selinux has set the context for the next
+ *  exec).
+ *
+ ***************************************************************************/
+
+static void
+WriteLastSession(const char *file, const char *session)
+{
+    FILE *fp;
+    pid_t pid;
+    int status;
+
+    if ((fp = fopen(file, "w")) != NULL) {
+	fputs(session, fp);
+	fclose(fp);
+	return;
+    }
+    if (errno != EACCES) {
+	Debug("Unable to open file for writing: %s\n", file);
+	return;
+    }
+    if ((pid = fork()) == 0) {
+	execl("/bin/sh", "sh", "-c", "printf %s \"$1\" >\"$2\"",
+	      "sh", session, file, (char *) NULL);
+	_exit(127);
+    }
+    if (pid == -1 || waitpid(pid, &status, 0) != pid ||
+	!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+	Debug("Unable to write %s from the user's context\n", file);
+}
