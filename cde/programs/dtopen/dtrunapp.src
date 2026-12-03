@@ -1,0 +1,75 @@
+XCOMM!/bin/sh
+XCOMM
+XCOMM dtrunapp - start a downloaded application file (double-click).
+XCOMM
+XCOMM Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+XCOMM
+XCOMM   dtrunapp FILE
+XCOMM
+XCOMM   *.AppImage          made executable if it is not, and started.  Without
+XCOMM                       FUSE it runs extracted (APPIMAGE_EXTRACT_AND_RUN).
+XCOMM   *.flatpakref        installed through the software store when there is
+XCOMM   *.flatpak           one, otherwise with flatpak in a terminal window
+XCOMM                       (flatpak asks before installing).
+XCOMM   *.run, *.bin        self-extracting installers: run in a terminal window,
+XCOMM                       since they usually ask questions.
+
+BIN=CDE_INSTALLATION_TOP/bin
+FILE="$1"
+NAME=$(basename "$FILE")
+
+Have() { command -v "$1" >/dev/null 2>&1; }
+
+Fail()
+{
+    $BIN/dterror.ds "$1" "Run $NAME" "OK"
+    exit 1
+}
+
+Terminal()
+{
+    # Terminal TITLE COMMAND...: run it and keep the window until Enter.
+    title="$1"; shift
+    exec $BIN/dtterm -title "$title" -e /bin/sh -c '
+        "$@"; s=$?
+        echo
+        [ $s -eq 0 ] && echo "Done." || echo "It stopped with an error ($s)."
+        printf "Press Enter to close. "; read dummy' dtrunapp "$@"
+}
+
+[ -f "$FILE" ] || Fail "$FILE is not a file."
+
+case "$NAME" in
+*.[Aa]pp[Ii]mage)
+    if [ ! -x "$FILE" ]; then
+        chmod u+x "$FILE" 2>/dev/null ||
+            Fail "$NAME cannot be made executable (read-only folder?)."
+    fi
+    if [ ! -e /dev/fuse ] || ! { Have fusermount || Have fusermount3; }; then
+        APPIMAGE_EXTRACT_AND_RUN=1
+        export APPIMAGE_EXTRACT_AND_RUN
+    fi
+    cd "$(dirname "$FILE")" || exit 1
+    exec "$FILE"
+    ;;
+*.flatpakref|*.flatpak)
+    Have flatpak || Fail "Flatpak is not installed, so $NAME cannot be installed."
+    if Have gnome-software; then
+        exec gnome-software --local-filename="$FILE"
+    elif Have plasma-discover; then
+        exec plasma-discover "$FILE"
+    fi
+    case "$NAME" in
+    *.flatpakref) Terminal "Install $NAME" flatpak install --user --from "$FILE" ;;
+    *)            Terminal "Install $NAME" flatpak install --user --bundle "$FILE" ;;
+    esac
+    ;;
+*.run|*.bin)
+    [ -x "$FILE" ] || chmod u+x "$FILE" 2>/dev/null
+    cd "$(dirname "$FILE")" || exit 1
+    Terminal "$NAME" "$FILE"
+    ;;
+*)
+    Fail "$NAME is not an application file dtrunapp knows."
+    ;;
+esac

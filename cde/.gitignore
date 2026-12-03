@@ -35,6 +35,7 @@ examples/tt/broadcast
 # Compiled binaries and misc generated program files
 programs/dtopen/dtopen
 programs/dtopen/dtpkgfind
+programs/dtopen/dtrunapp
 programs/dsdm/dsdm
 programs/dtaction/dtaction
 programs/dtappintegrate/dtappintegrate
