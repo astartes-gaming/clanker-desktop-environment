@@ -19,4 +19,8 @@ extern char *GetPreviewImage(Widget w, const char *dir, const char *name,
                              const char *icon_file, int max_w, int max_h,
                              Pixel background);
 
+/* `path` (a CDE .pm icon) with every pixel repeated k times across and
+ * down, as a cached file; XtFree the result.  NULL when it cannot. */
+extern char *ScaledIconFile(const char *path, int k);
+
 #endif /* _Preview_h */

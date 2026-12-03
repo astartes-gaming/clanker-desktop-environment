@@ -573,6 +573,70 @@ NlWarmthCB(Widget w, XtPointer client_data, XtPointer call_data)
            (char **) nlWarmth, 5, NlWarmthChosen, client_data);
 }
 
+/* Scale (HiDPI): ~/.dt/scale, applied by dtscale -- CDE's fonts and
+ * resources at once for windows opened afterwards, GTK, Qt and the icon
+ * sizes at the next login (Xsession.d/0065.dtscale). */
+static char *scaleItems[] = {
+    "Automatic", "1x (100%)", "1.25x (125%)", "1.5x (150%)",
+    "2x (200%)", "2.5x (250%)", "3x (300%)"
+};
+static char *scaleValues[] = { "auto", "1", "1.25", "1.5", "2", "2.5", "3" };
+static char scaleAuto[80];
+
+static void
+ScaleChosen(const char *choice, XtPointer data)
+{
+    Panel *p = (Panel *) data;
+    char  path[1100];
+    FILE *fp;
+    int   i;
+    char *argv[] = { CDE_INSTALLATION_TOP "/bin/dtscale", NULL };
+
+    for (i = 0; i < (int) XtNumber(scaleItems); i++)
+        if (strcmp(choice, i == 0 ? scaleAuto : scaleItems[i]) == 0)
+            break;
+    if (i == (int) XtNumber(scaleItems))
+        return;
+    snprintf(path, sizeof(path), "%s/.dt/scale", style.home);
+    if ((fp = fopen(path, "w")) == NULL)
+    {
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+        return;
+    }
+    fprintf(fp, "%s\n", scaleValues[i]);
+    fclose(fp);
+    Run(p, argv);
+    InfoDialog(MSG(301, "The new size applies to windows opened from now on;\n"
+                        "log out and back in for the whole desktop\n"
+                        "(icons, the Front Panel, GTK and Qt programs)."),
+               style.shell, False);
+}
+
+static void
+ScaleCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    FILE *pp;
+    char  now[16] = "1";
+    char *items[XtNumber(scaleItems)];
+    int   i;
+
+    /* what Automatic would give on this monitor */
+    if ((pp = popen(CDE_INSTALLATION_TOP "/bin/dtscale -auto", "r")) != NULL)
+    {
+        if (fgets(now, sizeof(now), pp))
+            now[strcspn(now, "\n")] = '\0';
+        pclose(pp);
+    }
+    snprintf(scaleAuto, sizeof(scaleAuto), "%s (%sx %s)",
+             MSG(302, "Automatic"), now, MSG(303, "on this monitor"));
+    items[0] = scaleAuto;
+    for (i = 1; i < (int) XtNumber(scaleItems); i++)
+        items[i] = scaleItems[i];
+    Choose(MSG(304, "Scale"),
+           MSG(305, "Size of text, icons and controls (for high-resolution screens):"),
+           items, XtNumber(scaleItems), ScaleChosen, client_data);
+}
+
 static Panel *
 DpMake(Widget shell)
 {
@@ -590,6 +654,7 @@ DpMake(Widget shell)
     PanelButton(p, MSG(178, "Arrange..."), DpArrangeCB);
     PanelButton(p, MSG(282, "Night Hours..."), NlHoursCB);
     PanelButton(p, MSG(283, "Warmth..."), NlWarmthCB);
+    PanelButton(p, MSG(306, "Scale..."), ScaleCB);
     return p;
 }
 

@@ -114,6 +114,7 @@
 #include <ctype.h>
 
 #include <Xm/XmP.h>
+#include <Xm/ArrowB.h>
 #include <Xm/CascadeB.h>
 #include <Xm/DrawingA.h>
 #include <Xm/DrawingAP.h>
@@ -213,6 +214,8 @@ static void ColumnHeaderCB(Widget w, XtPointer client_data,
                            XtPointer call_data);
 static void ColumnHeaderScrollCB(Widget w, XtPointer client_data,
                                  XtPointer call_data);
+static void ColumnArrowCB(Widget w, XtPointer client_data,
+                          XtPointer call_data);
 static char *ColumnTitle(int column);
 static void FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
                             Boolean *continue_to_dispatch);
@@ -1059,6 +1062,17 @@ Create(
          XtAddCallback (b, XmNactivateCallback, ColumnHeaderCB,
                         (XtPointer)(intptr_t) c);
          XtManageChild (b);
+      }
+      {
+         Widget arrow;
+
+         fn = 0;
+         XtSetArg (fargs[fn], XmNshadowThickness, 0);          fn++;
+         XtSetArg (fargs[fn], XmNtraversalOn, False);          fn++;
+         XtSetArg (fargs[fn], XmNhighlightThickness, 0);       fn++;
+         arrow = XmCreateArrowButton (file_mgr_rec->column_header,
+                                      "column_arrow", fargs, fn);
+         XtAddCallback (arrow, XmNactivateCallback, ColumnArrowCB, NULL);
       }
 
       XtSetArg (args[n], XmNtopAttachment, XmATTACH_FORM);     n++;
@@ -7039,6 +7053,29 @@ ColumnHeaderCB(Widget w, XtPointer client_data, XtPointer call_data)
    FileMgrRedisplayFiles (file_mgr_rec, file_mgr_data, False);
 }
 
+/* The arrow on the sorted column reverses the order, as its button does. */
+static void
+ColumnArrowCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec;
+   DialogData *dialog_data;
+   FileMgrData *file_mgr_data;
+   Arg args[1];
+   int c;
+
+   XtSetArg (args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues (XtParent (w), args, 1);
+   if ((dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec)) == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   for (c = 0; c < DETAILS_COLUMNS; c++)
+      if (file_mgr_data->order == column_order[c])
+      {
+         ColumnHeaderCB (w, (XtPointer)(intptr_t) c, NULL);
+         return;
+      }
+}
+
 static void
 ColumnHeaderScrollCB(Widget w, XtPointer client_data, XtPointer call_data)
 {
@@ -7125,12 +7162,7 @@ UpdateColumnHeader(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data)
       char label[128];
       int width;
 
-      if (file_mgr_data->order == column_order[c])
-         sprintf (label, "%s %s", ColumnTitle (c),
-                  file_mgr_data->direction == DIRECTION_ASCENDING ?
-                     "\xe2\x96\xb2" : "\xe2\x96\xbc");
-      else
-         snprintf (label, sizeof (label), "%s", ColumnTitle (c));
+      snprintf (label, sizeof (label), "%s", ColumnTitle (c));
       xs = XmStringCreateLocalized (label);
       width = (column_start[c + 1] - column_start[c]) * char_width - 2;
       XtSetArg (args[0], XmNlabelString, xs);
@@ -7141,6 +7173,36 @@ UpdateColumnHeader(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data)
       XtConfigureWidget (buttons[c],
                          origin + column_start[c] * char_width - 4, 0,
                          width, XtHeight (buttons[c]), 0);
+   }
+
+   /* The sorted column: a Motif arrow at the right end of its button,
+      up for ascending, down for descending (no font needed, so it looks
+      the same at any size and in any language). */
+   if ((int) num_buttons > DETAILS_COLUMNS)
+   {
+      Widget arrow = buttons[DETAILS_COLUMNS];
+      int sorted = -1;
+
+      for (c = 0; c < DETAILS_COLUMNS; c++)
+         if (file_mgr_data->order == column_order[c])
+            sorted = c;
+      if (sorted < 0)
+         XtUnmanageChild (arrow);
+      else
+      {
+         Widget b = buttons[sorted];
+         int size = (int) XtHeight (b) - 8;
+
+         if (size < 8)
+            size = 8;
+         XtSetArg (args[0], XmNarrowDirection,
+                   file_mgr_data->direction == DIRECTION_ASCENDING ?
+                      XmARROW_UP : XmARROW_DOWN);
+         XtSetValues (arrow, args, 1);
+         XtConfigureWidget (arrow, XtX (b) + XtWidth (b) - size - 4,
+                            (XtHeight (b) - size) / 2, size, size, 0);
+         XtManageChild (arrow);
+      }
    }
 
    if (!XtIsManaged (header))

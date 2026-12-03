@@ -115,6 +115,7 @@ extern PixmapData * _DtRetrievePixmapData(
                         char         *directory,
                         Widget        shell,
                         int           size);
+extern int DesktopScaleStep(void);
 extern void _DtCheckAndFreePixmapData(
                         char         *dataType,
                         Widget        shell,

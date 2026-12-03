@@ -34,6 +34,8 @@
 
 #include "Preview.h"
 
+extern int DesktopScaleStep(void);       /* SharedProcs.c */
+
 #define MAX_PREVIEW_FILE_SIZE   (24L * 1024 * 1024)
 #define MAX_PREVIEW_PIXELS      (40UL * 1000 * 1000)
 #define MAX_FAILED              256
@@ -501,10 +503,20 @@ GetPreviewImage(Widget w, const char *dir, const char *name,
 
    if (max_w <= 0 || max_h <= 0 || name == NULL)
       return NULL;
-   /* Same size as CDE's own icons (16x16 tiny, 32x32 medium), whatever
-      room the view leaves around them, so previews sit in line. */
+   /* Same size as CDE's own icons (16 tiny, 32 medium, 48 large; 64 on
+      a scaled desktop), whatever room the view leaves around them, so
+      previews sit in line. */
    {
-      int side = max_w <= 24 ? 16 : 32;
+      /* the icon cells grow with the desktop scale; the icons in them
+         are the next larger set (step 1) or doubled (step 2, 3) */
+      int step = DesktopScaleStep();
+      int cell = step >= 2 ? max_w / step : max_w;
+      int side = cell <= 24 * (step == 1 ? 2 : 1) ? 16 : 32;
+
+      if (step == 1)
+         side = side == 16 ? 32 : 48;
+      else if (step >= 2)
+         side *= step;
       if (side < max_w) max_w = side;
       if (side < max_h) max_h = side;
    }
@@ -543,4 +555,129 @@ GetPreviewImage(Widget w, const char *dir, const char *name,
       return PreviewOf(w, icon_file, max_w, max_h, background);
 
    return NULL;
+}
+
+/* ---------------------------------------------------------------------
+ * Icons for a scaled (HiDPI) desktop: the XPM file with every pixel
+ * repeated `k` times across and down.  The colour table is kept as it
+ * is, so symbolic colours (the palette) still apply.
+ * ------------------------------------------------------------------- */
+
+/* The C strings of an XPM file, in order. */
+static char **
+XpmStrings(const char *text, int *count)
+{
+   char **v = NULL;
+   int n = 0;
+   const char *p = text;
+
+   while (*p)
+   {
+      if (p[0] == '/' && p[1] == '*')
+      {
+         const char *e = strstr(p + 2, "*/");
+         if (!e) break;
+         p = e + 2;
+      }
+      else if (*p == '"')
+      {
+         const char *e = strchr(p + 1, '"');
+         if (!e) break;
+         v = (char **) XtRealloc((char *) v, (n + 1) * sizeof(char *));
+         v[n] = XtMalloc(e - p);
+         memcpy(v[n], p + 1, e - p - 1);
+         v[n][e - p - 1] = '\0';
+         n++;
+         p = e + 1;
+      }
+      else
+         p++;
+   }
+   *count = n;
+   return v;
+}
+
+char *
+ScaledIconFile(const char *path, int k)
+{
+   char out[1100], key[1200];
+   struct stat st;
+   FILE *f;
+   char *text = NULL, **v = NULL;
+   int n = 0, w, h, nc, cpp, i, x, r;
+   long len;
+   Boolean ok = False;
+
+   if (k < 2 || path == NULL || !HasSuffix(path, ".pm"))
+      return NULL;
+   if (stat(path, &st) != 0 || st.st_size > 512 * 1024)
+      return NULL;
+
+   snprintf(key, sizeof(key), "%s|%ld|%ld|x%d", path, (long) st.st_size,
+            (long) st.st_mtime, k);
+   {
+      const char *home = getenv("HOME");
+      const char *xdg = getenv("XDG_CACHE_HOME");
+      char dir[1024];
+      if (xdg && *xdg)
+         snprintf(dir, sizeof(dir), "%s/dtfile/icons", xdg);
+      else
+         snprintf(dir, sizeof(dir), "%s/.cache/dtfile/icons", home ? home : "/tmp");
+      snprintf(out, sizeof(out), "%s/%016llx.pm", dir, Hash(key, 0));
+      if (access(out, R_OK) == 0)
+         return XtNewString(out);
+      MakeDirs(dir);
+
+      if ((f = fopen(path, "r")) == NULL)
+         return NULL;
+      len = st.st_size;
+      text = XtMalloc(len + 1);
+      len = fread(text, 1, len, f);
+      text[len] = '\0';
+      fclose(f);
+
+      v = XpmStrings(text, &n);
+      if (n >= 1 && sscanf(v[0], "%d %d %d %d", &w, &h, &nc, &cpp) == 4 &&
+          w > 0 && h > 0 && nc > 0 && cpp > 0 && n >= 1 + nc + h)
+      {
+         char tmp[1200];
+         snprintf(tmp, sizeof(tmp), "%s.%ld.tmp", out, (long) getpid());
+         if ((f = fopen(tmp, "w")) != NULL)
+         {
+            fprintf(f, "/* XPM */\nstatic char * scaled[] = {\n");
+            fprintf(f, "\"%d %d %d %d\",\n", w * k, h * k, nc, cpp);
+            for (i = 1; i <= nc; i++)
+               fprintf(f, "\"%s\",\n", v[i]);
+            for (i = 0; i < h; i++)
+            {
+               const char *row = v[1 + nc + i];
+               if ((int) strlen(row) < w * cpp)
+                  break;
+               for (r = 0; r < k; r++)
+               {
+                  fputc('"', f);
+                  for (x = 0; x < w; x++)
+                  {
+                     int j;
+                     for (j = 0; j < k; j++)
+                        fwrite(row + x * cpp, 1, cpp, f);
+                  }
+                  fputs(i == h - 1 && r == k - 1 ? "\"};\n" : "\",\n", f);
+               }
+            }
+            ok = (i == h) && fclose(f) == 0;
+            if (ok)
+               ok = rename(tmp, out) == 0;
+            else
+               unlink(tmp);
+            if (ok)
+               XmeFlushIconFileCache(dir);
+         }
+      }
+   }
+   for (i = 0; i < n; i++)
+      XtFree(v[i]);
+   XtFree((char *) v);
+   XtFree(text);
+   return ok ? XtNewString(out) : NULL;
 }

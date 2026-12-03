@@ -147,7 +147,22 @@ static XmNavigability WidgetNavigable(
 #define MIN_WD(ip)     ((ip)->iconic_path.large_icons? \
                             (ip)->iconic_path.large_min_width: \
                             (ip)->iconic_path.small_min_width)
-#define ICON_HT(ip)    ((ip)->iconic_path.large_icons? 32: 16)
+/* icon height: 32 or 16, larger on a scaled desktop (see
+   DesktopScaleStep: the next larger set, or the pixels repeated) */
+#define ICON_HT(ip)    IconHeight((ip)->iconic_path.large_icons)
+
+extern int DesktopScaleStep(void);    /* SharedProcs.c */
+
+static int
+IconHeight(Boolean large)
+{
+   int step = DesktopScaleStep();
+   int h = large ? 32 : 16;
+
+   if (step == 1)
+      return large ? 48 : 32;
+   return step >= 2 ? h * step : h;
+}
 
 #define DESIRED_WIDTH(ip) \
    (MWD(ip) + (ip)->iconic_path.dotdot_button->core.width + MWD(ip) \
