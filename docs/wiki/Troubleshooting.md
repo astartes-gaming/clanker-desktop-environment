@@ -29,7 +29,21 @@ session is running with `LANG=C`. Clanker now keeps any locale your
 system has installed. Check with `locale -a`, and generate the locale
 (`locale-gen`, `glibc-langpack-*`) if it's missing.
 
+## The login screen comes back after a correct password
+
+| Cause | How to tell | Fix |
+|---|---|---|
+| SELinux (Fedora, openSUSE Tumbleweed, RHEL): dtlogin isn't labeled as a display manager | `ls -Z /usr/dt/bin/dtlogin` shows `bin_t`; `journalctl -b \| grep AVC` shows `denied { transition }` for Xsession | `sudo /usr/dt/bin/cde-selinux-labels` (packages and `make install` run it for you) |
+| An older Clanker without `sessreg` installed | `/var/dt/Xerrors` says `sessreg: not found` | Update Clanker, or install `sessreg` |
+| No Korn shell | `/var/dt/Xerrors` says `Can not execute /usr/dt/config/Xstartup` | Install `ksh` |
+
 ## Fedora / SELinux
+
+dtlogin must run as `xdm_t`, like gdm and lightdm
+(`ps -eZ | grep dtlogin`). `cde-selinux-labels` sets that up: it labels
+`/usr/dt/bin/dtlogin` `xdm_exec_t` and `/var/dt` `xdm_var_lib_t`, with
+`semanage` when it's installed (policycoreutils-python-utils, so the
+labels survive a relabel) and `chcon` otherwise.
 
 The session should run in your user's SELinux context:
 

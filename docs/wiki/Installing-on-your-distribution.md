@@ -38,14 +38,18 @@ sudo dnf install autoconf automake libtool gcc gcc-c++ make bison flex m4 \
     xorg-x11-fonts-misc xorg-x11-fonts-75dpi xorg-x11-fonts-100dpi
 ```
 
-SELinux can stay enforcing. dtlogin's PAM file sets the user's SELinux
-context for the session (`pam_selinux`).
+SELinux can stay enforcing. `sudo make install` labels dtlogin as a
+display manager (`/usr/dt/bin/cde-selinux-labels`; install
+`policycoreutils-python-utils` first so the labels survive a relabel),
+and dtlogin's PAM file gives the session the user's SELinux context
+(`pam_selinux`). openSUSE Tumbleweed enforces SELinux too and gets the
+same labels.
 
 ### Arch Linux
 
 ```sh
 sudo pacman -S --needed base-devel autoconf automake libtool pkgconf \
-    bison flex m4 python xorg-bdftopcf xorg-mkfontscale xorg-xrdb \
+    bison flex m4 python xorg-bdftopcf xorg-mkfontscale xorg-xrdb ksh \
     ncompress opensp rpcsvc-proto tcl openmotif libxt libxmu libxinerama \
     libxpm libxaw libx11 libxext libxrender libxau libice libsm libxdmcp \
     libxss libxi libxrandr libxft freetype2 libpng libjpeg-turbo libtirpc \
@@ -53,7 +57,7 @@ sudo pacman -S --needed base-devel autoconf automake libtool pkgconf \
     rpcbind xorg-fonts-misc xorg-fonts-75dpi xorg-fonts-100dpi
 ```
 
-Arch has no `ksh` package: install `mksh` from the AUR.
+`ksh` is the AT&T Korn shell from `extra`; CDE's scripts need it.
 
 ### openSUSE Tumbleweed
 
