@@ -124,6 +124,12 @@ else
     [ -n "$CHECK" ] && exit 0
     say ""
     ask "Update, rebuild and install the desktop now?" y || exit 0
+    # A changed file that the new version no longer tracks is a build
+    # output that had been committed by mistake: the build makes it
+    # again, so drop the change.  Any other change is the user's.
+    for f in `git diff --name-only HEAD`; do
+        git cat-file -e "$up:$f" 2>/dev/null || owner git checkout -q HEAD -- "$f"
+    done
     if [ -n "`git status --porcelain --untracked-files=no`" ]; then
         die "the checkout has local changes; commit or stash them first:
     git -C $top status"
