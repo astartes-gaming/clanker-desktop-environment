@@ -218,6 +218,7 @@
 #include "Filter.h"
 #include "Help.h"
 #include "SharedMsgs.h"
+#include "Preview.h"
 
 
 extern Widget _DtDuplicateIcon ( Widget, Widget, XmString, String, XtPointer, Boolean );
@@ -5696,6 +5697,7 @@ UpdateOneFileIcon(
    Widget btn_widget;
    Boolean is_instance_icon;
    Boolean instance_icon_changed;
+   char *preview;
    Arg args[35];
    int n_color_args;
    int argi_imageName;
@@ -5829,7 +5831,19 @@ UpdateOneFileIcon(
    XtSetArg (args[n], XmNstring, icon_label);
    n++;
    argi_imageName = n;
-   if (pixmapData)
+   preview = NULL;
+   if (file_mgr_data->view != BY_NAME &&
+       file_view_data->file_data->errnum == 0 &&
+       file_view_data->file_data->physical_type != DtDIRECTORY)
+     preview = GetPreviewImage((Widget) file_window, directory_set->name,
+                               file_view_data->file_data->file_name,
+                               pixmapData ? pixmapData->iconFileName : NULL,
+                               layout_data->pixmap_width,
+                               layout_data->pixmap_height,
+                               layout_data->background);
+   if (preview)
+     XtSetArg (args[n], XmNimageName, preview);
+   else if (pixmapData)
      XtSetArg (args[n], XmNimageName, pixmapData->iconFileName);
    else
      XtSetArg (args[n], XmNimageName, NULL);
@@ -5887,7 +5901,8 @@ UpdateOneFileIcon(
 
       if (instance_icon_changed && pixmapData)
       {
-         XtSetArg (args[0], XmNimageName, pixmapData->iconFileName);
+         XtSetArg (args[0], XmNimageName,
+                   preview ? preview : pixmapData->iconFileName);
          XtSetValues (icon_widget, args, 1);
       }
    }
@@ -5936,7 +5951,8 @@ UpdateOneFileIcon(
          icon_widget = _DtDuplicateIcon ((Widget)file_window,
                        layout_data->dup_icon_widget,
                        icon_label,
-                       (pixmapData? pixmapData->iconFileName: NULL),
+                       (preview ? preview :
+                        pixmapData ? pixmapData->iconFileName : NULL),
                        (XtPointer)directory_set, /* userData */
                        False);                   /* underline */
          g = (DtIconGadget)icon_widget;
