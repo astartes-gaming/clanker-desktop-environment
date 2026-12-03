@@ -164,6 +164,10 @@ else
     MANAGERS="$MANAGERS flatpak brew"
 fi
 
+XCOMM Packages that are not the application itself: libraries, headers,
+XCOMM data, documentation, translations, plugins, debug symbols.
+NOT_APPS='	(lib[^	]*|[^	]*-(dev|devel|dbg|debuginfo|debugsource|common|data|doc|docs|l10n|i18n|translations?|lang|locale|plugins?|plugin-[^	]*|headers|static))	'
+
 echo "No installed application opens this kind of file ($MIME)."
 echo "Searching for \"$WORDS\"..."
 echo
@@ -173,7 +177,8 @@ for m in $MANAGERS; do
     rpmostree) Have rpm-ostree || continue ;;
     *) Have "$m" || continue ;;
     esac
-    S_$m | awk -F'\t' -v m="$m" 'NF >= 2 && $1 != "" { print m "\t" $1 "\t" $2 }' >> "$LIST"
+    S_$m | awk -F'\t' -v m="$m" 'NF >= 2 && $1 != "" { print m "\t" $1 "\t" $2 }' |
+        grep -Ev "$NOT_APPS" >> "$LIST"
 done
 
 if [ ! -s "$LIST" ]; then
@@ -184,7 +189,7 @@ if [ ! -s "$LIST" ]; then
     exit 0
 fi
 
-awk -F'\t' '{ d=$3; gsub(/^[ \t]+/, "", d); if (length(d) > 60) d=substr(d, 1, 57) "...";
+awk -F'\t' '{ d=$3; gsub(/^[ \t]+/, "", d); if (length(d) > 52) d=substr(d, 1, 49) "...";
               printf "%3d  %-9s %-30s %s\n", NR, $1, $2, d }' "$LIST" | ${PAGER:-more}
 echo
 while :; do
