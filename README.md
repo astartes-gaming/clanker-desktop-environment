@@ -77,8 +77,9 @@ CDE behaves as it always did.
 
 **Settings and session**
 - Settings panels for **Network** (NetworkManager), **Bluetooth**
-  (BlueZ), **Updates** (PackageKit, apt, dnf, zypper, pacman, BSD
-  package tools) and **Autostart** (start applications at login).
+  (BlueZ), **Updates** (PackageKit, apt, dnf, zypper, pacman, Gentoo's
+  emerge, BSD package tools; and the desktop itself, rebuilt from its
+  git checkout) and **Autostart** (start applications at login).
 - **Lock Screen**, **Suspend**, **Restart...** and **Shut Down...** in
   the Workspace menu (right-click the desktop).
 - Browsers and video players can keep the screen from blanking and
@@ -215,6 +216,7 @@ setting in detail.
 | Connect to Wi-Fi | Settings > Network |
 | Pair a Bluetooth device | Settings > Bluetooth > *Scan*, then *Pair* |
 | Update the system | Settings > Updates > *Update Now...* |
+| Update the desktop built from source | Settings > Updates > *Update Desktop from Source...* (or run `dtupdate`) |
 | Start an application at login | Settings > Autostart > *Add...* |
 | Turn on the compositor | Settings > Window > *Use Compositor* |
 | Theme GTK and Qt applications | Settings > Color |

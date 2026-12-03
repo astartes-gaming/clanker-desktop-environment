@@ -105,6 +105,16 @@ make -j"$(nproc)"
 sudo make install
 ```
 
+### Updating later
+
+`make install` remembers this build directory, so later you can update
+the desktop from **Settings > Updates > Update Desktop from Source...**,
+or by running `dtupdate` in a terminal. It shows the new changes, asks,
+pulls them, rebuilds as you (at low priority, with as many jobs as the
+memory allows, so a small laptop stays usable) and runs only
+`make install` as root. A failed build leaves the installed desktop as
+it was; the log is in `~/.dt/update.log`.
+
 ## 3. Recommended runtime packages
 
 These are optional, but the matching feature silently turns itself off

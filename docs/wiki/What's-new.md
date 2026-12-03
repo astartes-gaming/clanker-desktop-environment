@@ -64,7 +64,9 @@ session.
 ![Settings](../images/settings.png)
 
 - Panels for **Network** (NetworkManager), **Bluetooth** (BlueZ),
-  **Updates** (PackageKit, apt, dnf, zypper, pacman, BSD tools),
+  **Updates** (PackageKit, apt, dnf, zypper, pacman, Gentoo's emerge,
+  BSD tools; **Update Desktop from Source** pulls, rebuilds and
+  reinstalls a desktop installed from a git checkout),
   **Autostart**, **Displays**, **Region**, **Users** and more.
 - **Lock Screen**, **Suspend**, **Restart...** and **Shut Down...** in
   the Workspace menu.
