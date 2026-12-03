@@ -28,15 +28,9 @@ if [ "$(basename "$(dirname "$(dirname "$FOLDER")")")" = appmanager ]; then
     GROUP=$(basename "$FOLDER")
 fi
 
-XCOMM A personal group replaces a system group of the same name when the
-XCOMM Application Manager is gathered, hiding the system group's
-XCOMM applications.  So an application dropped on a system group goes to
-XCOMM My_Applications, unless the user already has that group.
-if [ "$GROUP" != My_Applications ] && [ ! -d "$APPS/$GROUP" ]; then
-    for d in CDE_INSTALLATION_TOP/appconfig/appmanager/* /etc/dt/appconfig/appmanager/*; do
-        [ -d "$d/$GROUP" ] && GROUP="My_Applications" && break
-    done
-fi
+XCOMM A personal group of the same name as a system group (Desktop_Apps)
+XCOMM is merged with it when the Application Manager is gathered, so the
+XCOMM application simply joins the group it was dropped on.
 
 mkdir -p "$TYPES" "$APPS/$GROUP" || exit 1
 
