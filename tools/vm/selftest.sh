@@ -8,7 +8,9 @@
 ##      sh /root/payload/selftest.sh [PASSWORD]
 ##
 ##  PASSWORD is the test user's; without it the screen-lock and
-##  suspend checks are skipped.  Every check prints PASS, FAIL or SKIP;
+##  suspend checks are skipped (SELFTEST_NO_SUSPEND=1 skips only the
+##  suspend: a VM whose RTC alarm fails to wake it stays asleep).
+##  Every check prints PASS, FAIL or SKIP;
 ##  the exit status is the number of failures.  The checks change the
 ##  session (wallpaper, touchpad file, resolution) and restore what
 ##  they reasonably can.
@@ -268,7 +270,9 @@ if [ -n "$PW" ]; then
 
     check "a sleep inhibitor is held for locking" \
           sh -c "systemd-inhibit --list --no-pager | grep -q 'Lock the screen before sleeping'"
-    if command -v rtcwake >/dev/null 2>&1 &&
+    if [ -n "$SELFTEST_NO_SUSPEND" ]; then
+        skp "suspend (SELFTEST_NO_SUSPEND)"
+    elif command -v rtcwake >/dev/null 2>&1 &&
        rtcwake -m no -s 15 >/dev/null 2>&1; then
         # through logind, like closing the lid; the RTC alarm wakes us
         systemctl suspend
