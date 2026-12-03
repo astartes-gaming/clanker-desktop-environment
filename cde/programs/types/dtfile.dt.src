@@ -360,7 +360,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES UNKNOWN
 {
-	ACTIONS		Open,Print
+	ACTIONS		Open,FindApp,Print
         ICON		Dtdata
         MIME_TYPE	application/octet-stream
         MEDIA           _DT_DATA
@@ -372,7 +372,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES DATA
 {
-	ACTIONS		Open,Print
+	ACTIONS		Open,FindApp,Print
         ICON		Dtdata
         MIME_TYPE	text/plain
         MEDIA           _DT_DATA
@@ -383,6 +383,21 @@ DATA_CRITERIA DATA1
 {
 	DATA_ATTRIBUTES_NAME DATA
 	MODE		f&!x
+}
+
+XCOMM Find an application that opens the file: the software store, or a
+XCOMM terminal that searches the package managers and installs one.
+ACTION FindApp
+{
+	LABEL		Find an App to Open It...
+	ARG_CLASS	FILE
+	ARG_COUNT	1
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	CDE_INSTALLATION_TOP/bin/dtpkgfind "%Arg_1%"
+	DESCRIPTION	Looks for an application that opens this file in the \
+			software store or the package managers, and offers \
+			to install it.
 }
 
 XCOMM ###################################################################
