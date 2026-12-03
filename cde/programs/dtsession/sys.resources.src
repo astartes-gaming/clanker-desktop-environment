@@ -206,6 +206,20 @@ XCOMM endif
 
 !#################################################################
 !#
+!#  Text fields and text areas: the keys of other desktops
+!#
+!#   Ctrl+A select all, Ctrl+C/X/V copy, cut and paste (the
+!#   clipboard), Ctrl+Backspace/Ctrl+Delete delete a word.  Motif's
+!#   own bindings (Home/End, Ctrl+Home/End, Shift to select,
+!#   Ctrl+Insert, Shift+Insert, Shift+Delete) keep working; menu
+!#   accelerators (Ctrl+Z in the Text Editor) still come first.
+!#
+!#################################################################
+*XmText.translations: #override Ctrl<Key>a: select-all()\nCtrl<Key>c: copy-clipboard()\nCtrl<Key>x: cut-clipboard()\nCtrl<Key>v: paste-clipboard()\nCtrl<Key>osfBackSpace: delete-previous-word()\nCtrl<Key>osfDelete: delete-next-word()
+*XmTextField.translations: #override Ctrl<Key>a: select-all()\nCtrl<Key>c: copy-clipboard()\nCtrl<Key>x: cut-clipboard()\nCtrl<Key>v: paste-clipboard()\nCtrl<Key>osfBackSpace: delete-previous-word()\nCtrl<Key>osfDelete: delete-next-word()
+
+!#################################################################
+!#
 !#  display dependent resources for applications
 !#
 !#################################################################

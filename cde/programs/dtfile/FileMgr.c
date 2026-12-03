@@ -136,6 +136,7 @@
 #include <X11/ShellP.h>
 #include <X11/Shell.h>
 #include <X11/Xatom.h>
+#include <X11/keysym.h>
 
 #include <Xm/Protocols.h>
 
@@ -212,6 +213,8 @@ static void ColumnHeaderCB(Widget w, XtPointer client_data,
 static void ColumnHeaderScrollCB(Widget w, XtPointer client_data,
                                  XtPointer call_data);
 static char *ColumnTitle(int column);
+static void FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
+                            Boolean *continue_to_dispatch);
 static void SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
                            Boolean shown);
 static void SearchActivateCB(Widget w, XtPointer client_data,
@@ -1113,6 +1116,21 @@ Create(
                     FMAction,
                     XtNumber(FMAction));
    XtManageChild (file_mgr_rec->file_window);
+   XtAddEventHandler (file_mgr_rec->file_window, KeyPressMask, False,
+                      FileWindowKeyEH, (XtPointer) file_mgr_rec);
+   /* the scrolled window grabs some keys (End, Page Down) on its clip
+      window: they arrive there, not in the file area */
+   {
+      Widget kw[4];
+      int k;
+      kw[0] = file_mgr_rec->scroll_window;
+      kw[1] = XtParent (file_mgr_rec->file_window);      /* clip window */
+      kw[2] = file_mgr_rec->vertical_scroll_bar;
+      kw[3] = file_mgr_rec->horizontal_scroll_bar;
+      for (k = 0; k < 4; k++)
+         XtAddEventHandler (kw[k], KeyPressMask, False,
+                            FileWindowKeyEH, (XtPointer) file_mgr_rec);
+   }
 
    XtManageChild (file_mgr_rec->header_frame);
 
@@ -6634,6 +6652,168 @@ FMInput(
     }
 
     return ;
+}
+
+
+/*
+ * Keys of other file managers in the file area (besides Motif's arrow
+ * keys, Page Up/Down, Delete to the Trash, Menu):
+ *   Home, End            the first and the last item of the folder
+ *   Backspace, Alt+Up    go to the parent folder (as File > Go Up)
+ *   letters and digits   jump to the next item whose name starts with
+ *                        what was typed (typing within a second adds to
+ *                        it; the same letter again goes to the next one)
+ */
+#define TYPE_AHEAD_MS 1000
+
+static void
+FocusAndSelect(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
+               FileViewData *fvd)
+{
+   if (fvd->widget)
+      XmProcessTraversal (fvd->widget, XmTRAVERSE_CURRENT);
+   DeselectAllFiles (file_mgr_data);
+   SelectFile (file_mgr_data, fvd);
+   ActivateSingleSelect (file_mgr_rec,
+                         file_mgr_data->selection_list[0]->file_data->logical_type);
+   PositionFileView (fvd, file_mgr_data);
+}
+
+static void
+FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
+                Boolean *continue_to_dispatch)
+{
+   static char typed[64];
+   static size_t n_typed;
+   static Time last_time;
+   static FileMgrRec *last_rec;
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData *dialog_data;
+   FileMgrData *file_mgr_data;
+   IconLayoutData *layout_data;
+   KeySym keysym;
+   char buf[8];
+   int len, i, start, count;
+   unsigned int state = event->xkey.state;
+   Boolean cycle;
+
+   if (event->type != KeyPress)
+      return;
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+
+   len = XLookupString (&event->xkey, buf, sizeof (buf) - 1, &keysym, NULL);
+
+   /* parent folder */
+   if ((keysym == XK_BackSpace && !(state & (ControlMask | Mod1Mask))) ||
+       ((keysym == XK_Up || keysym == XK_KP_Up) && (state & Mod1Mask)))
+   {
+      /* what File > Go Up does (ChangeToParent needs its menu button) */
+      char *cur = file_mgr_data->current_directory;
+      char *restricted = file_mgr_data->restricted_directory;
+      char host_name[MAX_PATH];
+
+      if ((file_mgr_rec->menuStates & MOVE_UP) == 0 || cur == NULL ||
+          strcmp (cur, "/") == 0 ||
+          (restricted && strcmp (cur, restricted) == 0))
+         return;
+      if (file_mgr_data->cd_select != NULL)
+      {
+         XtFree (file_mgr_data->cd_select);
+         file_mgr_data->cd_select = NULL;
+      }
+      snprintf (host_name, sizeof (host_name), "%s",
+                file_mgr_data->host ? file_mgr_data->host : "");
+      ShowNewDirectory (file_mgr_data, host_name, _DtPName (cur));
+      if (restricted &&
+          strcmp (file_mgr_data->current_directory, restricted) == 0)
+         file_mgr_rec->menuStates &= ~(MOVE_UP);
+      else
+         file_mgr_rec->menuStates |= MOVE_UP;
+      return;
+   }
+
+   /* Home, End: the first and the last item */
+   if ((keysym == XK_Home || keysym == XK_KP_Home ||
+        keysym == XK_End || keysym == XK_KP_End) &&
+       !(state & (ControlMask | Mod1Mask | ShiftMask)) &&
+       file_mgr_data->show_type != MULTIPLE_DIRECTORY)
+   {
+      Boolean first = (keysym == XK_Home || keysym == XK_KP_Home);
+
+      layout_data = (IconLayoutData *) file_mgr_data->layout_data;
+      if (layout_data == NULL)
+         return;
+      count = layout_data->order_count;
+      for (i = 0; i < count; i++)
+      {
+         FileViewData *fvd =
+            layout_data->order_list[first ? i : count - 1 - i];
+         if (!fvd->filtered && fvd->displayed &&
+             strcmp (fvd->file_data->file_name, ".") != 0)
+         {
+            FocusAndSelect (file_mgr_rec, file_mgr_data, fvd);
+            break;
+         }
+      }
+      return;
+   }
+
+   /* type to jump */
+   if (len != 1 || (state & (ControlMask | Mod1Mask)) ||
+       !isgraph ((unsigned char) buf[0]))
+      return;
+   layout_data = (IconLayoutData *) file_mgr_data->layout_data;
+   if (layout_data == NULL || layout_data->order_count == 0)
+      return;
+
+   if (file_mgr_rec != last_rec ||
+       event->xkey.time - last_time > TYPE_AHEAD_MS ||
+       n_typed >= sizeof (typed) - 1)
+      n_typed = 0;
+   last_rec = file_mgr_rec;
+   last_time = event->xkey.time;
+   typed[n_typed++] = buf[0];
+   typed[n_typed] = '\0';
+
+   /* "aaa": the same letter again moves on to the next match */
+   cycle = True;
+   for (i = 1; i < (int) n_typed; i++)
+      if (tolower ((unsigned char) typed[i]) != tolower ((unsigned char) typed[0]))
+         cycle = False;
+
+   count = layout_data->order_count;
+   start = 0;
+   if (cycle && file_mgr_data->selected_file_count == 1)
+      for (i = 0; i < count; i++)
+         if (layout_data->order_list[i] == file_mgr_data->selection_list[0])
+         {
+            start = (n_typed > 1) ? i + 1 : i;
+            break;
+         }
+
+   for (i = 0; i < count; i++)
+   {
+      FileViewData *fvd = layout_data->order_list[(start + i) % count];
+      const char *name;
+      size_t klen = cycle ? 1 : n_typed;
+
+      if (fvd->filtered || !fvd->displayed ||
+          strcmp (fvd->file_data->file_name, "..") == 0 ||
+          strcmp (fvd->file_data->file_name, ".") == 0)
+         continue;
+      if (file_mgr_data->view != BY_ATTRIBUTES && fvd->file_data->action_name)
+         name = fvd->file_data->action_name;
+      else
+         name = fvd->file_data->file_name;
+      if (strncasecmp (name, typed, klen) == 0)
+      {
+         FocusAndSelect (file_mgr_rec, file_mgr_data, fvd);
+         return;
+      }
+   }
 }
 
 

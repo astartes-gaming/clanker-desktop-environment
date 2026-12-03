@@ -81,9 +81,9 @@ $ ******** 29 >> paste.accelerator
 29 Ctrl<Key>v
 $ ******** Message 30, 31. Menu label is "Select All".
 $ ******** 30 >> selectall.acceleratorText
-30 Ctrl+/
+30 Ctrl+A
 $ ******** 31 >> selectall.accelerator
-31 Ctrl<Key>/
+31 Ctrl<Key>a
 $ ******** Message 32, 33. Menu label is "Find/Change...".
 $ ******** 32 >> find/change.acceleratorText
 32 Ctrl+F

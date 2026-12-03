@@ -108,8 +108,8 @@ Dtpad*editMenu.copy.acceleratorText:		%|nls-26-#Ctrl+C#|
 Dtpad*editMenu.copy.accelerator:		%|nls-27-#Ctrl<Key>c#|
 Dtpad*editMenu.paste.acceleratorText:		%|nls-28-#Ctrl+V#|
 Dtpad*editMenu.paste.accelerator:		%|nls-29-#Ctrl<Key>v#|
-Dtpad*editMenu.selectAll.acceleratorText:	%|nls-30-#Ctrl+/#|
-Dtpad*editMenu.selectAll.accelerator:		%|nls-31-#Ctrl<Key>/#|
+Dtpad*editMenu.selectAll.acceleratorText:	%|nls-30-#Ctrl+A#|
+Dtpad*editMenu.selectAll.accelerator:		%|nls-31-#Ctrl<Key>a#|
 Dtpad*editMenu.findChange.acceleratorText:	%|nls-32-#Ctrl+F#|
 Dtpad*editMenu.findChange.accelerator:		%|nls-33-#Ctrl<Key>f#|
 
