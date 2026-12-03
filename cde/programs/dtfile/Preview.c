@@ -30,10 +30,12 @@
 #include <Xm/Xm.h>
 #include <Xm/IconFileP.h>     /* XmeFlushIconFileCache */
 #include <X11/xpm.h>
+#include <Dt/PictureP.h>          /* PNG through libpng */
 
 #include "Preview.h"
 
 #define MAX_PREVIEW_FILE_SIZE   (24L * 1024 * 1024)
+#define MAX_PREVIEW_PIXELS      (40UL * 1000 * 1000)
 #define MAX_FAILED              256
 
 /* Paths that could not be shown, so they are not read again and again. */
@@ -157,6 +159,15 @@ MaskShift(unsigned long mask)
    return s;
 }
 
+static void
+FreeFull(Screen *scr, Pixmap p, Boolean picture)
+{
+   if (picture)
+      _DtDestroyPicturePixmap(scr, p);
+   else
+      XmDestroyPixmap(scr, p);
+}
+
 /*
  * Read `src` with Motif, shrink it to fit max_w x max_h and write it to
  * `dst` as XPM.  Returns True when `dst` was written.
@@ -179,16 +190,48 @@ Shrink(Widget w, const char *src, const char *dst,
    Boolean ok = False;
    int rs, gs, bs;
    unsigned long rm, gm, bmask;
+   Boolean use_picture;
 
-   full = XmGetPixmapByDepth(scr, (char *) src,
-                             BlackPixelOfScreen(scr), background, depth);
+   /* Motif reads RGBA PNGs right but not RGB, palette or grey ones;
+      CDE's picture loader reads those with libpng (without alpha). */
+   use_picture = False;
+   {
+      FILE *f = fopen(src, "rb");
+      unsigned char h[26];
+      if (f)
+      {
+         if (fread(h, 1, sizeof(h), f) == sizeof(h) &&
+             memcmp(h, "\211PNG\r\n\032\n", 8) == 0 &&
+             memcmp(h + 12, "IHDR", 4) == 0)
+         {
+            unsigned long pw = ((unsigned long) h[16] << 24) | (h[17] << 16) |
+                               (h[18] << 8) | h[19];
+            unsigned long ph = ((unsigned long) h[20] << 24) | (h[21] << 16) |
+                               (h[22] << 8) | h[23];
+            if (pw == 0 || ph == 0 || pw * ph > MAX_PREVIEW_PIXELS)
+            {
+               fclose(f);
+               return False;
+            }
+            use_picture = (h[25] != 6);     /* 6: RGBA */
+         }
+         fclose(f);
+      }
+   }
+
+   if (use_picture)
+      full = _DtGetPicturePixmap(scr, (char *) src,
+                                 BlackPixelOfScreen(scr), background);
+   else
+      full = XmGetPixmapByDepth(scr, (char *) src,
+                                BlackPixelOfScreen(scr), background, depth);
    if (full == XmUNSPECIFIED_PIXMAP || full == None)
       return False;
 
    if (!XGetGeometry(dpy, full, &root, &x, &y, &fw, &fh, &bw, &fdepth) ||
        fw == 0 || fh == 0)
    {
-      XmDestroyPixmap(scr, full);
+      FreeFull(scr, full, use_picture);
       return False;
    }
 
@@ -212,7 +255,7 @@ Shrink(Widget w, const char *src, const char *dst,
    if (th < 1) th = 1;
 
    in = XGetImage(dpy, full, 0, 0, fw, fh, AllPlanes, ZPixmap);
-   XmDestroyPixmap(scr, full);
+   FreeFull(scr, full, use_picture);
    if (in == NULL)
       return False;
 
