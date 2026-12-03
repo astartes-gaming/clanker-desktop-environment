@@ -52,6 +52,19 @@ dtterm.ti: terminfoChecklist $(TRADCPP)
 	$(RM) $@
 	CPP="$(GENCPP)" $(SHELL) terminfoCreate < terminfoChecklist > $@
 
+# The compiled terminfo entry (dtterm points TERMINFO_DIRS at it), for
+# systems whose terminfo database has no "dtterm".
+terminfodir = $(CDE_INSTALLATION_TOP)/share/terminfo
+
+install-data-hook: dtterm.ti
+	if test "$(TIC)" != ":"; then \
+	    $(MKDIR_P) $(DESTDIR)$(terminfodir) && \
+	    $(TIC) -x -o $(DESTDIR)$(terminfodir) $<; \
+	fi
+
+uninstall-hook:
+	rm -rf $(DESTDIR)$(terminfodir)/d/dtterm $(DESTDIR)$(terminfodir)/64/dtterm
+
 install-exec-hook:
 if !HAS_UTEMPTER_LIBRARY
 	-chown root $(DESTDIR)$(bindir)/dtterm

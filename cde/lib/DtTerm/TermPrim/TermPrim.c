@@ -34,6 +34,7 @@ extern char _DtTermPrimPullInTermWhatString[];
 static char *termWhatString = _DtTermPrimPullInTermWhatString;
 extern char * _DtTermPrimGetMessage( char *filename, int set, int n, char *s );
 
+#include <cde_config.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -2377,7 +2378,7 @@ Realize(Widget w, XtValueMask *p_valueMask, XSetWindowAttributes *attributes)
     char **newEnv = (char **) 0;
     char **oldEnv = (char **) 0;
     extern char **environ;
-    char *newEnvStrings[4];
+    char *newEnvStrings[5];
     int i1;
     char *ptyMasterName = (char *) 0;
     XPoint imPoint;
@@ -2561,6 +2562,27 @@ Realize(Widget w, XtValueMask *p_valueMask, XSetWindowAttributes *attributes)
 	    (void) sprintf(newEnvStrings[i1], fmt, tw->term.termName);
 	    i1++;
 	}
+	/* CDE's own terminfo entry for "dtterm", for systems whose
+	 * terminfo database has none (Fedora, openSUSE): without it
+	 * top, less or vi in the window fail or quit at once.  It comes
+	 * after the system's directories (the empty element), so a
+	 * system entry still wins.
+	 */
+	{
+	    const char *dtdir = CDE_INSTALLATION_TOP "/share/terminfo";
+	    const char *dirs = getenv("TERMINFO_DIRS");
+	    const char *fmt = "TERMINFO_DIRS=%s:%s";
+
+	    if (!dirs || !*dirs) {
+		dirs = "";	/* ":dir": the system's, then ours */
+	    }
+	    if (access(dtdir, R_OK) == 0 && !strstr(dirs, dtdir)) {
+		newEnvStrings[i1] = XtMalloc(strlen(fmt) + strlen(dirs) +
+					     strlen(dtdir) + 1);
+		(void) sprintf(newEnvStrings[i1++], fmt, dirs, dtdir);
+	    }
+	}
+
 	/* null term the list of new env strings... */
 	newEnvStrings[i1] = (char *) 0;
 	

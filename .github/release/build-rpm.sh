@@ -12,7 +12,7 @@ dnf -y install rpm-build rpmdevtools tar gzip git \
     libXrender-devel libXScrnSaver-devel libXi-devel libXtst-devel \
     libXrandr-devel dbus-devel libXt-devel libjpeg-turbo-devel libpng-devel \
     libtirpc-devel libtool libutempter-devel libxcrypt-devel lmdb-devel m4 \
-    make mkfontscale motif-devel ncompress opensp openssl-devel pam-devel \
+    make mkfontscale motif-devel ncompress ncurses opensp openssl-devel pam-devel \
     patch perl-interpreter pkgconf-pkg-config python3 rpcgen sessreg tar \
     tcl-devel xrdb xorg-x11-proto-devel
 rpmdev-setuptree
