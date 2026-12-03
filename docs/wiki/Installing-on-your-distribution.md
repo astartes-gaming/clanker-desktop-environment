@@ -112,7 +112,7 @@ without them:
 
 | Package | What it enables |
 |---|---|
-| `xprop`, `dbus-send`, `dbus-monitor` (x11-utils / xprop, dbus) | Locking the screen before suspend (`dtsleeplock`) |
+| `xprop`, `dbus-send`, `dbus-monitor` (x11-utils / xprop, dbus; `dbus-1-tools` on openSUSE, `dbus-tools` on Fedora) | Locking the screen before suspend (`dtsleeplock`) |
 | `polkit` | The suspend "delay" inhibitor that lets the lock finish first |
 | `xsettingsd` | GTK applications change colors at once |
 | `dunst` | Notifications in the CDE colors |

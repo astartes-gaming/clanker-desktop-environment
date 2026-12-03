@@ -12,6 +12,7 @@ URL:            https://github.com/astartes-gaming/clanker-desktop-environment
 Source0:        %{name}-%{version}.tar.gz
 Requires:       ksh, rpcbind, xorg-x11-xinit
 Recommends:     policycoreutils-python-utils
+Recommends:     xprop, dbus-tools
 Provides:       cde
 
 %description
