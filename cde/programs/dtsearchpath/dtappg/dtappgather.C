@@ -254,8 +254,21 @@ static bool ProgramFound(const std::string & prog)
 static bool CommandAvailable(const std::string & exec)
 {
     std::string e = Trim(exec);
+    std::string prog;
+
+    if (!e.empty() && e[0] == '"') {
+	// "/path/with spaces/app" ... as dtappadd writes it
+	std::string::size_type q = e.find('"', 1);
+	if (q == std::string::npos)
+	    return true;
+	prog = e.substr(1, q - 1);
+	if (prog.find_first_of("%$`\\") != std::string::npos)
+	    return true;
+	return prog.empty() || ProgramFound(prog);
+    }
+
     std::string::size_type sp = e.find_first_of(" \t");
-    std::string prog = e.substr(0, sp);
+    prog = e.substr(0, sp);
 
     // Anything but a plain word or path is beyond a simple check.
     if (prog.empty() ||
