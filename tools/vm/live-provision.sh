@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs as root INSIDE a live-vm.sh VM, from the shared folder (/mnt/cde).
 # Installs Xorg and the libraries CDE needs with the distribution's own
-# package manager, mounts the shared CDE build on /usr/dt (read-only),
+# package manager, copies the shared CDE build to /usr/dt (in RAM),
 # makes dtlogin the display manager and creates the "tester" account.
 #
 # The shared build was made on Debian 13.  A library the distribution
@@ -36,7 +36,7 @@ fedora)
        glibc-langpack-en ncompress ImageMagick python3 ;;
 opensuse*)
     pk $(sed 's/.*/&()(64bit)/' "$S/needed.txt")
-    pk xorg-x11-server xf86-input-libinput xauth ksh rpcbind dbus-1-x11 xrdb \
+    pk xorg-x11-server xf86-input-libinput xauth ksh rpcbind dbus-1-x11 dbus-1-tools xrdb \
        xset xprop xrandr xdpyinfo xwininfo xinput xdotool xterm polkit \
        xorg-x11-fonts xorg-x11-fonts-core glibc-locale ncompress ImageMagick ;;
 arch)
@@ -65,17 +65,20 @@ if [ ! -x /usr/bin/ksh ] && [ -x /bin/ksh ]; then
 fi
 [ -x /usr/bin/ksh ] || echo "MISSING ksh: CDE's scripts cannot run"
 
-echo "== CDE (shared build, read-only)"
+echo "== CDE (shared build, copied into RAM)"
+# A copy in a tmpfs, not the shared folder itself: the self-test
+# replaces programs in /usr/dt, SELinux needs labels the shared folder
+# cannot hold, and the 9p share does not come back after a suspend
+# (everything reading it hangs).  It lives in the VM's RAM, so it
+# still costs no disk.  After a rebuild, run this script again.
+systemctl stop dtlogin 2>/dev/null
+mountpoint -q /usr/dt && [ "$(stat -f -c %T /usr/dt)" != tmpfs ] && umount /usr/dt
 mkdir -p /usr/dt
+mountpoint -q /usr/dt || mount -t tmpfs -o mode=755,size=512m cde-usr-dt /usr/dt
+find /usr/dt -mindepth 1 -delete
+cp -a "$S/stage/usr/dt/." /usr/dt/
 if command -v selinuxenabled >/dev/null && selinuxenabled; then
-    # SELinux labels cannot be set on the shared files: use a copy
-    # (RAM, like the rest of the VM), labeled as an install would be.
-    # After a rebuild, run this script again to refresh it.
-    mountpoint -q /usr/dt && umount /usr/dt
-    rm -rf /usr/dt && cp -a "$S/stage/usr/dt" /usr/
     restorecon -R /usr/dt
-else
-    mountpoint -q /usr/dt || mount --bind "$S/stage/usr/dt" /usr/dt
 fi
 cp "$S/stage/etc/pam.d/dtlogin" "$S/stage/etc/pam.d/dtsession" /etc/pam.d/
 mkdir -p /usr/share/xsessions

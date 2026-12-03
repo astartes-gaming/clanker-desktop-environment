@@ -48,9 +48,10 @@ tools/vm/live-vm.sh down fedora           # or: clean (all VMs, all files)
 - The build is made on the host's distribution; a library another
   distribution names differently is copied from the host and reported
   as `COMPAT` by `provision` (a limit of sharing one build).
-- After a rebuild, `stage` again: VMs see the new files at once. With
-  SELinux (Fedora, openSUSE) `/usr/dt` is a labeled copy instead of the
-  shared folder, so run `provision` again there.
+- After a rebuild, `stage` again, then `provision` each VM again:
+  `/usr/dt` in the VM is a copy of the share in the VM's RAM (tmpfs),
+  since the self-test replaces programs there, SELinux needs labels the
+  share cannot hold, and the 9p share hangs after a suspend.
 - Ubuntu 26.04 needs UEFI and a SATA disk (its initrd has no virtio
   disk driver), and its image server stalls on small reads, so its
   image is fetched once into `/tmp/clanker-live`.
