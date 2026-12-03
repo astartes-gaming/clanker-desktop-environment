@@ -847,6 +847,8 @@ $quote "
 120 "Type the command to run."
 121 "The shortcuts could not be saved."
 122 "No shortcuts yet: press Add..."
+200 "Update Desktop from Source..."
+201 "Update Desktop from Source"
 
 $set 99
 $    DO NOT TRANSLATE THESE MESSAGES

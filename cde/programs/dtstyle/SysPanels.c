@@ -7,10 +7,11 @@
  *
  *   Network    NetworkManager's nmcli
  *   Bluetooth  BlueZ's bluetoothctl
- *   Updates    PackageKit (pkcon), apt, dnf, zypper, pacman, or the BSD
- *              package tools; installing runs in a terminal so sudo,
- *              doas or su can ask for the password there; with
- *              topgrade installed, also "Update Everything"
+ *   Updates    PackageKit (pkcon), apt, dnf, zypper, pacman, Gentoo's
+ *              emerge, or the BSD package tools; installing runs in a
+ *              terminal so sudo, doas or su can ask for the password
+ *              there; with topgrade installed, also "Update Everything";
+ *              and the desktop itself from its source code (dtupdate)
  *
  * When a tool is missing the panel says so and stays harmless; the
  * buttons only appear in the Style Manager main window when the tool
@@ -1008,11 +1009,20 @@ popup_bluetoothBB(Widget shell)
 
 typedef struct {
     char *tool;		/* detected by this program */
-    char *list[6];	/* lists pending updates without root, or NULL */
+    char *list[8];	/* lists pending updates without root, or NULL */
     char *update;	/* run in a terminal, after the root prefix */
+    char *item;		/* only list lines starting with this are updates */
+    int   timeout;	/* seconds for the list (0: 120) */
 } UpdBackend;
 
 static UpdBackend backends[] = {
+    /* Gentoo first: it may have PackageKit installed but not working.
+     * Working out @world can take minutes on a slow computer. */
+    { "emerge",  { "emerge", "--pretend", "--quiet", "--update", "--deep",
+                   "--newuse", "@world", NULL },
+                 "@emerge --sync && @emerge --ask --verbose --update --deep "
+                 "--newuse @world",
+                 "[", 900 },
     { "pkcon",   { "pkcon", "--plain", "get-updates", NULL },
                  "pkcon update" },
     { "apt-get", { "apt", "list", "--upgradable", NULL },
@@ -1046,6 +1056,8 @@ UpdDetect(void)
 static Boolean
 UpdIsItem(char *line)
 {
+    if (updBackend && updBackend->item)
+        return strncmp(line, updBackend->item, strlen(updBackend->item)) == 0;
     if (!*line || strncmp(line, "Listing", 7) == 0 ||
         strncmp(line, "Results:", 8) == 0 ||
         strncmp(line, "Transaction", 11) == 0 ||
@@ -1069,8 +1081,11 @@ UpdListDone(int rc, char *out, XtPointer data)
     time_t now = time(NULL);
 
     PanelClearItems(p);
-    /* dnf check-update exits 100 when there are updates */
-    if (rc == 0 || rc == 100 || rc == 2 /* checkupdates: none */)
+    /* dnf check-update exits 100 when there are updates; emerge fails
+     * when the updates need attention (a blocker, a USE change), but
+     * still lists them */
+    if (rc == 0 || rc == 100 || rc == 2 /* checkupdates: none */ ||
+        (updBackend && updBackend->item))
         while ((line = NextLine(&out)) != NULL)
             if (UpdIsItem(line))
             {
@@ -1104,7 +1119,9 @@ UpdRefresh(Panel *p)
         return;
     }
     PanelBusy(p, True);
-    if (!SysCmdRun(updBackend->list, NULL, 120, UpdListDone, (XtPointer) p))
+    if (!SysCmdRun(updBackend->list, NULL,
+                   updBackend->timeout ? updBackend->timeout : 120,
+                   UpdListDone, (XtPointer) p))
         PanelBusy(p, False);
 }
 
@@ -1185,6 +1202,15 @@ UpdTopgradeCB(Widget w, XtPointer client_data, XtPointer call_data)
     SysCmdTerminal(MSG(111, "Update Everything"), "topgrade");
 }
 
+/* The desktop itself, from the git checkout it was installed from:
+ * dtupdate shows what is new, asks, rebuilds and installs. */
+static void
+UpdDesktopCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    SysCmdTerminal(MSG(201, "Update Desktop from Source"),
+                   CDE_INSTALLATION_TOP "/bin/dtupdate");
+}
+
 void
 popup_updatesBB(Widget shell)
 {
@@ -1199,6 +1225,9 @@ popup_updatesBB(Widget shell)
         if (SysCmdHave("topgrade"))
             PanelButton(upd, MSG(110, "Update Everything (topgrade)..."),
                         UpdTopgradeCB);
+        if (access(CDE_INSTALLATION_TOP "/config/source-dir", R_OK) == 0)
+            PanelButton(upd, MSG(200, "Update Desktop from Source..."),
+                        UpdDesktopCB);
         _DtTurnOffHourGlass(shell);
     }
     if (XtIsManaged(upd->dialog))
