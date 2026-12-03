@@ -160,12 +160,21 @@ XCOMM endif
 !#  CDE translations for the text widget and text field widget
 !#
 !#    - provides basic EMACS editor functionality
+!#    - and the keys of other desktops: Ctrl+A select all, Ctrl+C/X/V
+!#      copy, cut and paste with the clipboard, Ctrl+Backspace and
+!#      Ctrl+Delete delete a word (Settings > Behavior turns these
+!#      off; Ctrl+A is then the start of the line again)
 !#
 !#################################################################
 *XmText*Translations:#override\n\
         Ctrl<Key>u:delete-to-start-of-line()\n\
         Ctrl<Key>k:delete-to-end-of-line()\n\
-        Ctrl<Key>a:beginning-of-line()\n\
+        Ctrl<Key>a:select-all()\n\
+        Ctrl<Key>c:copy-clipboard()\n\
+        Ctrl<Key>x:cut-clipboard()\n\
+        Ctrl<Key>v:paste-clipboard()\n\
+        Ctrl<Key>osfBackSpace:delete-previous-word()\n\
+        Ctrl<Key>osfDelete:delete-next-word()\n\
         Ctrl<Key>e:end-of-line()\n\
         Ctrl<Key>p:process-up()\n\
         Ctrl<Key>b:backward-character()\n\
@@ -174,7 +183,12 @@ XCOMM endif
 *XmTextField*Translations:#override\n\
         Ctrl<Key>u:delete-to-start-of-line()\n\
         Ctrl<Key>k:delete-to-end-of-line()\n\
-        Ctrl<Key>a:beginning-of-line()\n\
+        Ctrl<Key>a:select-all()\n\
+        Ctrl<Key>c:copy-clipboard()\n\
+        Ctrl<Key>x:cut-clipboard()\n\
+        Ctrl<Key>v:paste-clipboard()\n\
+        Ctrl<Key>osfBackSpace:delete-previous-word()\n\
+        Ctrl<Key>osfDelete:delete-next-word()\n\
         Ctrl<Key>e:end-of-line()\n\
         Ctrl<Key>b:backward-character()\n\
         Ctrl<Key>f:forward-character()
@@ -203,20 +217,6 @@ XCOMM endif
 !#
 !#################################################################
 *international: True
-
-!#################################################################
-!#
-!#  Text fields and text areas: the keys of other desktops
-!#
-!#   Ctrl+A select all, Ctrl+C/X/V copy, cut and paste (the
-!#   clipboard), Ctrl+Backspace/Ctrl+Delete delete a word.  Motif's
-!#   own bindings (Home/End, Ctrl+Home/End, Shift to select,
-!#   Ctrl+Insert, Shift+Insert, Shift+Delete) keep working; menu
-!#   accelerators (Ctrl+Z in the Text Editor) still come first.
-!#
-!#################################################################
-*XmText.translations: #override Ctrl<Key>a: select-all()\nCtrl<Key>c: copy-clipboard()\nCtrl<Key>x: cut-clipboard()\nCtrl<Key>v: paste-clipboard()\nCtrl<Key>osfBackSpace: delete-previous-word()\nCtrl<Key>osfDelete: delete-next-word()
-*XmTextField.translations: #override Ctrl<Key>a: select-all()\nCtrl<Key>c: copy-clipboard()\nCtrl<Key>x: cut-clipboard()\nCtrl<Key>v: paste-clipboard()\nCtrl<Key>osfBackSpace: delete-previous-word()\nCtrl<Key>osfDelete: delete-next-word()
 
 !#################################################################
 !#
