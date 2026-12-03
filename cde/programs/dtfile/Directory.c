@@ -3439,277 +3439,166 @@ UpdateCachedDirectories(
 
 /*--------------------------------------------------------------------
  * GetLongName
- *   Return a string that contains file information similar to "ls -l",
- *   including: permissions, owner, modified time, link (if any).
- *   Used for "view by attributes"
+ *   Return the line shown for a file in the Details view
+ *   ("view by attributes"): fixed-width columns, so the column header
+ *   buttons line up with them (the label font is monospaced).
  *
- *   Example:
- *     -rw-r--r--  dld  staff  108314  Jul 26 15:16:36 1993 Directory.c
+ *   Name                          Size  Type            Modified          Permissions Owner     Group
+ *   Directory.c                 106 KB  C_SRC           1993-07-26 15:16  -rw-r--r--  dld       staff
  *
+ *   The column positions are DETAILS_COL_* in FileMgr.h.
  *------------------------------------------------------------------*/
+
+/* Copy at most `cols` characters of a (possibly multibyte) string,
+   replacing invalid bytes with '?', truncating with "..." and padding
+   with spaces to exactly `cols` characters.  Returns bytes written. */
+static int
+PadColumn(char *out, const char *in, int cols)
+{
+   int len = is_multibyte ? DtCharCount(in) : (int)strlen(in);
+   int copy = len > cols ? cols - 3 : len;
+   int bytes = 0, count, n = 0;
+
+   if (len < 0)          /* not a valid multibyte string */
+      copy = len = cols - 3;
+
+   for (count = 0; count < copy && in[n]; count++)
+   {
+      int chr = is_multibyte ? mblen(in + n, MB_CUR_MAX) : 1;
+      if (chr > 0)
+         memcpy(out + bytes, in + n, chr);
+      else
+      {
+         chr = 1;
+         out[bytes] = '?';
+      }
+      bytes += chr;
+      n += chr;
+   }
+   if (copy < len)
+   {
+      memcpy(out + bytes, "...", 3);
+      bytes += 3;
+      count += 3;
+   }
+   for (; count < cols; count++)
+      out[bytes++] = ' ';
+   out[bytes] = '\0';
+   return bytes;
+}
+
+static void
+HumanSize(char *out, FileData *file_data)
+{
+   double s = (double)file_data->stat.st_size;
+   static const char *units[] = { "B", "KB", "MB", "GB", "TB", "PB" };
+   int u = 0;
+
+   if (file_data->errnum != 0)
+   {
+      strcpy(out, "");
+      return;
+   }
+   if ((file_data->stat.st_mode & S_IFMT) == S_IFDIR)
+   {
+      strcpy(out, "-");
+      return;
+   }
+   while (s >= 1024.0 && u < 5)
+   {
+      s /= 1024.0;
+      u++;
+   }
+   if (u == 0)
+      sprintf(out, "%ld B", (long)file_data->stat.st_size);
+   else if (s < 10.0)
+      sprintf(out, "%.1f %s", s, units[u]);
+   else
+      sprintf(out, "%.0f %s", s, units[u]);
+}
 
 char *
 GetLongName(
         FileData *file_data )
 {
-#ifdef NLS16
-   struct tm * tms;
-   char time_string[100];
-#else
-   char * time_string;
-#endif /* NLS16 */
-   char link_path[MAX_PATH + 5];
    static gid_t group_id = (gid_t)-1;
    static uid_t user_id = (uid_t)-1;
-   struct group * group_data;
-   struct passwd * user_data;
    static char group_name[20];
    static char user_name[20];
+   struct group * group_data;
+   struct passwd * user_data;
    char * long_name;
-   time_t long_modify_time;
-   char permission;
-   char usr_read_priv, usr_write_priv, usr_exec_priv;
-   char grp_read_priv, grp_write_priv, grp_exec_priv;
-   char oth_read_priv, oth_write_priv, oth_exec_priv;
+   char size[32], time_string[64], perms[11];
+   int pos;
+   mode_t m = file_data->stat.st_mode;
 
-   /*  Generate the long list name.  */
    long_name = (char *) XtMalloc(sizeof(char) * (MAX_PATH * 3));
-   long_name[0]='\0';
 
-   /* Initially, assume their is not a soft link */
-   link_path[0] = '\0';
+   pos = PadColumn(long_name, file_data->file_name, DETAILS_NAME_WIDTH);
 
-   if (file_data->errnum == 0)
+   if (file_data->errnum != 0)
    {
-     if (file_data->stat.st_gid != group_id)
-     {
-       group_id = file_data->stat.st_gid;
-       group_data = getgrgid (file_data->stat.st_gid);
-       if (group_data)
-       {
-         strcpy (group_name, group_data->gr_name);
-         if (strlen (group_name) == 0)
-            strcpy (group_name, "root");
-       }
-       else
-         strcpy (group_name, "root");
-     }
-
-     if (file_data->stat.st_uid != user_id)
-     {
-       user_id = file_data->stat.st_uid;
-       user_data = getpwuid (file_data->stat.st_uid);
-       /* Initially, assume their is not a user name */
-       user_name[0] = '\0';
-       if (user_data)
-         strcpy (user_name, user_data->pw_name);
-       else
-         sprintf(user_name,"%ld",(long)user_id);
-     }
-   }
-   else
-   {
-      char error_msg[1024];
-      int msg_len;
-
-      /* determine how much space we have for an error message */
-      long_modify_time = 747616435;
-                         /* just needed to determine the length of a date */
-#ifdef NLS16
-      tms = localtime(&long_modify_time);
-      strftime( time_string, 100,
-                GetSharedMessage(DIRECTORY_DATE_FORMAT),
-                tms);
-#else
-      time_string = ctime ((time_t *)&long_modify_time);
-      time_string[strlen(time_string)-1] = 0x0;
-      time_string += 4;
-#endif
-      msg_len = 10 + 3 + 9 + 1 + 9 + 1 + 9 + 1 + strlen(time_string);
-
-      /* generate the error message */
-      strcpy(error_msg, "(");
-      strncpy(error_msg + 1, strerror(file_data->errnum), msg_len - 2);
-      error_msg[msg_len - 1] = '\0';
-      strcat(error_msg, ")");
-
-      sprintf( long_name, "%-28.28s  %s  %9d %s",
-                            file_data->file_name,
-                            time_string,
-                            0, error_msg );
-
+      sprintf(long_name + pos, "  (%s)", strerror(file_data->errnum));
       return (long_name);
    }
 
-
-   /* Build the permission string  */
-   switch( file_data->stat.st_mode & S_IFMT )
+   if (file_data->stat.st_gid != group_id)
    {
-   case S_IFDIR:
-     permission = 'd';
-     break;
-   case S_IFCHR:
-     permission = 'c';
-     break;
-   case S_IFBLK:
-     permission = 'b';
-     break;
-   case S_IFLNK:
-     permission = 'l';
-     break;
-   default :
-     permission = OPTION_OFF;
-     break;
+     group_id = file_data->stat.st_gid;
+     group_data = getgrgid (file_data->stat.st_gid);
+     if (group_data && group_data->gr_name[0])
+       snprintf (group_name, sizeof(group_name), "%s", group_data->gr_name);
+     else
+       sprintf (group_name, "%ld", (long)group_id);
    }
 
-   if (file_data->stat.st_mode & S_IRUSR) usr_read_priv = READ_PRIV;
-   else usr_read_priv = OPTION_OFF;
+   if (file_data->stat.st_uid != user_id)
+   {
+     user_id = file_data->stat.st_uid;
+     user_data = getpwuid (file_data->stat.st_uid);
+     if (user_data)
+       snprintf (user_name, sizeof(user_name), "%s", user_data->pw_name);
+     else
+       sprintf (user_name, "%ld", (long)user_id);
+   }
 
-   if (file_data->stat.st_mode & S_IWUSR) usr_write_priv = WRITE_PRIV;
-   else usr_write_priv = OPTION_OFF;
+   switch (m & S_IFMT)
+   {
+   case S_IFDIR:  perms[0] = 'd'; break;
+   case S_IFCHR:  perms[0] = 'c'; break;
+   case S_IFBLK:  perms[0] = 'b'; break;
+   case S_IFLNK:  perms[0] = 'l'; break;
+   default:       perms[0] = OPTION_OFF; break;
+   }
+   perms[1] = (m & S_IRUSR) ? READ_PRIV  : OPTION_OFF;
+   perms[2] = (m & S_IWUSR) ? WRITE_PRIV : OPTION_OFF;
+   perms[3] = (m & S_IXUSR) ? EXEC_PRIV  : OPTION_OFF;
+   perms[4] = (m & S_IRGRP) ? READ_PRIV  : OPTION_OFF;
+   perms[5] = (m & S_IWGRP) ? WRITE_PRIV : OPTION_OFF;
+   perms[6] = (m & S_IXGRP) ? EXEC_PRIV  : OPTION_OFF;
+   perms[7] = (m & S_IROTH) ? READ_PRIV  : OPTION_OFF;
+   perms[8] = (m & S_IWOTH) ? WRITE_PRIV : OPTION_OFF;
+   perms[9] = (m & S_IXOTH) ? EXEC_PRIV  : OPTION_OFF;
+   perms[10] = '\0';
 
-   if (file_data->stat.st_mode & S_IXUSR) usr_exec_priv = EXEC_PRIV;
-   else usr_exec_priv = OPTION_OFF;
+   {
+     time_t t = file_data->stat.st_mtime;
+     strftime(time_string, sizeof(time_string), "%Y-%m-%d %H:%M",
+              localtime(&t));
+   }
 
+   HumanSize(size, file_data);
 
-   if (file_data->stat.st_mode & S_IRGRP) grp_read_priv = READ_PRIV;
-   else grp_read_priv = OPTION_OFF;
+   pos += sprintf(long_name + pos, "  %*s  ", DETAILS_SIZE_WIDTH, size);
+   pos += PadColumn(long_name + pos,
+                    file_data->logical_type ? file_data->logical_type : "",
+                    DETAILS_TYPE_WIDTH);
+   pos += sprintf(long_name + pos, "  %-*s  %s  %-9s %-9s",
+                  DETAILS_DATE_WIDTH, time_string, perms,
+                  user_name, group_name);
 
-   if (file_data->stat.st_mode & S_IWGRP) grp_write_priv = WRITE_PRIV;
-   else grp_write_priv = OPTION_OFF;
-
-   if (file_data->stat.st_mode & S_IXGRP) grp_exec_priv = EXEC_PRIV;
-   else grp_exec_priv = OPTION_OFF;
-
-
-   if (file_data->stat.st_mode & S_IROTH) oth_read_priv = READ_PRIV;
-   else oth_read_priv = OPTION_OFF;
-
-   if (file_data->stat.st_mode & S_IWOTH) oth_write_priv = WRITE_PRIV;
-   else oth_write_priv = OPTION_OFF;
-
-   if (file_data->stat.st_mode & S_IXOTH) oth_exec_priv = EXEC_PRIV;
-   else oth_exec_priv = OPTION_OFF;
-
-
-   long_modify_time = file_data->stat.st_mtime;
-#ifdef NLS16
-   tms = localtime(&long_modify_time);
-   strftime( time_string, 100,
-             GetSharedMessage(DIRECTORY_DATE_FORMAT),
-             tms);
-#else
-   time_string = ctime ((time_t *)&long_modify_time);
-   time_string[strlen(time_string)-1] = 0x0;
-   time_string += 4;
-#endif
-
-   /* Fill in the name of where the link goes */
    if (file_data->link)
-   {
-     strcpy( link_path, " -> " );
-     strcpy( link_path + 4, file_data->link );
-   }
-
-   {
-#define ELLIPSIS " (...) "
-#define NAME_PRECISION 28
-     if (! is_multibyte)
-     {
-       int len = strlen( file_data->file_name );
-       if( len > NAME_PRECISION )
-       {
-	 int i;
-	 char name[NAME_PRECISION];
-	 sprintf( name, "%-20.20s%s", file_data->file_name, ELLIPSIS);
-
-	 sprintf( long_name, "%-28.28s  %s  %9ld  %c%c%c%c%c%c%c%c%c%c  %-9s  %-9s  %s",
-		  name,
-		  time_string,
-		  (long)file_data->stat.st_size,
-		  permission,
-		  usr_read_priv, usr_write_priv, usr_exec_priv,
-		  grp_read_priv, grp_write_priv, grp_exec_priv,
-		  oth_read_priv, oth_write_priv, oth_exec_priv,
-		  user_name, group_name,
-		  link_path );
-       }
-       else
-       {
-	 sprintf( long_name, "%-28.28s  %s  %9ld  %c%c%c%c%c%c%c%c%c%c  %-9s  %-9s  %s",
-		  file_data->file_name,
-		  time_string,
-		  (long)file_data->stat.st_size,
-		  permission,
-		  usr_read_priv, usr_write_priv, usr_exec_priv,
-		  grp_read_priv, grp_write_priv, grp_exec_priv,
-		  oth_read_priv, oth_write_priv, oth_exec_priv,
-		  user_name, group_name,
-		  link_path );
-       }
-     } else {
-       /* MULTIBYTE
-	*
-	* sprintf() counts width in bytes (not characters), moreover,
-	* it fails (returns -1 and produces no output) if input string is not
-	* a valid multibyte string (at least the glibc version), but we can't fail
-	* to display a file because it's name has some invalid characters). So it looks
-	* that instead of using sprintf() we have to format the file name part manually.
-	*/
-       int len = DtCharCount( file_data->file_name );
-       int copy_len =  len > NAME_PRECISION ?  NAME_PRECISION - sizeof(ELLIPSIS) + 1 : len;
-       int byte_len = 0;
-       int count;
-
-       long_name[0]='\0';
-       /* properly copy copy_len characters of the multibyte string
-	  replacing invalid chars with '?' */
-       for (count = 0;
-	    (count < copy_len) && *(file_data->file_name + byte_len);
-	    count ++)
-       {
-	 int chr_bytes = mblen(file_data->file_name + byte_len, MB_CUR_MAX);
-	 if (chr_bytes > 0)
-	 {
-	   strncpy(long_name + byte_len, file_data->file_name + byte_len, chr_bytes);
-	 }
-	 else if (chr_bytes < 0)
-	 { /* invalid char */
-	   chr_bytes = 1;
-	   long_name[byte_len]='?';
-	 }
-	 else
-	 {
-	   /* null-wide character, won't really happen */
-	   break;
-	 }
-	 byte_len+=chr_bytes;
-       }
-       if (copy_len < len)
-       {
-	 /* truncated name, add ellipsis */
-	 strncpy(long_name + byte_len, ELLIPSIS, sizeof(ELLIPSIS) - 1);
-	 byte_len+= sizeof(ELLIPSIS) - 1;
-       }
-       else
-       {
-	 /* full name, pad it with spaces up to the proper length */
-	 for (; count <  NAME_PRECISION ; count++)
-	 {
-	   long_name[byte_len++]=' ';
-	 }
-       }
-       sprintf( long_name + byte_len, "  %s  %9ld  %c%c%c%c%c%c%c%c%c%c  %-9s  %-9s  %s",
-		time_string,
-		(long)file_data->stat.st_size,
-		permission,
-		usr_read_priv, usr_write_priv, usr_exec_priv,
-		grp_read_priv, grp_write_priv, grp_exec_priv,
-		oth_read_priv, oth_write_priv, oth_exec_priv,
-		user_name, group_name,
-		link_path );
-     } /* is_multibyte */
-   }
+     snprintf(long_name + pos, MAX_PATH * 3 - pos, " -> %s", file_data->link);
 
    return (long_name);
 }

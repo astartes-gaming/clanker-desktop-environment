@@ -73,6 +73,7 @@
 #define ORDER_BY_ALPHABETICAL	1
 #define ORDER_BY_DATE		2
 #define ORDER_BY_SIZE		3
+#define ORDER_BY_PERMISSIONS	4	/* Details view's Permissions column */
 
 #define DIRECTION_ASCENDING	0
 #define DIRECTION_DESCENDING	1

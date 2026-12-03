@@ -5804,6 +5804,8 @@ DtfileStringToOrder(
       *type = ORDER_BY_DATE;
    else if (_DtStringsAreEquivalent (str, "size"))
       *type = ORDER_BY_SIZE;
+   else if (_DtStringsAreEquivalent (str, "permissions"))
+      *type = ORDER_BY_PERMISSIONS;
    else
       *type = UNSET_VALUE;
 }
@@ -5883,6 +5885,9 @@ SetupSendRequestArgs(
            break;
        case ORDER_BY_SIZE:
 	   tt_message_arg_add( msg, TT_IN, vtype, "size" );
+           break;
+       case ORDER_BY_PERMISSIONS:
+	   tt_message_arg_add( msg, TT_IN, vtype, "permissions" );
            break;
        default:
 	   tt_message_arg_add( msg, TT_IN, vtype, "none" );

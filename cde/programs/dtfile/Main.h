@@ -990,6 +990,9 @@ extern void UpdateHeaders(
                         FileMgrRec *file_mgr_rec,
                         FileMgrData *file_mgr_data,
                         Boolean icons_changed) ;
+extern void UpdateColumnHeader(
+                        FileMgrRec *file_mgr_rec,
+                        FileMgrData *file_mgr_data) ;
 extern void FileMgrRedisplayFiles(
                         FileMgrRec *file_mgr_rec,
                         FileMgrData *file_mgr_data,

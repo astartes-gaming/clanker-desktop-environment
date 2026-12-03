@@ -204,6 +204,11 @@ static XmFontListEntry FontListDefaultEntry(
                         XmFontList font_list) ;
 static void SearchChangedCB(Widget w, XtPointer client_data,
                             XtPointer call_data);
+static void ColumnHeaderCB(Widget w, XtPointer client_data,
+                           XtPointer call_data);
+static void ColumnHeaderScrollCB(Widget w, XtPointer client_data,
+                                 XtPointer call_data);
+static char *ColumnTitle(int column);
 static void SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
                            Boolean shown);
 static void SearchActivateCB(Widget w, XtPointer client_data,
@@ -1007,8 +1012,52 @@ Create(
    XtSetArg (args[n], XmNspacing, 2);                           n++;
    XtSetArg (args[n], XmNscrollingPolicy, XmAUTOMATIC);         n++;
    XtSetArg (args[n], XmNscrollBarDisplayPolicy, XmAS_NEEDED);  n++;
-   file_mgr_rec->scroll_window =
-      XmCreateScrolledWindow (work_frame, "scroll_window", args, n);
+   /* The work frame holds a form: the Details view's column header
+      (managed only in that view) above the scrolled file area. */
+   {
+      Widget work_form;
+      Arg fargs[8];
+      int fn, c;
+
+      work_form = XmCreateForm (work_frame, "work_form", NULL, 0);
+      XtManageChild (work_form);
+
+      fn = 0;
+      XtSetArg (fargs[fn], XmNmarginWidth, 0);                 fn++;
+      XtSetArg (fargs[fn], XmNmarginHeight, 0);                fn++;
+      XtSetArg (fargs[fn], XmNresizePolicy, XmRESIZE_GROW);    fn++;
+      XtSetArg (fargs[fn], XmNtopAttachment, XmATTACH_FORM);   fn++;
+      XtSetArg (fargs[fn], XmNleftAttachment, XmATTACH_FORM);  fn++;
+      XtSetArg (fargs[fn], XmNrightAttachment, XmATTACH_FORM); fn++;
+      XtSetArg (fargs[fn], XmNuserData, file_mgr_rec);         fn++;
+      file_mgr_rec->column_header =
+         XmCreateDrawingArea (work_form, "column_header", fargs, fn);
+      for (c = 0; c < DETAILS_COLUMNS; c++)
+      {
+         Widget b;
+         XmString xs = XmStringCreateLocalized (ColumnTitle (c));
+
+         fn = 0;
+         XtSetArg (fargs[fn], XmNlabelString, xs);             fn++;
+         XtSetArg (fargs[fn], XmNalignment, XmALIGNMENT_BEGINNING); fn++;
+         XtSetArg (fargs[fn], XmNshadowThickness, 1);          fn++;
+         XtSetArg (fargs[fn], XmNtraversalOn, False);          fn++;
+         XtSetArg (fargs[fn], XmNrecomputeSize, False);        fn++;
+         b = XmCreatePushButtonGadget (file_mgr_rec->column_header,
+                                       "column_button", fargs, fn);
+         XmStringFree (xs);
+         XtAddCallback (b, XmNactivateCallback, ColumnHeaderCB,
+                        (XtPointer)(intptr_t) c);
+         XtManageChild (b);
+      }
+
+      XtSetArg (args[n], XmNtopAttachment, XmATTACH_FORM);     n++;
+      XtSetArg (args[n], XmNbottomAttachment, XmATTACH_FORM);  n++;
+      XtSetArg (args[n], XmNleftAttachment, XmATTACH_FORM);    n++;
+      XtSetArg (args[n], XmNrightAttachment, XmATTACH_FORM);   n++;
+      file_mgr_rec->scroll_window =
+         XmCreateScrolledWindow (work_form, "scroll_window", args, n);
+   }
    XtManageChild (file_mgr_rec->scroll_window);
    if(TrashView)
       XtAddCallback(file_mgr_rec->scroll_window, XmNhelpCallback,
@@ -1030,6 +1079,12 @@ Create(
    XtSetArg (args[1], XmNtraversalOn, True);
    XtSetValues (file_mgr_rec->horizontal_scroll_bar, args, 2);
    XtSetValues (file_mgr_rec->vertical_scroll_bar, args, 2);
+
+   /* Keep the Details view's column header lined up while scrolling. */
+   XtAddCallback (file_mgr_rec->horizontal_scroll_bar,
+                  XmNvalueChangedCallback, ColumnHeaderScrollCB, file_mgr_rec);
+   XtAddCallback (file_mgr_rec->horizontal_scroll_bar,
+                  XmNdragCallback, ColumnHeaderScrollCB, file_mgr_rec);
 
 
    /*  Add an event handler to catch resizes occurring on the scrolled  */
@@ -6535,6 +6590,191 @@ SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
       XtSetArg (args[0], XmNtopAttachment, XmATTACH_FORM);
       XtSetValues (file_mgr_rec->status_line, args, 1);
       XtUnmanageChild (file_mgr_rec->search_form);
+   }
+}
+
+/*
+ * Details view column header: one button per sortable column, placed over
+ * the columns of the row text (GetLongName pads each column to a fixed
+ * number of characters of the monospaced label font).  Clicking a column
+ * sorts by it; clicking the sorted column again reverses the order.
+ */
+static const int column_order[DETAILS_COLUMNS] = {
+   ORDER_BY_ALPHABETICAL, ORDER_BY_SIZE, ORDER_BY_FILE_TYPE,
+   ORDER_BY_DATE, ORDER_BY_PERMISSIONS };
+static const int column_start[DETAILS_COLUMNS + 1] = {
+   DETAILS_NAME_COL, DETAILS_SIZE_COL, DETAILS_TYPE_COL,
+   DETAILS_DATE_COL, DETAILS_PERM_COL, DETAILS_OWNER_COL };
+
+static char *
+ColumnTitle(int column)
+{
+   switch (column)
+   {
+   case 0:  return GETMESSAGE(20, 160, "Name");
+   case 1:  return GETMESSAGE(20, 161, "Size");
+   case 2:  return GETMESSAGE(20, 162, "Type");
+   case 3:  return GETMESSAGE(20, 163, "Modified");
+   default: return GETMESSAGE(20, 164, "Permissions");
+   }
+}
+
+static void
+ColumnHeaderCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   int column = (int)(intptr_t) client_data;
+   FileMgrRec *file_mgr_rec;
+   FileMgrData *file_mgr_data;
+   DialogData *dialog_data;
+   PreferencesData *preferences_data;
+   Arg args[1];
+
+   XtSetArg (args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues (XtParent (w), args, 1);
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+
+   if (file_mgr_data->order == column_order[column])
+      file_mgr_data->direction =
+         file_mgr_data->direction == DIRECTION_ASCENDING ?
+            DIRECTION_DESCENDING : DIRECTION_ASCENDING;
+   else
+   {
+      file_mgr_data->order = column_order[column];
+      /* Newest and biggest first is what people look for. */
+      file_mgr_data->direction =
+         (column_order[column] == ORDER_BY_DATE ||
+          column_order[column] == ORDER_BY_SIZE) ?
+            DIRECTION_DESCENDING : DIRECTION_ASCENDING;
+   }
+
+   /* The Set View Options dialog shows the same order. */
+   preferences_data = (PreferencesData *) file_mgr_data->preferences->data;
+   preferences_data->order = file_mgr_data->order;
+   preferences_data->direction = file_mgr_data->direction;
+
+   if (file_mgr_data->positionEnabled == RANDOM_ON)
+   {
+      file_mgr_data->grid_height = 0;
+      file_mgr_data->grid_width = 0;
+      if (file_mgr_data->object_positions)
+         FreePositionInfo (file_mgr_data);
+   }
+   FileMgrRedisplayFiles (file_mgr_rec, file_mgr_data, False);
+}
+
+static void
+ColumnHeaderScrollCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData *dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+
+   if (dialog_data)
+      UpdateColumnHeader (file_mgr_rec, (FileMgrData *) dialog_data->data);
+}
+
+void
+UpdateColumnHeader(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data)
+{
+   Widget header = file_mgr_rec->column_header;
+   Widget clip = NULL, icon = NULL;
+   WidgetList buttons;
+   Cardinal num_buttons;
+   Arg args[4];
+   Boolean shown;
+   Position pix_x, pix_y, str_x, str_y, origin;
+   Dimension char_width, height;
+   XmString xs;
+   int c, i;
+
+   if (header == NULL)
+      return;
+
+   shown = file_mgr_data->view == BY_ATTRIBUTES &&
+           file_mgr_data->show_type == SINGLE_DIRECTORY;
+
+   /* Any row icon tells where the label text starts. */
+   if (shown)
+   {
+      for (i = 0; i < file_mgr_data->directory_count && !icon; i++)
+      {
+         DirectorySet *set = file_mgr_data->directory_set[i];
+         int k;
+         for (k = 0; k < set->file_count; k++)
+            if (set->order_list[k]->displayed && set->order_list[k]->widget)
+            {
+               icon = set->order_list[k]->widget;
+               break;
+            }
+      }
+      /* Icons are created by a work proc after the layout; it calls
+         here again once the visible ones exist. */
+      if (icon == NULL)
+         return;
+   }
+
+   if (!shown)
+   {
+      if (XtIsManaged (header))
+      {
+         XtSetArg (args[0], XmNtopAttachment, XmATTACH_FORM);
+         XtSetValues (file_mgr_rec->scroll_window, args, 1);
+         XtUnmanageChild (header);
+      }
+      return;
+   }
+
+   {
+      DtIconGadget g = (DtIconGadget) icon;
+      XmString m = XmStringCreateLocalized ("MMMMMMMMMM");
+      char_width = XmStringWidth (G_FontList (g), m) / 10;
+      XmStringFree (m);
+      G_GetPositions (g, XtWidth (icon), XtHeight (icon),
+                      G_HighlightThickness (g), G_ShadowThickness (g),
+                      &pix_x, &pix_y, &str_x, &str_y);
+   }
+
+   XtSetArg (args[0], XmNclipWindow, &clip);
+   XtGetValues (file_mgr_rec->scroll_window, args, 1);
+   origin = (clip ? XtX (clip) : 0) + XtX (file_mgr_rec->file_window) +
+            XtX (icon) + str_x;
+
+   XtSetArg (args[0], XmNchildren, &buttons);
+   XtSetArg (args[1], XmNnumChildren, &num_buttons);
+   XtGetValues (header, args, 2);
+
+   height = 0;
+   for (c = 0; c < (int) num_buttons && c < DETAILS_COLUMNS; c++)
+   {
+      char label[128];
+      int width;
+
+      if (file_mgr_data->order == column_order[c])
+         sprintf (label, "%s %s", ColumnTitle (c),
+                  file_mgr_data->direction == DIRECTION_ASCENDING ?
+                     "\xe2\x96\xb2" : "\xe2\x96\xbc");
+      else
+         snprintf (label, sizeof (label), "%s", ColumnTitle (c));
+      xs = XmStringCreateLocalized (label);
+      width = (column_start[c + 1] - column_start[c]) * char_width - 2;
+      XtSetArg (args[0], XmNlabelString, xs);
+      XtSetValues (buttons[c], args, 1);
+      XmStringFree (xs);
+      if (XtHeight (buttons[c]) > height)
+         height = XtHeight (buttons[c]);
+      XtConfigureWidget (buttons[c],
+                         origin + column_start[c] * char_width - 4, 0,
+                         width, XtHeight (buttons[c]), 0);
+   }
+
+   if (!XtIsManaged (header))
+   {
+      XtManageChild (header);
+      XtSetArg (args[0], XmNtopAttachment, XmATTACH_WIDGET);
+      XtSetArg (args[1], XmNtopWidget, header);
+      XtSetValues (file_mgr_rec->scroll_window, args, 2);
    }
 }
 

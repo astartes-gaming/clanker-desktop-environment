@@ -1188,6 +1188,12 @@ $ Message 156 is the text for the View.ShowHiddenObjects menu option
 $ Message 156 is also the text for the popup ShowHiddenObjects menu option
 156 Show Hidden Objects
 157 About Application Manager
+$ Messages 160-164 are the Details view column titles
+160 Name
+161 Size
+162 Type
+163 Modified
+164 Permissions
 
 
 
@@ -1301,7 +1307,7 @@ $ Messages 2-20 and 23-29 are labels for the Set Preferences dialog
 3 By Name
 4 By Name and Icon
 5 By Name and Small Icon
-6 By Name, date, size ...
+6 Details (name, size, type, date)
 7 Show
 8 By Single Folder
 9 By Tree

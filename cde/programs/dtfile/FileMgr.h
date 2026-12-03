@@ -94,6 +94,22 @@
 /* the number of columns standard in the fast change to text widget */
 #define FAST_CHANGE_COLUMNS  35
 
+/* Details view ("by attributes"): column widths of the row text built by
+   GetLongName (in characters of the monospaced label font) and where each
+   column starts, for the clickable column header. */
+#define DETAILS_NAME_WIDTH   28
+#define DETAILS_SIZE_WIDTH    9
+#define DETAILS_TYPE_WIDTH   14
+#define DETAILS_DATE_WIDTH   16
+#define DETAILS_PERM_WIDTH   10
+#define DETAILS_NAME_COL      0
+#define DETAILS_SIZE_COL     (DETAILS_NAME_COL + DETAILS_NAME_WIDTH + 2)
+#define DETAILS_TYPE_COL     (DETAILS_SIZE_COL + DETAILS_SIZE_WIDTH + 2)
+#define DETAILS_DATE_COL     (DETAILS_TYPE_COL + DETAILS_TYPE_WIDTH + 2)
+#define DETAILS_PERM_COL     (DETAILS_DATE_COL + DETAILS_DATE_WIDTH + 2)
+#define DETAILS_OWNER_COL    (DETAILS_PERM_COL + DETAILS_PERM_WIDTH + 2)
+#define DETAILS_COLUMNS       5
+
 /* Forward structure pointer declaration */
 typedef struct _ObjectPosition * ObjectPtr;
 
@@ -336,6 +352,7 @@ typedef struct
    Widget status_line;
    Widget search_form;           /* "Search:" box (App Manager) */
    Widget search_text;
+   Widget column_header;         /* Details view: clickable column titles */
    Widget scroll_window;
    Widget horizontal_scroll_bar;
    Widget vertical_scroll_bar;

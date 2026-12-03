@@ -758,6 +758,43 @@ FileDateDescending(
   return 0;
 }
 
+/* Details view, Permissions column: by file kind and mode bits, then
+ * by name. */
+static int
+FileModeAscending(
+        FileViewData **t1,
+        FileViewData **t2 )
+{
+  int rc;
+  mode_t m1, m2;
+
+  if( SpecialCases( t1, t2, &rc ) )
+    return rc;
+
+  m1 = (*t1)->file_data->stat.st_mode;
+  m2 = (*t2)->file_data->stat.st_mode;
+  if (m1 != m2)
+    return (m1 < m2) ? -1 : 1;
+  return FileNameAscending( t1, t2 );
+}
+
+static int
+FileModeDescending(
+        FileViewData **t1,
+        FileViewData **t2 )
+{
+  int rc;
+  mode_t m1, m2;
+
+  if( SpecialCases( t1, t2, &rc ) )
+    return rc;
+
+  m1 = (*t1)->file_data->stat.st_mode;
+  m2 = (*t2)->file_data->stat.st_mode;
+  if (m1 != m2)
+    return (m1 < m2) ? 1 : -1;
+  return FileNameAscending( t1, t2 );
+}
 
 
 
@@ -844,6 +881,13 @@ OrderFiles(
          sort = (int *) FileSizeAscending;
       else
          sort = (int *) FileSizeDescending;
+   }
+   else if (file_mgr_data->order == ORDER_BY_PERMISSIONS)
+   {
+      if (file_mgr_data->direction == DIRECTION_ASCENDING)
+         sort = (int *) FileModeAscending;
+      else
+         sort = (int *) FileModeDescending;
    }
    else
    {
@@ -7409,6 +7453,7 @@ DisplayWorkProc(
    {
       /* manage new children and commit drop site updates */
       CommitWorkProcUpdates(file_mgr_rec, file_mgr_data, False);
+      UpdateColumnHeader(file_mgr_rec, file_mgr_data);
 
       /*
        * In "as placed" mode, icons may overlap.
@@ -8046,6 +8091,8 @@ layout_done:
    /* the following message send call added by Rafi */
    _DtPerfChkpntMsgSend("Done LayoutFileIcons");
 #endif
+
+   UpdateColumnHeader(file_mgr_rec, file_mgr_data);
 
    DPRINTF(("... done\n"));
 }
