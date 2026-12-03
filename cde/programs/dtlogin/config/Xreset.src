@@ -87,4 +87,7 @@ utmp_flag=UTMP_FLAG
 utmp_flag=''
 #endif
 
-SESSREG -d $wtmp_flag $utmp_flag -l $DISPLAY $USER
+if command -v SESSREG >/dev/null 2>&1
+then
+  SESSREG -d $wtmp_flag $utmp_flag -l $DISPLAY $USER
+fi

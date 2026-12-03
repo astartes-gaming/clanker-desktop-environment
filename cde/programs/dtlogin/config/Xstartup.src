@@ -78,4 +78,11 @@ utmp_flag=UTMP_FLAG
 utmp_flag=''
 #endif
 
-exec SESSREG -a $wtmp_flag $utmp_flag -l $DISPLAY $USER
+XCOMM Record the login in utmp/wtmp.  Several distributions do not install
+XCOMM sessreg by default, and a failing Xstartup cancels the login, so
+XCOMM log in without the record rather than not at all.
+if command -v SESSREG >/dev/null 2>&1
+then
+  exec SESSREG -a $wtmp_flag $utmp_flag -l $DISPLAY $USER
+fi
+exit 0
