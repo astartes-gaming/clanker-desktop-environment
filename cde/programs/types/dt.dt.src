@@ -570,6 +570,17 @@ ACTION DtwmrcEdit
 
 XCOMM ######
 
+ACTION ReloadPanel
+{
+	LABEL		Reload Front Panel
+        TYPE            TT_MSG
+        TT_CLASS	TT_REQUEST
+        TT_SCOPE	TT_SESSION
+        TT_OPERATION	DtPanel_Reload
+        DESCRIPTION     Builds the Front Panel again from its definition \
+			files, keeping your changes to it.
+}
+
 ACTION RestorePanel
 {
 	LABEL		%|nls-2049-#Restore Front Panel#|

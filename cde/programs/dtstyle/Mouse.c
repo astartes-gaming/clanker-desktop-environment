@@ -70,6 +70,7 @@
 /* include extern functions              */
 /*+++++++++++++++++++++++++++++++++++++++*/
 #include "Mouse.h"
+#include "Laptop.h"
 #include "Protocol.h"
 #include "Touchpad.h"
 
@@ -624,7 +625,9 @@ build_mouseDialog( Widget shell )
     mouse.tpFrame = NULL;
     mouse.tpChanged = False;
     mouse.tpCaps = TpProbe(style.display);
-    if (mouse.tpCaps)
+    /* a laptop setting: shown only when Settings > Session > Laptop
+       settings is on */
+    if (mouse.tpCaps && LaptopSettingsShown())
         build_touchpad(form);
 
     XtAddCallback(style.mouseDialog, XmNmapCallback, formLayoutCB, NULL);

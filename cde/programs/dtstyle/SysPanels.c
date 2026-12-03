@@ -63,6 +63,7 @@
 #include "Access.h"
 #include "ExtTheme.h"
 #include "ColorMain.h"
+#include "Laptop.h"
 
 #define MSG(n, s) ((char *)GETMESSAGE(20, n, s))
 
@@ -2714,6 +2715,12 @@ static const SesOption sesOptions[] = {
 #define SES_TERM (SES_NOPTIONS + 2)	/* the terminal row (dtterminal) */
 #define SES_ICONS (SES_NOPTIONS + 3)	/* CDE's icons for GTK and Qt */
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
+#define SES_LAPTOP (SES_NOPTIONS + 5)	/* laptop settings shown or not */
+
+/* The list shows some rows only sometimes (laptop options, games), so
+ * each row remembers which setting it is. */
+static int sesRowId[SES_NOPTIONS + 8];
+static int sesRows;
 
 static Panel *sesPanel = NULL;
 static char  *sesValue[SES_NOPTIONS + 1];	/* current value, or NULL */
@@ -3205,6 +3212,40 @@ GamescopeSet(Boolean on)
     return fclose(fp) == 0;
 }
 
+/* Settings > Session > Laptop settings: hidden unless turned on.  The
+ * Front Panel file that adds the brightness controls is also the
+ * setting itself, so the Mouse and Session settings ask the same. */
+static Boolean
+LaptopOn(void)
+{
+    return LaptopSettingsShown();
+}
+
+static Boolean
+SesLaptopOnly(int i)
+{
+    return strcmp(sesOptions[i].var, "DT_NO_LOCK_ON_SLEEP") == 0 ||
+           strcmp(sesOptions[i].var, "DT_NO_TOUCHPAD") == 0;
+}
+
+static void
+SesAddRow(Panel *p, const char *label, const char *key, int id)
+{
+    PanelAddItem(p, (char *) label, (char *) key, "");
+    if (sesRows < (int) XtNumber(sesRowId))
+        sesRowId[sesRows++] = id;
+}
+
+static int
+SesRowOf(int id)
+{
+    int r;
+    for (r = 0; r < sesRows; r++)
+        if (sesRowId[r] == id)
+            return r;
+    return -1;
+}
+
 static void
 SesRefresh(Panel *p)
 {
@@ -3213,34 +3254,41 @@ SesRefresh(Panel *p)
 
     SesRead();
     PanelClearItems(p);
+    sesRows = 0;
     for (i = 0; i < SES_NOPTIONS; i++)
     {
+        if (SesLaptopOnly(i) && !LaptopOn())
+            continue;
         snprintf(label, sizeof(label), "[%s] %s", SesIsOn(i) ? "x" : " ",
                  MSG(sesOptions[i].msg, (char *) sesOptions[i].label));
-        PanelAddItem(p, label, sesOptions[i].var, "");
+        SesAddRow(p, label, sesOptions[i].var, i);
     }
     snprintf(label, sizeof(label), "%s: %s",
              MSG(81, "Window manager"), SesWmLabel());
-    PanelAddItem(p, label, "DT_WINDOW_MANAGER", "");
+    SesAddRow(p, label, "DT_WINDOW_MANAGER", SES_WM);
     snprintf(label, sizeof(label), "%s: %s",
              MSG(126, "Applications (file manager, editor, terminal)"),
              ModernLabel(ModernRead()));
-    PanelAddItem(p, label, "modern-apps", "");
+    SesAddRow(p, label, "modern-apps", SES_MODERN);
     snprintf(label, sizeof(label), "%s: %s",
              MSG(124, "Terminal (kitty, Ghostty and Konsole in the CDE colors)"),
              TermLabel(TermRead()));
-    PanelAddItem(p, label, "terminal", "");
+    SesAddRow(p, label, "terminal", SES_TERM);
     snprintf(label, sizeof(label), "%s: %s", MSG(139, "Icons"),
              IconsCDE() ? MSG(140, "CDE's, in every application") :
                           MSG(141, "your icon theme's"));
-    PanelAddItem(p, label, "icon-theme", "");
+    SesAddRow(p, label, "icon-theme", SES_ICONS);
+    snprintf(label, sizeof(label), "%s: %s",
+             MSG(285, "Laptop settings (brightness, touchpad, suspend)"),
+             LaptopOn() ? MSG(286, "shown") : MSG(287, "hidden"));
+    SesAddRow(p, label, "laptop", SES_LAPTOP);
     if (TermInstalled("gamescope"))
     {
         snprintf(label, sizeof(label), "%s: %s", MSG(131, "Games"),
                  GamescopeOn() ? MSG(132, "in Gamescope, at the monitor's "
                                      "size and refresh rate")
                                : MSG(133, "in their own windows"));
-        PanelAddItem(p, label, "gamescope", "");
+        SesAddRow(p, label, "gamescope", SES_GAMES);
     }
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
@@ -3259,10 +3307,22 @@ static void
 SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
 {
     Panel *p = (Panel *) client_data;
-    int    row = PanelSelected(p);
+    int    pos = PanelSelected(p);
+    int    row;
 
-    if (row < 0)
+    if (pos < 0 || pos >= sesRows)
         return;
+    row = sesRowId[pos];
+    if (row == SES_LAPTOP)
+    {
+        if (!LaptopSettingsShow(!LaptopOn()))
+            ErrDialog(MSG(134, "The setting could not be changed."),
+                      style.shell);
+        SesRefresh(p);
+        if ((pos = SesRowOf(SES_LAPTOP)) >= 0)
+            XmListSelectPos(p->list, pos + 1, False);
+        return;
+    }
     if (row == SES_TERM)
     {
         /* automatic -> kitty -> ghostty -> konsole -> dtterm, the
@@ -3279,7 +3339,7 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
             ErrDialog(MSG(125, "The terminal could not be changed."),
                       style.shell);
         SesRefresh(p);
-        XmListSelectPos(p->list, row + 1, False);
+        XmListSelectPos(p->list, pos + 1, False);
         return;
     }
     if (row == SES_ICONS)
@@ -3288,7 +3348,7 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
             ErrDialog(MSG(134, "The setting could not be changed."),
                       style.shell);
         SesRefresh(p);
-        XmListSelectPos(p->list, row + 1, False);
+        XmListSelectPos(p->list, pos + 1, False);
         return;
     }
     if (row == SES_GAMES)
@@ -3297,7 +3357,7 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
             ErrDialog(MSG(134, "The setting could not be changed."),
                       style.shell);
         SesRefresh(p);
-        XmListSelectPos(p->list, row + 1, False);
+        XmListSelectPos(p->list, pos + 1, False);
         return;
     }
     if (row == SES_MODERN)
@@ -3315,7 +3375,7 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
             ErrDialog(MSG(108, "The applications could not be changed."),
                       style.shell);
         SesRefresh(p);
-        XmListSelectPos(p->list, row + 1, False);
+        XmListSelectPos(p->list, pos + 1, False);
         return;
     }
     SesRead();
@@ -3336,7 +3396,7 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (!SesWrite())
         ErrDialog(MSG(86, "~/.dtprofile could not be changed."), style.shell);
     SesRefresh(p);
-    XmListSelectPos(p->list, row + 1, False);
+    XmListSelectPos(p->list, pos + 1, False);
 }
 
 void
@@ -3348,7 +3408,7 @@ popup_sessionBB(Widget shell)
                                MSG(70, "Settings - Session"), NULL);
         sesPanel->refresh = SesRefresh;
         XtVaSetValues(sesPanel->list,
-                      XmNvisibleItemCount, SES_NOPTIONS + 5, NULL);
+                      XmNvisibleItemCount, SES_NOPTIONS + 6, NULL);
         PanelButton(sesPanel, MSG(87, "Change"), SesToggleCB);
         XtAddCallback(sesPanel->list, XmNdefaultActionCallback, SesToggleCB,
                       (XtPointer) sesPanel);

@@ -10,6 +10,7 @@ dtstyle_CPPFLAGS = -DCDE_CONFIGURATION_TOP=\"$(CDE_CONFIGURATION_TOP)\"	\
 dtstyle_LDADD = $(DTCLIENTLIBS) $(XILIB) $(XTOOLLIB)
 
 dtstyle_SOURCES = Main.c MainWin.c Font.c Audio.c Startup.c Mouse.c	\
+		  Laptop.c Laptop.h \
 		  SaveRestore.c Backdrop.c Screen.c Keyboard.c		\
 		  ColorMain.c ColorPalette.c ColorFile.c ColorEdit.c	\
 		  Resource.c Protocol.c Dtwm.c Help.c HelpCB.c		\
