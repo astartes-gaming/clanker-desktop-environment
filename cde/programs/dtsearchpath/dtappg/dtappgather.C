@@ -527,6 +527,11 @@ void AppManagerDirectory::RemoveGroupDirs()
  *	the Application Manager does not offer programs that are not
  *	installed.  A group left with nothing to show is dropped.
  *
+ *	A group found in several search path elements is merged: the
+ *	user's ~/.dt/appmanager/Desktop_Apps adds to the system group
+ *	instead of hiding it, and on a name clash the entry found first
+ *	(the user's) is the one shown.
+ *
  *********************************************************************/
 
 void AppManagerDirectory::GatherGroup
@@ -538,8 +543,9 @@ void AppManagerDirectory::GatherGroup
     if (actionDefs.empty())
 	LoadActionDatabase(user_);
 
-    user_->OS()->MakeDirectory(target, 0755);
     if (!user_->OS()->isDirectory(target))
+	user_->OS()->MakeDirectory(target, 0755);
+    if (!user_->OS()->isDirectory(target) || user_->OS()->isLink(target))
 	return;
 
     DirectoryIterator iter (source);
@@ -551,6 +557,8 @@ void AppManagerDirectory::GatherGroup
 	if (direntry->d_name[0] == '.')
 	    continue;			// ".", "..", .gitignore...
 	CString full(source + "/" + dname);
+	if (!goodFile(target, dname))
+	    continue;			// an earlier element has it
 	if (user_->OS()->isFile(full) && !ActionAvailable(direntry->d_name))
 	    continue;
 	user_->OS()->symbolicLink(full, target + "/" + dname);
@@ -558,7 +566,7 @@ void AppManagerDirectory::GatherGroup
     }
 
     if (!shown)
-	(void) rmdir(target.data());
+	(void) rmdir(target.data());	// fails, as it should, if not empty
 }
 
 /*********************************************************************
@@ -600,9 +608,15 @@ void AppManagerDirectory::GatherAppsFromASearchElement
 
 	while (direntry = iter()) {
 	    CString dname(direntry->d_name);
+	    if (dname == "." || dname == "..")
+		continue;
 	    if (user_->OS()->isDirectory(source + "/" + dname)) {
-		if (goodFile(dirname_, dname))
-		    GatherGroup(source + "/" + dname, dirname_ + "/" + dname);
+		CString target(dirname_ + "/" + dname);
+		// New, or a group an earlier element started: merge into it.
+		if (goodFile(dirname_, dname) ||
+		    (user_->OS()->isDirectory(target) &&
+		     !user_->OS()->isLink(target)))
+		    GatherGroup(source + "/" + dname, target);
 	    }
 	    else if (user_->OS()->isFile(source + "/" + dname))
 		if (goodFile(dirname_, dname))
