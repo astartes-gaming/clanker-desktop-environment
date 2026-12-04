@@ -1011,7 +1011,8 @@ typedef struct {
     char *tool;		/* detected by this program */
     char *list[8];	/* lists pending updates without root, or NULL */
     char *update;	/* run in a terminal, after the root prefix */
-    char *item;		/* only list lines starting with this are updates */
+    char *item;		/* only list lines starting with one of these
+			 * ("|" between them) are updates */
     int   timeout;	/* seconds for the list (0: 120) */
 } UpdBackend;
 
@@ -1022,7 +1023,7 @@ static UpdBackend backends[] = {
                    "--newuse", "@world", NULL },
                  "@emerge --sync && @emerge --ask --verbose --update --deep "
                  "--newuse @world",
-                 "[", 900 },
+                 "[ebuild|[binary|[blocks", 900 },
     { "pkcon",   { "pkcon", "--plain", "get-updates", NULL },
                  "pkcon update" },
     { "apt-get", { "apt", "list", "--upgradable", NULL },
@@ -1057,7 +1058,20 @@ static Boolean
 UpdIsItem(char *line)
 {
     if (updBackend && updBackend->item)
-        return strncmp(line, updBackend->item, strlen(updBackend->item)) == 0;
+    {
+        const char *p = updBackend->item, *bar;
+        size_t n;
+
+        for (;; p = bar + 1)
+        {
+            bar = strchr(p, '|');
+            n = bar ? (size_t) (bar - p) : strlen(p);
+            if (strncmp(line, p, n) == 0)
+                return True;
+            if (!bar)
+                return False;
+        }
+    }
     if (!*line || strncmp(line, "Listing", 7) == 0 ||
         strncmp(line, "Results:", 8) == 0 ||
         strncmp(line, "Transaction", 11) == 0 ||
