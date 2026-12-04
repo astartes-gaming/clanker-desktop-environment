@@ -92,7 +92,7 @@ emerge --ask dev-build/autoconf dev-build/automake dev-build/libtool \
     dev-db/lmdb sys-apps/dbus x11-misc/xbitmaps x11-apps/xrdb \
     x11-apps/mkfontscale x11-apps/bdftopcf x11-apps/sessreg net-nds/rpcbind \
     media-fonts/font-misc-misc media-fonts/font-adobe-75dpi \
-    media-fonts/font-adobe-100dpi
+    media-fonts/font-adobe-100dpi dev-vcs/git
 ```
 
 ## 2. Build and install
