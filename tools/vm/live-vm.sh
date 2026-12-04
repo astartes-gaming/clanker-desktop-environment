@@ -5,7 +5,7 @@
 #                                          into $LIVE/share/stage (shared by all VMs)
 #   tools/vm/live-vm.sh up DISTRO [RAM_MB] [CPUS]
 #                                          boot DISTRO: fedora arch opensuse
-#                                          ubuntu debian
+#                                          ubuntu debian gentoo
 #   tools/vm/live-vm.sh provision DISTRO   install Xorg + CDE's libraries in
 #                                          the VM and mount the shared CDE build
 #   tools/vm/live-vm.sh down DISTRO        power it off; everything it wrote is gone
@@ -32,6 +32,10 @@ image_url() {
     opensuse) echo https://download.opensuse.org/tumbleweed/appliances/openSUSE-Tumbleweed-Minimal-VM.x86_64-Cloud.qcow2 ;;
     ubuntu)   echo https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img ;;
     debian)   echo https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 ;;
+    gentoo)   # the weekly build: its name changes, the index names it
+        g=https://distfiles.gentoo.org/releases/amd64/autobuilds
+        echo "$g/$(curl -fsSL "$g/latest-di-amd64-cloudinit.txt" |
+            awk '/\.qcow2/ {print $1; exit}')" ;;
     *) echo "unknown distribution: $1" >&2; exit 2 ;;
     esac
 }
@@ -83,14 +87,15 @@ EOF
         backing=$LIVE/$name.img ;;
     esac
     qemu-img create -q -f qcow2 -F qcow2 -b "$backing" "$vm/disk.qcow2" 24G
-    # Ubuntu 26.04's images boot only with UEFI (its variables live in
-    # RAM too), and their initrd has no virtio disk driver: use SATA.
+    # Ubuntu 26.04's and Gentoo's images boot only with UEFI (its
+    # variables live in RAM too); Ubuntu's initrd has no virtio disk
+    # driver: use SATA there.
     fw= disk_if=virtio
-    case $name in ubuntu)
+    case $name in ubuntu|gentoo)
         cp /usr/share/OVMF/OVMF_VARS_4M.fd "$vm/vars.fd"
-        fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=$vm/vars.fd"
-        disk_if=ide ;;
+        fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=$vm/vars.fd" ;;
     esac
+    case $name in ubuntu) disk_if=ide ;; esac
     # shellcheck disable=SC2086
     qemu-system-x86_64 -enable-kvm -cpu host -machine q35 $fw \
         -smp "$cpus" -m "$ram" -name "live-$name" \
