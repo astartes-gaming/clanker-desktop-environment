@@ -16,8 +16,9 @@
 # CDE asks for its fonts by the names "-dt-interface system-..." and
 # "-dt-interface user-..." in seven sizes.  At a scale above 1, those
 # names are given again, in ~/.dt/fonts/scaled, put first on the X
-# font path, for DejaVu Sans and DejaVu Sans Mono at the scaled pixel
-# sizes, so every CDE program draws larger text without being changed.
+# font path, for DejaVu Sans and DejaVu Sans Mono (or the fonts
+# fontconfig puts in their place) at the scaled pixel sizes, so every
+# CDE program draws larger text without being changed.
 # ~/.dt/scale.resources (loaded by dtsession_res after sys.resources)
 # makes scroll bars, window borders, the pointer and Xft programs
 # larger to match.  At 1 everything is as it always was.
@@ -120,40 +121,59 @@ if [ -r "$SANS" ] && [ -r "$MONO" ] && Have mkfontscale && Have xset; then
     # fonts.alias: for each CDE name, the matching scalable font at
     # base size x scale.  Sizes as CDE's own (fixed.alias): xxs 9,
     # xs 10, s 13, m 14, l 15, xl 18, xxl 20 pixels.
-    awk -v s="$S" '
+    # The fonts are the files fc-match chose (DejaVu, or what stands in
+    # for it: Noto Sans and Adwaita Mono on Fedora), so an entry is
+    # told apart by its file, not its family.  A font with one weight
+    # (a variable font is listed as medium only) serves for bold too.
+    awk -v s="$S" -v sans="${SANS##*/}" -v sansb="${SANSB##*/}" \
+        -v mono="${MONO##*/}" -v monob="${MONOB##*/}" '
         FNR == 1 { next }                 # the count line
         {
+            file = $1
             name = $0; sub(/^[^ ]+ /, "", name)
             n = split(name, x, "-")
-            # x[3] family, x[4] weight, x[14] registry, x[15] encoding
-            fam = tolower(x[3]); w = x[4]; cs = x[14] "-" x[15]
+            # x[4] weight, x[5] slant, x[14] registry, x[15] encoding
+            w = x[4]; cs = x[14] "-" x[15]
             if (cs != "iso10646-1" && cs != "iso8859-1" && cs != "iso8859-15")
                 next
-            if (fam == "dejavu sans") kind = "system"
-            else if (fam == "dejavu sans mono") kind = "user"
+            if (file == mono || file == monob) kind = "user"
+            else if (file == sans || file == sansb) kind = "system"
             else next
-            if (w == "book") w = "medium"
+            if (w == "book" || w == "regular") w = "medium"
             if (w != "medium" && w != "bold") next
             if (x[5] != "r") next
             key = kind "|" w "|" cs
-            if (key in done) next
-            done[key] = 1
+            if (!(key in font)) font[key] = name
+            sets[kind "|" cs] = 1
+        }
+        END {
             split("xxs xs s m l xl xxl", sz, " ")
             split("9 10 13 14 15 18 20", px, " ")
-            sp = (kind == "user") ? "m" : "p"
-            for (i = 1; i <= 7; i++) {
-                p = int(px[i] * s + 0.5)
-                tgt = name
-                sub(/--0-0-0-0-/, "--" p "-0-0-0-", tgt)
-                line = sprintf("\"-dt-interface %s-%s-r-normal-%s sans-%d-%d-96-96-%s-0-%s\" \"%s\"", \
-                       kind, w, sz[i], p, p * 10 * 72 / 96, sp, cs, tgt)
-                out[cs] = out[cs] line "\n"
+            # Unicode first: a UTF-8 font set takes the first font that
+            # matches its pattern, and Latin-1 fonts would show other
+            # characters as the wrong ones
+            split("iso10646-1 iso8859-1 iso8859-15", order, " ")
+            for (o = 1; o <= 3; o++)
+            for (k = 1; k <= 2; k++) {
+                kind = (k == 1) ? "system" : "user"
+                cs = order[o]
+                if (!((kind "|" cs) in sets)) continue
+                sp = (kind == "user") ? "m" : "p"
+                for (b = 1; b <= 2; b++) {
+                    w = (b == 1) ? "medium" : "bold"
+                    name = font[kind "|" w "|" cs]
+                    if (name == "") name = font[kind "|medium|" cs]
+                    if (name == "") name = font[kind "|bold|" cs]
+                    for (i = 1; i <= 7; i++) {
+                        p = int(px[i] * s + 0.5)
+                        tgt = name
+                        sub(/--0-0-0-0-/, "--" p "-0-0-0-", tgt)
+                        printf "\"-dt-interface %s-%s-r-normal-%s sans-%d-%d-96-96-%s-0-%s\" \"%s\"\n", \
+                               kind, w, sz[i], p, p * 10 * 72 / 96, sp, cs, tgt
+                    }
+                }
             }
         }
-        # Unicode first: a UTF-8 font set takes the first font that
-        # matches its pattern, and Latin-1 fonts would show other
-        # characters as the wrong ones
-        END { printf "%s%s%s", out["iso10646-1"], out["iso8859-1"], out["iso8859-15"] }
         ' "$DIR/fonts.scale" > "$DIR/fonts.alias"
 
     xset -fp "$DIR" >/dev/null 2>&1
