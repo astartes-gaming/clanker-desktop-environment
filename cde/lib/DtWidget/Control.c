@@ -927,7 +927,9 @@ Initialize(
   update_gcs = C_UpdateGCs(XtClass(new));
   _DtProcessUnlock();
   (*update_gcs) ((DtIconGadget) new);
-  G__DoUpdate (new) = False;
+  /* Left on: the GCs must follow later color changes (the live
+   * palette recolors the Front Panel's workspace buttons). Until here
+   * it kept the Icon class's Initialize from making GCs early. */
 }
 
 
