@@ -150,6 +150,14 @@ extern void _DtLivePaletteEvent(XEvent *event);
 /* dtsession: called with the new palette ("Name.dp") before
  * applications recolor. */
 extern void _DtLivePaletteSetHook(void (*hook)(const char *palette));
+/* dtwm: called after a palette change, when the application's widgets
+ * have their new colors; while it runs, _DtLivePaletteMap() gives the
+ * new color of an old one: role 0 background, 1 foreground, 2 top
+ * shadow, 3 bottom shadow, 4 select, in the color set whose old
+ * background is bg (another set when none has it).  Colors that are not
+ * from the palette are returned as they are. */
+extern void _DtLivePaletteSetColorsHook(void (*hook)(void));
+extern Pixel _DtLivePaletteMap(Pixel color, int role, Pixel bg);
 
 #ifdef __cplusplus
 }

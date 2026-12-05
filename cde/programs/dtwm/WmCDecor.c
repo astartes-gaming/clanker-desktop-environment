@@ -57,6 +57,9 @@
 #include "WmIconBox.h"
 #include "WmMenu.h"
 #include "WmWinInfo.h"
+#include "WmIDecor.h"
+#include "WmResource.h"
+#include <Dt/DtP.h>
 
 
 /*
@@ -3005,3 +3008,101 @@ void SetFrameShape (ClientData *pcd)
 } /* END OF FUNCTION  SetFrameShape  */
 
 
+
+
+
+/*************************************<->*************************************
+ *
+ *  RecolorDecorations ()
+ *
+ *  Description:
+ *  -----------
+ *  Clanker: called by the live palette (LivePalette.c) after a palette
+ *  change.  Window frames and icons are drawn with colors dtwm read
+ *  when it started, so the active frame kept the old palette's color.
+ *  Each color is given the new palette's, the GCs are made again, and
+ *  every frame and icon is drawn again.
+ *
+ *************************************<->***********************************/
+
+static void
+RecolorAppearance (WmScreenData *pSD, AppearanceData *pAData,
+		   Boolean active)
+{
+    Pixel bg = pAData->background;
+    Pixel abg = pAData->activeBackground;
+
+    pAData->foreground = _DtLivePaletteMap (pAData->foreground, 1, bg);
+    pAData->topShadowColor = _DtLivePaletteMap (pAData->topShadowColor, 2, bg);
+    pAData->bottomShadowColor =
+	_DtLivePaletteMap (pAData->bottomShadowColor, 3, bg);
+    pAData->background = _DtLivePaletteMap (bg, 0, bg);
+    if (pAData->inactiveGC)
+	XFreeGC (DISPLAY, pAData->inactiveGC);
+
+    if (active)
+    {
+	pAData->activeForeground =
+	    _DtLivePaletteMap (pAData->activeForeground, 1, abg);
+	pAData->activeTopShadowColor =
+	    _DtLivePaletteMap (pAData->activeTopShadowColor, 2, abg);
+	pAData->activeBottomShadowColor =
+	    _DtLivePaletteMap (pAData->activeBottomShadowColor, 3, abg);
+	pAData->activeBackground = _DtLivePaletteMap (abg, 0, abg);
+	if (pAData->activeGC)
+	    XFreeGC (DISPLAY, pAData->activeGC);
+    }
+
+    /* The shadow GCs come from a shared cache and are not freed. */
+    MakeAppearanceResources (pSD, pAData, active);
+}
+
+void
+RecolorDecorations (void)
+{
+    int scr;
+
+    for (scr = 0; scr < wmGD.numScreens; scr++)
+    {
+	WmScreenData *pSD = &(wmGD.Screens[scr]);
+	Window root, parent, *children = NULL;
+	unsigned int n, i;
+
+	if (!pSD->managed)
+	    continue;
+
+	RecolorAppearance (pSD, &(pSD->clientAppearance), True);
+	if (pSD->decoupleTitleAppearance)
+	    RecolorAppearance (pSD, &(pSD->clientTitleAppearance), True);
+	RecolorAppearance (pSD, &(pSD->iconAppearance), True);
+	RecolorAppearance (pSD, &(pSD->feedbackAppearance), False);
+
+	if (!XQueryTree (DISPLAY, pSD->rootWindow, &root, &parent,
+			 &children, &n))
+	    continue;
+	for (i = 0; i < n; i++)
+	{
+	    ClientData *pcd;
+
+	    if (XFindContext (DISPLAY, children[i], wmGD.windowContextType,
+			      (XPointer *) &pcd) || pcd == NULL)
+		continue;
+	    if (children[i] == pcd->clientFrameWin)
+	    {
+		if (pcd == wmGD.keyboardFocus)
+		    ShowActiveClientFrame (pcd);
+		else
+		    ShowInactiveClientFrame (pcd);
+	    }
+	    else if (pcd->pWsList && children[i] == ICON_FRAME_WIN(pcd))
+	    {
+		if (pcd == wmGD.keyboardFocus)
+		    ShowActiveIcon (pcd);
+		else
+		    ShowInactiveIcon (pcd, True);
+	    }
+	}
+	if (children)
+	    XFree ((char *) children);
+    }
+} /* END OF FUNCTION RecolorDecorations */

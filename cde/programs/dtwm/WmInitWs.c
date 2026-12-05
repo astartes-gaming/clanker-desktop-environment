@@ -832,6 +832,8 @@ void InitWmGlobal (int argc, char *argv [], char *environ [])
      * Initialize the IPC mechanism
      */
     dtInitialize(argv[0], wmGD.mwmAppContext);
+    /* Clanker: frames and icons follow palette changes too. */
+    _DtLivePaletteSetColorsHook (RecolorDecorations);
 #ifndef NO_MESSAGE_CATALOG
     /*
      * Set up NLS error messages.
