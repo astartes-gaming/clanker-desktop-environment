@@ -117,7 +117,7 @@
 
 #define STR1 ((char *)GETMESSAGE(14, 29, "A palette named '%s' already exists.\nThis new palette will overwrite the old one.\nIs this what you want to do?"))
 #define STR2 ((char *)GETMESSAGE(14, 23, "Delete palette '%s'?\n"))
-#define NEXT_SESSION ((char *)GETMESSAGE(14, 28, "The new palette is used at once by window frames, GTK and Qt\napplications and every window opened from now on.  CDE windows\nalready open, such as the Front Panel, keep their colors until\nthey are restarted or you log in again."))
+#define NEXT_SESSION ((char *)GETMESSAGE(14, 28, "The new palette is used at once by window frames, CDE, GTK and\nQt applications, including windows already open.  Other X\napplications use it when they are restarted."))
 #define CANT_DELETE ((char *)GETMESSAGE(14, 18, "Can't delete the last palette.\n"))
 #define COLORUSE_WHEN ((char *)GETMESSAGE(14, 27, "The new Color Use value will take effect\nat your next session."))
 
@@ -1415,15 +1415,22 @@ dialogBoxCB(
   
   switch (cb->button_position)
     {
-    case OK_BUTTON:
+    case C_OK_BUTTON:
       if ((edit.DialogShell != NULL) && (XtIsManaged(edit.DialogShell)))
 	XtUnmanageChild(edit.DialogShell);
       
       XtUnmanageChild(style.colorDialog);
       UpdateDefaultPalette();
       break;
+
+    case C_APPLY_BUTTON:
+      /* Use the palette now and keep the dialog open; Cancel later
+       * goes back to this palette. */
+      UpdateDefaultPalette();
+      SaveOrgPalette();
+      break;
       
-    case CANCEL_BUTTON:
+    case C_CANCEL_BUTTON:
       if ((edit.DialogShell != NULL) && (XtIsManaged(edit.DialogShell)))
 	XtUnmanageChild(edit.DialogShell);
       
@@ -1453,7 +1460,7 @@ dialogBoxCB(
       
       break;
       
-    case HELP_BUTTON:
+    case C_HELP_BUTTON:
       XtCallCallbacks(style.colorDialog, XmNhelpCallback, (XtPointer)NULL);
       break;
       
@@ -1869,7 +1876,7 @@ activateCBexitColor(
   DtDialogBoxCallbackStruct CancelBut;
 
   if(style.colorDialog != NULL && XtIsManaged(style.colorDialog)) {
-     CancelBut.button_position = CANCEL_BUTTON;
+     CancelBut.button_position = C_CANCEL_BUTTON;
      XtCallCallbacks(style.colorDialog, XmNcallback, &CancelBut);
   }
 }
@@ -2641,7 +2648,7 @@ void
 CreateDialogBoxD(
         Widget parent )
 {
-    XmString         button_string[NUM_LABELS]; 
+    XmString         button_string[NUM_LABELS + 1]; 
     Arg              args[2];
     int		     n;
     Widget           w;
@@ -2658,15 +2665,16 @@ CreateDialogBoxD(
 
    /* Set up DialogBox button labels. */
     button_string[0] = CMPSTR((String) _DtOkString);
-    button_string[1] = CMPSTR((String) _DtCancelString);
-    button_string[2] = CMPSTR((String) _DtHelpString);
+    button_string[1] = CMPSTR((String) _DtApplyString);
+    button_string[2] = CMPSTR((String) _DtCancelString);
+    button_string[3] = CMPSTR((String) _DtHelpString);
 
    /* saveRestore
     * Note that save.poscnt has been initialized elsewhere.  
     * save.posArgs may contain information from restoreColor().*/
 
     XtSetArg (save.posArgs[save.poscnt], XmNchildType, XmWORK_AREA);  save.poscnt++;
-    XtSetArg (save.posArgs[save.poscnt], XmNbuttonCount, NUM_LABELS);  save.poscnt++;
+    XtSetArg (save.posArgs[save.poscnt], XmNbuttonCount, NUM_LABELS + 1);  save.poscnt++;
     XtSetArg (save.posArgs[save.poscnt], XmNbuttonLabelStrings, button_string);  save.poscnt++;
     XtSetArg (save.posArgs[save.poscnt], XmNdefaultPosition, False); save.poscnt++;
     style.colorDialog = __DtCreateDialogBoxDialog(parent,PALETTEDLG, save.posArgs, save.poscnt);
@@ -2678,8 +2686,9 @@ CreateDialogBoxD(
     XmStringFree(button_string[0]);
     XmStringFree(button_string[1]);
     XmStringFree(button_string[2]);
+    XmStringFree(button_string[3]);
 
-    w = _DtDialogBoxGetButton(style.colorDialog,2);
+    w = _DtDialogBoxGetButton(style.colorDialog, C_CANCEL_BUTTON);
     n=0;
     XtSetArg(args[n], XmNautoUnmanage, False); n++;
     XtSetArg(args[n], XmNcancelButton, w); n++;

@@ -1,0 +1,233 @@
+XCOMM!/bin/sh
+XCOMM
+XCOMM dtpkgfind - find and install an application that opens a file.
+XCOMM
+XCOMM Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+XCOMM
+XCOMM   dtpkgfind FILE
+XCOMM       No installed application opens FILE.  Open the desktop software
+XCOMM       store (KDE Discover, GNOME Software or Bazaar) on applications for
+XCOMM       the file, or, when there is none, a terminal window that lists
+XCOMM       matching packages from every package manager on the system and
+XCOMM       installs the one picked, after asking.
+XCOMM   dtpkgfind -terminal MIME-TYPE WORDS
+XCOMM       The terminal part (run inside that window).
+XCOMM
+XCOMM Package managers: flatpak, brew (Homebrew, no root needed), and the
+XCOMM system one: dnf, zypper, apt, pacman, apk, xbps, emerge, or PackageKit
+XCOMM (pkcon) when none of those is there, and rpm-ostree on image-based systems (Fedora Atomic, Bazzite),
+XCOMM where flatpak and brew come first since rpm-ostree needs a reboot.
+XCOMM DTPKGFIND_NO_STORE=1, or the file ~/.dt/behavior/pkgfind-terminal
+XCOMM (Settings > Behavior), skips the software store and uses the terminal.
+
+BIN=CDE_INSTALLATION_TOP/bin
+
+Have() { command -v "$1" >/dev/null 2>&1; }
+
+XCOMM Homebrew is usually not on PATH outside a login shell.
+for b in /home/linuxbrew/.linuxbrew/bin "$HOME/.linuxbrew/bin" /opt/homebrew/bin; do
+    [ -x "$b/brew" ] && PATH="$PATH:$b" && break
+done
+
+XCOMM ------------------------------------------------------------------
+XCOMM What the file is, and words to search for
+XCOMM ------------------------------------------------------------------
+
+MimeOf()
+{
+    m=""
+    Have xdg-mime && m=$(xdg-mime query filetype "$1" 2>/dev/null)
+    [ -z "$m" ] && Have file && m=$(file --brief --mime-type "$1" 2>/dev/null)
+    case "$m" in
+    ""|application/octet-stream|text/plain|application/zip)
+        # content says little: go by the name, as shared-mime-info does
+        ext=$(basename "$1" | sed -n 's/.*\.\([^.]*\)$/\1/p' | tr 'A-Z' 'a-z')
+        if [ -n "$ext" ]; then
+            for g in "$HOME/.local/share/mime/globs2" /usr/local/share/mime/globs2 /usr/share/mime/globs2; do
+                [ -r "$g" ] || continue
+                t=$(awk -F: -v e="*.$ext" '$3 == e { print $2; exit }' "$g")
+                [ -n "$t" ] && m="$t" && break
+            done
+        fi ;;
+    esac
+    echo "${m:-application/octet-stream}"
+}
+
+WordsFor()
+{
+    case "$1" in
+    application/pdf|application/postscript) echo "pdf viewer" ;;
+    application/epub*|application/x-mobipocket*) echo "ebook reader" ;;
+    application/zip|application/x-tar|application/x-*compressed*|application/x-7z*|application/x-rar*|application/gzip|application/x-xz|application/zstd|application/x-bzip*)
+        echo "archive manager" ;;
+    application/vnd.oasis.opendocument.*|application/vnd.openxmlformats*|application/msword|application/vnd.ms-*|application/rtf)
+        echo "office" ;;
+    application/x-iso9660-image|application/x-cd-image) echo "disk image" ;;
+    application/x-bittorrent) echo "torrent" ;;
+    application/x-sqlite3|application/vnd.sqlite3) echo "sqlite browser" ;;
+    image/svg*) echo "vector graphics" ;;
+    image/*) echo "image viewer" ;;
+    video/*) echo "video player" ;;
+    audio/*) echo "audio player" ;;
+    text/html) echo "web browser" ;;
+    text/*) echo "text editor" ;;
+    font/*|application/x-font*) echo "font viewer" ;;
+    *)  w=${1#*/}; w=${w#x-}; w=${w#vnd.}; w=${w%%+*}; w=${w##*.}
+        echo "$w" ;;
+    esac
+}
+
+XCOMM ------------------------------------------------------------------
+XCOMM GUI part
+XCOMM ------------------------------------------------------------------
+
+if [ "$1" != "-terminal" ]; then
+    FILE="$1"
+    MIME=$(MimeOf "$FILE")
+    WORDS=$(WordsFor "$MIME")
+
+    # Settings > Behavior: the terminal even when a software store is
+    # installed.
+    [ -e "$HOME/.dt/behavior/pkgfind-terminal" ] && DTPKGFIND_NO_STORE=1
+    if [ -z "$DTPKGFIND_NO_STORE" ]; then
+        if Have plasma-discover; then
+            exec plasma-discover --mime "$MIME"
+        elif Have gnome-software; then
+            exec gnome-software --search="$WORDS"
+        elif Have flatpak && flatpak info io.github.kolunmi.Bazaar >/dev/null 2>&1; then
+            exec flatpak run io.github.kolunmi.Bazaar
+        fi
+    fi
+
+    TITLE="Find an application for $(basename "$FILE")"
+    exec $BIN/dtterm -title "$TITLE" -geometry 100x32 \
+        -e "$0" -terminal "$MIME" "$WORDS"
+fi
+
+XCOMM ------------------------------------------------------------------
+XCOMM Terminal part: search every package manager, pick, install
+XCOMM ------------------------------------------------------------------
+
+MIME="$2"
+WORDS="$3"
+LIST=$(mktemp "${TMPDIR:-/tmp}/dtpkgfind.XXXXXX") || exit 1
+trap 'rm -f "$LIST"' EXIT
+
+XCOMM Each search prints "package<TAB>description" lines.
+S_flatpak()  { flatpak search --columns=application,description "$WORDS" 2>/dev/null | grep -v "^No matches"; }
+S_brew()     { for w in $WORDS; do brew search "$w" 2>/dev/null | grep -v "^==>" | sed 's/$/\t(Homebrew)/'; break; done; }
+S_pkcon()    { pkcon -p what-provides "mimehandler($MIME)" 2>/dev/null | awk '/^(Available|Installed)/ { n=$2; sub(/-[0-9][^-]*-[^-]*$/, "", n); $1=$2=""; print n "\t" $0 }'; }
+XCOMM dnf and zypper know which packages open a MIME type (mimehandler);
+XCOMM when none says so, they search by words like the others.
+S_dnf()      { r=$(dnf -q repoquery --whatprovides "mimehandler($MIME)" --qf '%{name}\t%{summary}\n' 2>/dev/null | sort -u)
+               [ -n "$r" ] && echo "$r" && return
+               dnf -q search $WORDS 2>/dev/null | awk -F' : ' 'NF==2 { sub(/\.[^.]*$/, "", $1); gsub(/ /, "", $1); print $1 "\t" $2 }' | head -25; }
+S_zypper()   { r=$(zypper -q --no-refresh search -t package --provides "mimehandler($MIME)" 2>/dev/null)
+               [ -z "$r" ] && r=$(zypper -q --no-refresh search -t package $WORDS 2>/dev/null)
+               echo "$r" | awk -F'|' 'NF>3 && $2 !~ /Name/ { gsub(/ /, "", $2); print $2 "\t" $3 }' | head -25; }
+S_apt()      { apt-cache search $WORDS 2>/dev/null | sed 's/ - /\t/' | head -25; }
+S_pacman()   { pacman -Ss $WORDS 2>/dev/null | awk '/^[^ ]/ { split($1, a, "/"); n=a[2]; next } { sub(/^ +/, ""); print n "\t" $0 }' | head -25; }
+S_apk()      { apk search -d $WORDS 2>/dev/null | sed 's/-[0-9][^ ]* - /\t/' | head -25; }
+S_xbps()     { xbps-query -Rs "$WORDS" 2>/dev/null | awk '{ n=$2; sub(/-[^-]*$/, "", n); $1=$2=""; print n "\t" $0 }' | head -25; }
+S_emerge()   { emerge --search "$WORDS" 2>/dev/null | awk '/^\*  / { n=$2 } /Description:/ { sub(/.*Description: */, ""); print n "\t" $0 }' | head -25; }
+S_rpmostree() { rpm-ostree search $WORDS 2>/dev/null | awk -F' : ' 'NF==2 { gsub(/ /, "", $1); print $1 "\t" $2 }' | head -25; }
+
+XCOMM How each manager installs (root through sudo where needed).
+Install()
+{
+    case "$1" in
+    flatpak)   echo "flatpak install --user -y flathub $2" ;;
+    brew)      echo "brew install $2" ;;
+    pkcon)     echo "pkcon install $2" ;;
+    dnf)       echo "sudo dnf install $2" ;;
+    zypper)    echo "sudo zypper install $2" ;;
+    apt)       echo "sudo apt-get install $2" ;;
+    pacman)    echo "sudo pacman -S $2" ;;
+    apk)       echo "sudo apk add $2" ;;
+    xbps)      echo "sudo xbps-install -S $2" ;;
+    emerge)    echo "sudo emerge --ask $2" ;;
+    rpmostree) echo "sudo rpm-ostree install $2" ;;
+    esac
+}
+
+XCOMM The managers on this system, in the order they are offered.
+if [ -e /run/ostree-booted ]; then
+    MANAGERS="flatpak brew"
+    Have rpm-ostree && MANAGERS="$MANAGERS rpmostree"
+else
+    MANAGERS=""
+    if Have dnf; then MANAGERS="dnf"
+    elif Have zypper; then MANAGERS="zypper"
+    elif Have apt-cache; then MANAGERS="apt"
+    elif Have pacman; then MANAGERS="pacman"
+    elif Have apk; then MANAGERS="apk"
+    elif Have xbps-query; then MANAGERS="xbps"
+    elif Have emerge; then MANAGERS="emerge"
+    elif Have pkcon; then MANAGERS="pkcon"
+    fi
+    MANAGERS="$MANAGERS flatpak brew"
+fi
+
+XCOMM Packages that are not the application itself: libraries, headers,
+XCOMM data, documentation, translations, plugins, debug symbols.
+NOT_APPS='	(lib[^	]*|[^	]*-(dev|devel|dbg|debuginfo|debugsource|common|data|doc|docs|l10n|i18n|translations?|lang|locale|plugins?|plugin-[^	]*|headers|static))	'
+
+echo "No installed application opens this kind of file ($MIME)."
+echo "Searching for \"$WORDS\"..."
+echo
+
+for m in $MANAGERS; do
+    case $m in
+    rpmostree) Have rpm-ostree || continue ;;
+    *) Have "$m" || continue ;;
+    esac
+    S_$m | awk -F'\t' -v m="$m" 'NF >= 2 && $1 != "" { print m "\t" $1 "\t" $2 }' |
+        grep -Ev "$NOT_APPS" >> "$LIST"
+done
+
+if [ ! -s "$LIST" ]; then
+    echo "Nothing found in: $MANAGERS"
+    echo
+    printf "Press Enter to close. "
+    read dummy
+    exit 0
+fi
+
+awk -F'\t' '{ d=$3; gsub(/^[ \t]+/, "", d); if (length(d) > 52) d=substr(d, 1, 49) "...";
+              printf "%3d  %-9s %-30s %s\n", NR, $1, $2, d }' "$LIST" | ${PAGER:-more}
+echo
+while :; do
+    printf "Number of the application to install (Enter to cancel): "
+    read n || exit 0
+    [ -z "$n" ] && exit 0
+    case "$n" in *[!0-9]*) continue ;; esac
+    line=$(sed -n "${n}p" "$LIST")
+    [ -n "$line" ] && break
+done
+
+mgr=$(printf '%s\n' "$line" | cut -f1)
+pkg=$(printf '%s\n' "$line" | cut -f2)
+cmd=$(Install "$mgr" "$pkg")
+
+echo
+echo "This will run:  $cmd"
+[ "$mgr" = rpmostree ] && echo "(rpm-ostree applies it after the next restart.)"
+printf "Install %s? [y/N] " "$pkg"
+read yn
+case "$yn" in
+y|Y|yes|YES|s|S|si|SI) ;;
+*) echo "Cancelled."; sleep 1; exit 0 ;;
+esac
+
+echo
+if $cmd; then
+    echo
+    echo "$pkg is installed.  Open the file again to use it."
+else
+    echo
+    echo "The installation did not finish (see above)."
+fi
+echo
+printf "Press Enter to close. "
+read dummy
+exit 0

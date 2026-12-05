@@ -218,6 +218,7 @@
 #include "Filter.h"
 #include "Help.h"
 #include "SharedMsgs.h"
+#include "Preview.h"
 
 
 extern Widget _DtDuplicateIcon ( Widget, Widget, XmString, String, XtPointer, Boolean );
@@ -758,6 +759,43 @@ FileDateDescending(
   return 0;
 }
 
+/* Details view, Permissions column: by file kind and mode bits, then
+ * by name. */
+static int
+FileModeAscending(
+        FileViewData **t1,
+        FileViewData **t2 )
+{
+  int rc;
+  mode_t m1, m2;
+
+  if( SpecialCases( t1, t2, &rc ) )
+    return rc;
+
+  m1 = (*t1)->file_data->stat.st_mode;
+  m2 = (*t2)->file_data->stat.st_mode;
+  if (m1 != m2)
+    return (m1 < m2) ? -1 : 1;
+  return FileNameAscending( t1, t2 );
+}
+
+static int
+FileModeDescending(
+        FileViewData **t1,
+        FileViewData **t2 )
+{
+  int rc;
+  mode_t m1, m2;
+
+  if( SpecialCases( t1, t2, &rc ) )
+    return rc;
+
+  m1 = (*t1)->file_data->stat.st_mode;
+  m2 = (*t2)->file_data->stat.st_mode;
+  if (m1 != m2)
+    return (m1 < m2) ? 1 : -1;
+  return FileNameAscending( t1, t2 );
+}
 
 
 
@@ -844,6 +882,13 @@ OrderFiles(
          sort = (int *) FileSizeAscending;
       else
          sort = (int *) FileSizeDescending;
+   }
+   else if (file_mgr_data->order == ORDER_BY_PERMISSIONS)
+   {
+      if (file_mgr_data->direction == DIRECTION_ASCENDING)
+         sort = (int *) FileModeAscending;
+      else
+         sort = (int *) FileModeDescending;
    }
    else
    {
@@ -1057,21 +1102,9 @@ FilterFiles(
       }
 
 
-      /* if we want to show the hidden files no more should be filtered out */
-      if(show_hidden)
-         continue;
-
-      /* don't show .trashinfo in the trash directory */
-      if(trashFileMgrData == file_mgr_data &&
-        (strcmp(file_view_data[i]->file_data->file_name, ".trashinfo") == 0))
-      {
-         filterCount++;
-         file_view_data[i]->filtered = True;
-         continue;
-      }
-
-      /* The search box (Application Manager): only names or labels that
-       * contain the text, in any case; ".." stays to go back up. */
+      /* The search box: only names or labels that contain the text, in
+       * any case; ".." stays to go back up.  Applies even when hidden
+       * files are shown. */
       if (file_mgr_data->search && file_mgr_data->search[0] &&
           strcmp(file_view_data[i]->file_data->file_name, "..") != 0 &&
           strcmp(file_view_data[i]->file_data->file_name, ".") != 0 &&
@@ -1084,6 +1117,19 @@ FilterFiles(
             GroupHasMatch(file_mgr_data->current_directory,
                           file_view_data[i]->file_data->file_name,
                           file_mgr_data->search)))
+      {
+         filterCount++;
+         file_view_data[i]->filtered = True;
+         continue;
+      }
+
+      /* if we want to show the hidden files no more should be filtered out */
+      if(show_hidden)
+         continue;
+
+      /* don't show .trashinfo in the trash directory */
+      if(trashFileMgrData == file_mgr_data &&
+        (strcmp(file_view_data[i]->file_data->file_name, ".trashinfo") == 0))
       {
          filterCount++;
          file_view_data[i]->filtered = True;
@@ -5651,6 +5697,7 @@ UpdateOneFileIcon(
    Widget btn_widget;
    Boolean is_instance_icon;
    Boolean instance_icon_changed;
+   char *preview;
    Arg args[35];
    int n_color_args;
    int argi_imageName;
@@ -5784,7 +5831,19 @@ UpdateOneFileIcon(
    XtSetArg (args[n], XmNstring, icon_label);
    n++;
    argi_imageName = n;
-   if (pixmapData)
+   preview = NULL;
+   if (file_mgr_data->view != BY_NAME && !BehaviorOff("fm-previews") &&
+       file_view_data->file_data->errnum == 0 &&
+       file_view_data->file_data->physical_type != DtDIRECTORY)
+     preview = GetPreviewImage((Widget) file_window, directory_set->name,
+                               file_view_data->file_data->file_name,
+                               pixmapData ? pixmapData->iconFileName : NULL,
+                               layout_data->pixmap_width,
+                               layout_data->pixmap_height,
+                               layout_data->background);
+   if (preview)
+     XtSetArg (args[n], XmNimageName, preview);
+   else if (pixmapData)
      XtSetArg (args[n], XmNimageName, pixmapData->iconFileName);
    else
      XtSetArg (args[n], XmNimageName, NULL);
@@ -5842,7 +5901,8 @@ UpdateOneFileIcon(
 
       if (instance_icon_changed && pixmapData)
       {
-         XtSetArg (args[0], XmNimageName, pixmapData->iconFileName);
+         XtSetArg (args[0], XmNimageName,
+                   preview ? preview : pixmapData->iconFileName);
          XtSetValues (icon_widget, args, 1);
       }
    }
@@ -5891,7 +5951,8 @@ UpdateOneFileIcon(
          icon_widget = _DtDuplicateIcon ((Widget)file_window,
                        layout_data->dup_icon_widget,
                        icon_label,
-                       (pixmapData? pixmapData->iconFileName: NULL),
+                       (preview ? preview :
+                        pixmapData ? pixmapData->iconFileName : NULL),
                        (XtPointer)directory_set, /* userData */
                        False);                   /* underline */
          g = (DtIconGadget)icon_widget;
@@ -7408,6 +7469,7 @@ DisplayWorkProc(
    {
       /* manage new children and commit drop site updates */
       CommitWorkProcUpdates(file_mgr_rec, file_mgr_data, False);
+      UpdateColumnHeader(file_mgr_rec, file_mgr_data);
 
       /*
        * In "as placed" mode, icons may overlap.
@@ -8045,6 +8107,8 @@ layout_done:
    /* the following message send call added by Rafi */
    _DtPerfChkpntMsgSend("Done LayoutFileIcons");
 #endif
+
+   UpdateColumnHeader(file_mgr_rec, file_mgr_data);
 
    DPRINTF(("... done\n"));
 }

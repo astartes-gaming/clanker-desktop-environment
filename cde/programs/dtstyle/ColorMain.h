@@ -135,6 +135,12 @@ extern void CopyPixel( ColorSet srcPixels[XmCO_MAX_NUM_COLORS],
 		       int numOfColors) ;
 extern void SaveOrgPalette( void ) ;
 extern void RestoreOrgPalette( void ) ;
+/* The Color dialog's buttons: OK, Apply, Cancel, Help. */
+#define C_OK_BUTTON      1
+#define C_APPLY_BUTTON   2
+#define C_CANCEL_BUTTON  3
+#define C_HELP_BUTTON    4
+
 extern void UpdateDefaultPalette( void ) ;
 extern void show_selection( 
                         Widget w,

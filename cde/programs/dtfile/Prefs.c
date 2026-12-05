@@ -162,6 +162,7 @@ static char * Order_by_file_type = "order_by_file_type";
 static char * Order_by_alphabetical = "order_by_alphabetical";
 static char * Order_by_date = "order_by_date";
 static char * Order_by_size = "order_by_size";
+static char * Order_by_permissions = "order_by_permissions";
 static char * By_name = "by_name";
 static char * By_name_and_icon = "by_name_and_icon";
 static char * By_name_and_small_icon = "by_name_and_small_icon";
@@ -643,7 +644,7 @@ Create(
 
 
 
-   label_string = XmStringCreateLocalized (((char *)GETMESSAGE(23,6, "By Name, date, size ...")));
+   label_string = XmStringCreateLocalized (((char *)GETMESSAGE(23,6, "Details (name, size, type, date)")));
    n = 0;
    XtSetArg (args[n], XmNlabelString, label_string);            n++;
    XtSetArg (args[n], XmNtopAttachment, XmATTACH_WIDGET);       n++;
@@ -1949,6 +1950,8 @@ OrderToString(
       buf = Order_by_date;
    else if (*value == ORDER_BY_SIZE)
       buf = Order_by_size;
+   else if (*value == ORDER_BY_PERMISSIONS)
+      buf = Order_by_permissions;
 
    _DtStringToString(fd, (char **)&buf, out_buf);
 }
@@ -1984,6 +1987,8 @@ StringToOrder(
       i = ORDER_BY_DATE;
    else if (_DtStringsAreEquivalent (in_str, Order_by_size)) 
       i = ORDER_BY_SIZE;
+   else if (_DtStringsAreEquivalent (in_str, Order_by_permissions))
+      i = ORDER_BY_PERMISSIONS;
    else
    {
       to_val->size = 0;

@@ -99,9 +99,22 @@ XCOMM   DoSimpleCmd "commands" args
     done
 
     if [ $didone -eq 0 ]
-    then    # couldn't find a viewer
-        ErrorMsg "Helper not found" \
-                 "${DTOPEN}: Could not find any of the following\ncommands for this file type:\n\n$cmds"
+    then    # none of ours: the desktop's own application for this type
+        if whence xdg-mime >/dev/null && whence xdg-open >/dev/null
+        then
+            mime="$(xdg-mime query filetype "$args" 2>/dev/null)"
+            if [ -n "$mime" ] &&
+               [ -n "$(xdg-mime query default "$mime" 2>/dev/null)" ]
+            then
+                xdg-open "$args"
+                didone=1
+            fi
+        fi
+    fi
+
+    if [ $didone -eq 0 ]
+    then    # nothing installed opens it: offer to install something
+        CDE_INSTALLATION_TOP/bin/dtpkgfind "$args"
     fi
 
     return 0

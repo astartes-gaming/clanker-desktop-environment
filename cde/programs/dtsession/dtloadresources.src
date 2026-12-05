@@ -120,6 +120,12 @@ while [ $# -gt 0 ]; do
       if [ -r "$rCustom" ]; then
         resourceFiles="$resourceFiles $rCustom"
       fi
+      HASH
+      HASH Larger controls for the display scale (dtscale, at login)
+      HASH
+      if [ -r "$HOME/.dt/scale.resources" ]; then
+        resourceFiles="$resourceFiles $HOME/.dt/scale.resources"
+      fi
       ;;
     -xdefaults)
       HASH

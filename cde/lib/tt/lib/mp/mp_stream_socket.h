@@ -50,6 +50,9 @@
 #include <util/tt_ptr.h>
 #include <util/tt_host_utils.h>
 
+// TT_ALLOW_REMOTE=1: ToolTalk also listens on the network (else loopback).
+int _tt_remote_allowed();
+
 class _Tt_stream_socket : public _Tt_object {
       public:
 	_Tt_stream_socket();

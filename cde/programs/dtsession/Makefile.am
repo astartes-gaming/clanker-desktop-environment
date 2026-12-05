@@ -19,11 +19,11 @@ endif
 bin_SCRIPTS = dtsession_res
 
 # Laptop keys and lock-before-sleep (see Xsession.d/0070.dtmodern)
-dist_bin_SCRIPTS = dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtwayland \
+dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtwayland \
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
 		   dtnotify dtclipboard dtmedia dtbrowsertheme \
-		   dtnightlight
+		   dtnightlight dtupdate
 
 # freedesktop.org entries for CDE's own applications, so the
 # application menu (dtappfind) files them in the usual categories.
@@ -45,6 +45,11 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 	applications/cde-dtstyle.desktop \
 	applications/cde-dttaskmgr.desktop \
 	applications/cde-dtterminal.desktop
+
+# xdg-desktop-portal back-ends for CDE sessions; found through
+# XDG_DATA_DIRS like the entries above.
+cdeportaldir = $(CDE_INSTALLATION_TOP)/share/xdg-desktop-portal
+dist_cdeportal_DATA = cde-portals.conf
 
 # xfwm4 defaults for CDE sessions (Xsession.d/0070.dtmodern)
 xfconfdir = $(CDE_INSTALLATION_TOP)/config/xdg/xfce4/xfconf/xfce-perchannel-xml

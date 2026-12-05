@@ -11,6 +11,8 @@ License:        LGPL-2.0-or-later
 URL:            https://github.com/astartes-gaming/clanker-desktop-environment
 Source0:        %{name}-%{version}.tar.gz
 Requires:       ksh, rpcbind, xorg-x11-xinit
+Recommends:     policycoreutils-python-utils
+Recommends:     xprop, dbus-tools
 Provides:       cde
 
 %description
@@ -53,6 +55,13 @@ find ./usr/dt ./etc/dt -type d 2>/dev/null | sed 's|^\.||; s|^\(.*\)$|%dir "\1"|
 
 %post
 /sbin/ldconfig
+# dtlogin must run as xdm_t to start sessions in the user's SELinux
+# context; without the labels every login returns to the login screen.
+/usr/dt/bin/cde-selinux-labels || :
+%preun
+if [ "$1" = 0 ]; then
+    /usr/dt/bin/cde-selinux-labels -d || :
+fi
 %postun
 /sbin/ldconfig
 

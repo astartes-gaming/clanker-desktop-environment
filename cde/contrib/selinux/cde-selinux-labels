@@ -1,0 +1,53 @@
+#!/bin/sh
+# Label CDE's login files for SELinux (Fedora, RHEL, CentOS...), the way
+# the policy labels other display managers (gdm, lightdm):
+#
+#   /usr/dt/bin/dtlogin   xdm_exec_t     dtlogin runs as xdm_t
+#   /var/dt               xdm_var_lib_t  its logs, X authority files, pid
+#   /var/dt/appconfig     var_t          written by the users' sessions
+#   /var/dt/tmp           tmp_t
+#
+# Without them dtlogin runs as unconfined_service_t, which may not start
+# a session in the user's SELinux context, and every login returns to
+# the login screen.
+#
+#   cde-selinux-labels        add the labels and apply them
+#   cde-selinux-labels -d     remove them
+#
+# semanage (policycoreutils-python-utils) keeps the labels through a
+# full relabel; without it they are set with chcon only.
+command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled || exit 0
+
+rules() {
+    echo "xdm_exec_t /usr/dt/bin/dtlogin"
+    echo "xdm_var_lib_t /var/dt(/.*)?"
+    echo "var_t /var/dt/appconfig(/.*)?"
+    echo "tmp_t /var/dt/tmp(/.*)?"
+}
+
+if [ "${1:-}" = -d ]; then
+    if command -v semanage >/dev/null 2>&1; then
+        rules | while read -r type spec; do
+            semanage fcontext -d "$spec" 2>/dev/null
+        done
+    fi
+    [ -d /usr/dt ] && restorecon -R /usr/dt 2>/dev/null
+    [ -d /var/dt ] && restorecon -R /var/dt 2>/dev/null
+    exit 0
+fi
+
+mkdir -p /var/dt
+if command -v semanage >/dev/null 2>&1; then
+    rules | while read -r type spec; do
+        semanage fcontext -a -t "$type" "$spec" 2>/dev/null ||
+            semanage fcontext -m -t "$type" "$spec"
+    done
+    restorecon /usr/dt/bin/dtlogin
+    restorecon -R /var/dt
+else
+    chcon -t xdm_exec_t /usr/dt/bin/dtlogin
+    chcon -R -t xdm_var_lib_t /var/dt
+    [ -d /var/dt/appconfig ] && chcon -R -t var_t /var/dt/appconfig
+    [ -d /var/dt/tmp ] && chcon -R -t tmp_t /var/dt/tmp
+fi
+exit 0

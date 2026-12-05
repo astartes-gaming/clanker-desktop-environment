@@ -1,0 +1,117 @@
+XCOMM!/bin/sh
+XCOMM
+XCOMM dtappadd - add applications to the Application Manager.
+XCOMM
+XCOMM Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+XCOMM
+XCOMM   dtappadd FOLDER FILE...
+XCOMM
+XCOMM What the File Manager runs when files are dropped on the Application
+XCOMM Manager.  Each FILE (an AppImage, a .desktop entry or any executable)
+XCOMM gets an action in ~/.dt/types/dtappadd-NAME.dt and an icon in the Application Manager
+XCOMM group FOLDER (the group window or group icon it was dropped on), or in
+XCOMM the "My_Applications" group when it was dropped on the top level.  The
+XCOMM application file itself stays where it is.  The actions and the
+XCOMM Application Manager are reloaded at the end (ReloadApps).
+
+BIN=CDE_INSTALLATION_TOP/bin
+TYPES="$HOME/.dt/types"
+APPS="$HOME/.dt/appmanager"
+
+[ $# -ge 2 ] || { echo "usage: dtappadd FOLDER FILE..." >&2; exit 2; }
+FOLDER="$1"; shift
+
+XCOMM The group: FOLDER is the gathered top level (/var/dt/.../appmanager/ID),
+XCOMM a group in it, or something else (then My_Applications).
+GROUP="My_Applications"
+if [ "$(basename "$(dirname "$(dirname "$FOLDER")")")" = appmanager ]; then
+    GROUP=$(basename "$FOLDER")
+fi
+
+XCOMM A personal group of the same name as a system group (Desktop_Apps)
+XCOMM is merged with it when the Application Manager is gathered, so the
+XCOMM application simply joins the group it was dropped on.
+
+mkdir -p "$TYPES" "$APPS/$GROUP" || exit 1
+
+XCOMM An icon for a .desktop Icon= value: a full path, or a hicolor/pixmaps name.
+IconPath()
+{
+    case "$1" in
+    "") return ;;
+    /*) [ -r "$1" ] && echo "$1"; return ;;
+    esac
+    for d in "$HOME/.local/share/icons" "$HOME/.local/share/flatpak/exports/share/icons" \
+             /usr/local/share/icons /usr/share/icons /var/lib/flatpak/exports/share/icons; do
+        for s in 48x48 64x64 32x32 128x128 256x256; do
+            for e in png xpm; do
+                [ -r "$d/hicolor/$s/apps/$1.$e" ] && echo "$d/hicolor/$s/apps/$1.$e" && return
+            done
+        done
+    done
+    for e in png xpm; do
+        [ -r "/usr/share/pixmaps/$1.$e" ] && echo "/usr/share/pixmaps/$1.$e" && return
+    done
+}
+
+DesktopKey()
+{
+    sed -n '/^\[Desktop Entry\]/,/^\[/ s/^'"$2"'[ 	]*=[ 	]*//p' "$1" | head -1
+}
+
+added=""
+for FILE in "$@"; do
+    case "$FILE" in /*) ;; *) FILE="$PWD/$FILE" ;; esac
+    [ -f "$FILE" ] || continue
+    base=$(basename "$FILE")
+    icon=""
+    case "$base" in
+    *.[Aa]pp[Ii]mage)
+        label=${base%.*}
+        exec_string="$BIN/dtrunapp \"$FILE\""
+        icon=Dtexec ;;
+    *.desktop)
+        label=$(DesktopKey "$FILE" Name)
+        [ -n "$label" ] || label=${base%.desktop}
+        exec_string="$BIN/dtappfind -launch \"$FILE\""
+        icon=$(IconPath "$(DesktopKey "$FILE" Icon)")
+        [ -n "$icon" ] || icon=Dtactn ;;
+    *)
+        [ -x "$FILE" ] || { echo "dtappadd: $base is not an application" >&2; continue; }
+        label=$base
+        exec_string="\"$FILE\""
+        icon=Dtexec ;;
+    esac
+
+    # Action names are one word: letters, digits and underscores.
+    name=$(printf '%s' "$label" | tr -c 'A-Za-z0-9_' '_' | sed 's/__*/_/g; s/^_//; s/_$//')
+    [ -n "$name" ] || name=App
+    case "$name" in [0-9]*) name="App_$name" ;; esac
+
+    cat > "$TYPES/dtappadd-$name.dt" <<EOF
+# Added to the Application Manager by dtappadd (dropped there).
+# Remove this file and the icon in $APPS/$GROUP to take it away.
+ACTION $name
+{
+	LABEL		$label
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	$exec_string
+	ICON		$icon
+	DESCRIPTION	Starts $base.
+}
+EOF
+    cat > "$APPS/$GROUP/$name" <<EOF
+# This file represents a Common Desktop Environment (CDE) action ($name,
+# defined in $TYPES/dtappadd-$name.dt).  The contents do not matter.
+EOF
+    chmod 755 "$APPS/$GROUP/$name"
+    added="$added $name"
+done
+
+[ -n "$added" ] || exit 1
+
+XCOMM Load the new actions and gather the Application Manager again.
+$BIN/dtaction ReloadActions >/dev/null 2>&1
+$BIN/dtappgather -r >/dev/null 2>&1
+exit 0

@@ -26,6 +26,36 @@ tools/vm/vmctl.py screenshot out/screen.png
 
 Everything generated lives in `out/` (git-ignored).
 
+## Live VMs (no disk space)
+
+`live-vm.sh` runs other distributions' official cloud images without
+downloading them: QEMU reads the image over HTTPS and keeps every block
+it reads or writes in an overlay under `/tmp/clanker-live` (RAM on most
+systems). Powering a VM off leaves nothing behind. One CDE build,
+staged once, is shared read-only with every VM over 9p.
+
+```sh
+tools/vm/live-vm.sh stage                 # make install DESTDIR=... of cde/
+tools/vm/live-vm.sh up fedora 4096 4      # also: arch opensuse ubuntu debian
+tools/vm/live-vm.sh provision fedora      # Xorg, CDE's libraries, dtlogin, tester
+VM_OUT=/tmp/clanker-live/fedora tools/vm/vmctl.py screenshot shot.png
+tools/vm/live-vm.sh down fedora           # or: clean (all VMs, all files)
+```
+
+- Several VMs can run at once; each needs its RAM plus about 1-3 GB of
+  `/tmp` for what it reads and installs.
+- Passwords for `root` and `tester` are in `/tmp/clanker-live/NAME/credentials`.
+- The build is made on the host's distribution; a library another
+  distribution names differently is copied from the host and reported
+  as `COMPAT` by `provision` (a limit of sharing one build).
+- After a rebuild, `stage` again, then `provision` each VM again:
+  `/usr/dt` in the VM is a copy of the share in the VM's RAM (tmpfs),
+  since the self-test replaces programs there, SELinux needs labels the
+  share cannot hold, and the 9p share hangs after a suspend.
+- Ubuntu 26.04 needs UEFI and a SATA disk (its initrd has no virtio
+  disk driver), and its image server stalls on small reads, so its
+  image is fetched once into `/tmp/clanker-live`.
+
 ## Self-test
 
 `selftest.sh` checks a running session end to end. Each check prints

@@ -79,9 +79,226 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <iostream>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
 
 Options * options;
+
+/********************************************************************
+ *
+ *  Installed-application check
+ *
+ *	The appmanager groups list every application CDE knows an
+ *	action for, installed or not.  Read the action database (the
+ *	*.dt files on DTDATABASESEARCHPATH) and remember, per action,
+ *	the program its EXEC_STRING starts, so that entries for
+ *	programs that are not installed can be left out.
+ *
+ *	The check only hides an entry when it is sure: an action with
+ *	no definition, a TT_MSG action, or an EXEC_STRING that does not
+ *	start with a plain program name (quotes, %Arg%, $VAR...) all
+ *	count as available.  Shell wrappers ("sh -c '...'") count as
+ *	available too, since sh is found.
+ *
+ ********************************************************************/
+
+struct ActionDef {
+    std::string type;		// COMMAND, MAP, TT_MSG...
+    std::string exec;		// EXEC_STRING
+    std::string mapTo;		// MAP_ACTION
+};
+
+static std::map<std::string, std::vector<ActionDef> > actionDefs;
+
+static std::string Trim(const std::string & s)
+{
+    std::string::size_type b = s.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos)
+	return "";
+    std::string::size_type e = s.find_last_not_of(" \t\r\n");
+    return s.substr(b, e - b + 1);
+}
+
+static void ParseDtFile(const std::string & file)
+{
+    std::ifstream in(file.c_str());
+    if (!in)
+	return;
+
+    // Join "\"-continued lines into one logical line each.
+    std::vector<std::string> lines;
+    std::string line, cur;
+    while (std::getline(in, line)) {
+	if (!line.empty() && line[line.size() - 1] == '\\') {
+	    cur += line.substr(0, line.size() - 1) + " ";
+	    continue;
+	}
+	lines.push_back(cur + line);
+	cur.clear();
+    }
+
+    std::string name;		// action being read, "" outside one
+    bool inBlock = false;
+    ActionDef def;
+
+    for (size_t i = 0; i < lines.size(); i++) {
+	std::string l = Trim(lines[i]);
+	if (l.empty() || l[0] == '#')
+	    continue;
+
+	if (!inBlock) {
+	    if (l.compare(0, 7, "ACTION ") == 0 ||
+		l.compare(0, 7, "ACTION\t") == 0) {
+		name = Trim(l.substr(7));
+		std::string::size_type sp = name.find_first_of(" \t{");
+		if (sp != std::string::npos)
+		    name.erase(sp);
+		def = ActionDef();
+		if (l.find('{') != std::string::npos)
+		    inBlock = !name.empty();
+	    }
+	    else if (l[0] == '{' && !name.empty())
+		inBlock = true;
+	    else
+		name.clear();
+	    continue;
+	}
+
+	if (l[0] == '}') {
+	    actionDefs[name].push_back(def);
+	    inBlock = false;
+	    name.clear();
+	    continue;
+	}
+
+	std::string::size_type sp = l.find_first_of(" \t");
+	std::string key = l.substr(0, sp);
+	std::string val = sp == std::string::npos ? "" : Trim(l.substr(sp));
+	if (key == "TYPE")
+	    def.type = val;
+	else if (key == "EXEC_STRING")
+	    def.exec = val;
+	else if (key == "MAP_ACTION")
+	    def.mapTo = val;
+    }
+}
+
+static void LoadActionDatabase(CDEEnvironment * user)
+{
+    const char * env = getenv("DTDATABASESEARCHPATH");
+    std::string sp = env && *env ? env :
+	CDE_CONFIGURATION_TOP "/appconfig/types/%L,"
+	CDE_DATA_TOP "/appconfig/types/%L,"
+	CDE_DATA_TOP "/appconfig/types/C";
+    std::string lang = user->OS()->LANG().data();
+
+    std::string::size_type start = 0;
+    while (start <= sp.size()) {
+	std::string::size_type end = sp.find_first_of(",:", start);
+	if (end == std::string::npos)
+	    end = sp.size();
+	std::string dir = Trim(sp.substr(start, end - start));
+	start = end + 1;
+
+	if (dir.empty() || dir[0] != '/')
+	    continue;			// "host:" forms are not ours to read
+	std::string::size_type pl = dir.find("%L");
+	if (pl != std::string::npos) {
+	    if (lang.empty() || lang == "C")
+		continue;
+	    dir.replace(pl, 2, lang);
+	}
+
+	DIR * d = opendir(dir.c_str());
+	if (!d)
+	    continue;
+	struct dirent * e;
+	while ((e = readdir(d)) != NULL) {
+	    std::string f(e->d_name);
+	    if (f.size() > 3 && f.compare(f.size() - 3, 3, ".dt") == 0)
+		ParseDtFile(dir + "/" + f);
+	}
+	closedir(d);
+    }
+}
+
+static bool ProgramFound(const std::string & prog)
+{
+    struct stat st;
+
+    if (prog.find('/') != std::string::npos)
+	return access(prog.c_str(), X_OK) == 0 &&
+	       stat(prog.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+
+    const char * path = getenv("PATH");
+    std::string p = path ? path : "/usr/bin:/bin";
+    std::string::size_type start = 0;
+    while (start <= p.size()) {
+	std::string::size_type end = p.find(':', start);
+	if (end == std::string::npos)
+	    end = p.size();
+	std::string dir = p.substr(start, end - start);
+	start = end + 1;
+	std::string full = (dir.empty() ? "." : dir) + "/" + prog;
+	if (access(full.c_str(), X_OK) == 0 &&
+	    stat(full.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+	    return true;
+    }
+    return false;
+}
+
+static bool CommandAvailable(const std::string & exec)
+{
+    std::string e = Trim(exec);
+    std::string prog;
+
+    if (!e.empty() && e[0] == '"') {
+	// "/path/with spaces/app" ... as dtappadd writes it
+	std::string::size_type q = e.find('"', 1);
+	if (q == std::string::npos)
+	    return true;
+	prog = e.substr(1, q - 1);
+	if (prog.find_first_of("%$`\\") != std::string::npos)
+	    return true;
+	return prog.empty() || ProgramFound(prog);
+    }
+
+    std::string::size_type sp = e.find_first_of(" \t");
+    prog = e.substr(0, sp);
+
+    // Anything but a plain word or path is beyond a simple check.
+    if (prog.empty() ||
+	prog.find_first_of("%'\"`$\\;|&<>(){}=*?[~") != std::string::npos)
+	return true;
+    return ProgramFound(prog);
+}
+
+static bool ActionAvailable(const std::string & name, int depth = 0)
+{
+    std::map<std::string, std::vector<ActionDef> >::const_iterator it =
+	actionDefs.find(name);
+    if (it == actionDefs.end() || depth > 8)
+	return true;			// unknown: do not hide it
+
+    for (size_t i = 0; i < it->second.size(); i++) {
+	const ActionDef & d = it->second[i];
+	if (d.type == "MAP") {
+	    if (d.mapTo.empty() || ActionAvailable(d.mapTo, depth + 1))
+		return true;
+	}
+	else if (d.type.empty() || d.type == "COMMAND") {
+	    if (d.exec.empty() || CommandAvailable(d.exec))
+		return true;
+	}
+	else
+	    return true;		// TT_MSG and other kinds
+    }
+    return false;
+}
 
 /*
  * The per-session directory name comes from $DTUSERSESSION, which the
@@ -171,6 +388,8 @@ AppManagerDirectory::AppManagerDirectory
 	user->OS()->removeDeadLinks(dirname_);
 	if (!options->Retain())
 	    user->OS()->removeFiles(dirname_, ".");
+	else
+	    RemoveGroupDirs();	// rebuilt below with current installs
     }
     else {
 
@@ -278,6 +497,93 @@ int AppManagerDirectory::goodFile
 
 /*********************************************************************
  *
+ *  RemoveGroupDirs()
+ *
+ *	Group folders are real directories that GatherGroup() fills;
+ *	older versions linked the whole group instead.  "dtappgather -r"
+ *	(ReloadApps) keeps the session directory, so drop both kinds to
+ *	rebuild them and pick up programs installed or removed since
+ *	login.  Links to plain files are left alone.
+ *
+ *********************************************************************/
+
+void AppManagerDirectory::RemoveGroupDirs()
+{
+    DirectoryIterator iter (dirname_);
+    struct dirent * direntry;
+    std::vector<CString> groups;
+
+    while ((direntry = iter())) {
+	CString dname(direntry->d_name);
+	if (dname == "." || dname == "..")
+	    continue;
+	CString full(dirname_ + "/" + dname);
+	if (user_->OS()->isDirectory(full))
+	    groups.push_back(full);
+    }
+    for (size_t i = 0; i < groups.size(); i++) {
+	if (user_->OS()->isLink(groups[i])) {
+	    (void) unlink(groups[i].data());
+	    continue;
+	}
+	user_->OS()->changePermissions(groups[i], 0755);
+	user_->OS()->removeDirectory(groups[i]);
+    }
+}
+
+/*********************************************************************
+ *
+ *  GatherGroup()
+ *
+ *	Make the group folder (Desktop_Tools, Games...) a directory of
+ *	its own and link in only the entries whose action can run, so
+ *	the Application Manager does not offer programs that are not
+ *	installed.  A group left with nothing to show is dropped.
+ *
+ *	A group found in several search path elements is merged: the
+ *	user's ~/.dt/appmanager/Desktop_Apps adds to the system group
+ *	instead of hiding it, and on a name clash the entry found first
+ *	(the user's) is the one shown.
+ *
+ *********************************************************************/
+
+void AppManagerDirectory::GatherGroup
+	(
+	const CString & source,
+	const CString & target
+	)
+{
+    if (actionDefs.empty())
+	LoadActionDatabase(user_);
+
+    if (!user_->OS()->isDirectory(target))
+	user_->OS()->MakeDirectory(target, 0755);
+    if (!user_->OS()->isDirectory(target) || user_->OS()->isLink(target))
+	return;
+
+    DirectoryIterator iter (source);
+    struct dirent * direntry;
+    int shown = 0;
+
+    while ((direntry = iter())) {
+	CString dname(direntry->d_name);
+	if (direntry->d_name[0] == '.')
+	    continue;			// ".", "..", .gitignore...
+	CString full(source + "/" + dname);
+	if (!goodFile(target, dname))
+	    continue;			// an earlier element has it
+	if (user_->OS()->isFile(full) && !ActionAvailable(direntry->d_name))
+	    continue;
+	user_->OS()->symbolicLink(full, target + "/" + dname);
+	shown++;
+    }
+
+    if (!shown)
+	(void) rmdir(target.data());	// fails, as it should, if not empty
+}
+
+/*********************************************************************
+ *
  *  GatherAppsFromASearchElement()
  *
  * 	Given search path element (host name or path name), construct
@@ -315,10 +621,19 @@ void AppManagerDirectory::GatherAppsFromASearchElement
 
 	while (direntry = iter()) {
 	    CString dname(direntry->d_name);
-	    if (user_->OS()->isDirectory(source + "/" + dname)
-	     || user_->OS()->isFile(source + "/" + dname))
+	    if (dname == "." || dname == "..")
+		continue;
+	    if (user_->OS()->isDirectory(source + "/" + dname)) {
+		CString target(dirname_ + "/" + dname);
+		// New, or a group an earlier element started: merge into it.
+		if (goodFile(dirname_, dname) ||
+		    (user_->OS()->isDirectory(target) &&
+		     !user_->OS()->isLink(target)))
+		    GatherGroup(source + "/" + dname, target);
+	    }
+	    else if (user_->OS()->isFile(source + "/" + dname))
 		if (goodFile(dirname_, dname))
-		    user_->OS()->symbolicLink (source + "/" + dname, 
+		    user_->OS()->symbolicLink (source + "/" + dname,
 					       dirname_ + "/" + dname);
 	}
 

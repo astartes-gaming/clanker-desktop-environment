@@ -48,13 +48,22 @@ export XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION XDG_SESSION_TYPE
 # Where installed applications' .desktop entries are, for the
 # application menu: Flatpak's and Snap's exported ones (their own
 # profile scripts may not have run for this session) and CDE's own
-# (share/applications next to the CDE bin folder).
+# (share/applications next to the CDE bin folder).  Flatpak's and
+# Snap's are added whenever the tool is installed, even before the
+# first program is: the folders appear with it, mid-session, and
+# Search lists what is in them then.
 _dtm_share=`dirname "${DT_BINPATH:-/usr/dt/bin}"`/share
 : ${XDG_DATA_DIRS:=/usr/local/share:/usr/share}
+_dtm_fp=; _dtm_have flatpak && _dtm_fp=1
+_dtm_sn=; _dtm_have snap && _dtm_sn=1
 for _dtm_d in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share" \
               /var/lib/flatpak/exports/share /var/lib/snapd/desktop \
               "$_dtm_share"; do
-  [ -d "$_dtm_d/applications" ] || continue
+  case $_dtm_d in
+    */flatpak/exports/share) [ -n "$_dtm_fp" ] || [ -d "$_dtm_d/applications" ] || continue ;;
+    */snapd/desktop)         [ -n "$_dtm_sn" ] || [ -d "$_dtm_d/applications" ] || continue ;;
+    *)                       [ -d "$_dtm_d/applications" ] || continue ;;
+  esac
   case ":$XDG_DATA_DIRS:" in
     *":$_dtm_d:"*) ;;
     *) XDG_DATA_DIRS=$XDG_DATA_DIRS:$_dtm_d ;;
@@ -70,7 +79,7 @@ for _dtm_d in /usr/local/games /usr/games /snap/bin; do
   esac
 done
 export PATH
-unset _dtm_d
+unset _dtm_d _dtm_fp _dtm_sn
 
 #
 # 1. (cont.) Settings > Region: the language and formats chosen there
@@ -214,6 +223,9 @@ if [ -n "$DBUS_SESSION_BUS_ADDRESS" ] &&
   _dtm_vars="$_dtm_vars XDG_SESSION_TYPE DESKTOP_SESSION"
   _dtm_vars="$_dtm_vars GTK_THEME GTK2_RC_FILES GTK_OVERLAY_SCROLLING"
   _dtm_vars="$_dtm_vars QT_QPA_PLATFORMTHEME"
+  # Flatpak's and CDE's folders (step 1): the portals read CDE's
+  # back-end choice (share/xdg-desktop-portal/CDE-portals.conf) there
+  _dtm_vars="$_dtm_vars XDG_DATA_DIRS"
   # KDE applications (step 1a), e.g. kwalletd started by D-Bus
   [ -n "$KDE_FULL_SESSION" ] &&
     _dtm_vars="$_dtm_vars KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX"
@@ -386,9 +398,11 @@ if [ -z "$DT_NO_DISPLAYS" ] && [ -x "$_dtm_bin/dtdisplays" ]; then
 fi
 
 # The Windows key on its own opens the application menu (dtappfind);
-# Windows+key shortcuts are dtwm's (sys.dtwmrc).
+# Windows+key shortcuts are dtwm's (sys.dtwmrc).  CDE's directory is
+# not in PATH yet here when pam_env set it (Ubuntu's /etc/environment),
+# and dtsuperkey runs "dtappfind -menu" by name.
 if [ -z "$DT_NO_SUPERKEY" ] && [ -x "$_dtm_bin/dtsuperkey" ]; then
-  "$_dtm_bin/dtsuperkey" >/dev/null 2>&1 &
+  PATH="$_dtm_bin:$PATH" "$_dtm_bin/dtsuperkey" >/dev/null 2>&1 &
 fi
 
 #

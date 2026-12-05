@@ -82,6 +82,7 @@
  ****************************************************************************
  ************************************<+>*************************************/
 
+#include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -131,6 +132,7 @@ extern XmWidgetExtData _XmGetWidgetExtData(
 #include "Common.h"
 #include "Main.h"
 #include "SharedProcs.h"
+#include "Preview.h"
 #include <wordexp.h>
 
 /*
@@ -744,22 +746,63 @@ _DtRetrievePixmapData(
     pixmapData->iconName = NULL;
   }
 
-  /* retrieve icon file name */
-  if (pixmapData->size == LARGE)
-     pixmapData->iconFileName = _DtGetIconFileName(XtScreen(shell),
+  /* retrieve icon file name.  On a scaled (HiDPI) desktop: from 1.5
+     times, the next larger icon set where the icon has one; from 1.75,
+     the usual icon with its pixels doubled (or tripled), so every icon
+     grows the same way */
+  {
+    int normal = (pixmapData->size == LARGE) ? DtMEDIUM : DtTINY;
+    int larger = (pixmapData->size == LARGE) ? DtLARGE : DtMEDIUM;
+    int step = DesktopScaleStep();
+
+    pixmapData->iconFileName = NULL;
+    if (step == 1)
+      pixmapData->iconFileName = _DtGetIconFileName(XtScreen(shell),
                                                pixmapData->instanceIconName,
                                                pixmapData->iconName,
                                                pixmapData->hostPrefix,
-                                               DtMEDIUM);
-  else
-     pixmapData->iconFileName = _DtGetIconFileName(XtScreen(shell),
+                                               larger);
+    if (pixmapData->iconFileName == NULL)
+      pixmapData->iconFileName = _DtGetIconFileName(XtScreen(shell),
                                                pixmapData->instanceIconName,
                                                pixmapData->iconName,
                                                pixmapData->hostPrefix,
-                                               DtTINY);
+                                               normal);
+    if (step >= 2 && pixmapData->iconFileName)
+    {
+      char *big = ScaledIconFile(pixmapData->iconFileName, step);
+      if (big)
+      {
+        XtFree(pixmapData->iconFileName);
+        pixmapData->iconFileName = big;
+      }
+    }
+  }
 
   /* return pixmap data */
   return(pixmapData);
+}
+
+
+/*
+ * How icons grow on a scaled desktop (Settings > Displays > Scale;
+ * DT_SCALE is set at login by Xsession.d/0065.dtscale): 0 not at all,
+ * 1 the next larger icon set (from 1.5), 2 or more: pixels repeated
+ * that many times (from 1.75, rounded).
+ */
+int
+DesktopScaleStep(void)
+{
+  static int step = -1;
+
+  if (step < 0)
+  {
+    const char *e = getenv("DT_SCALE");
+    double s = e ? atof(e) : 1.0;
+
+    step = s >= 1.75 ? (int) (s + 0.5) : s >= 1.5 ? 1 : 0;
+  }
+  return step;
 }
 
 

@@ -107,9 +107,14 @@
 #include <string.h>
 #include <stdint.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <strings.h>
 #include <ctype.h>
 
 #include <Xm/XmP.h>
+#include <Xm/ArrowB.h>
 #include <Xm/CascadeB.h>
 #include <Xm/DrawingA.h>
 #include <Xm/DrawingAP.h>
@@ -133,6 +138,7 @@
 #include <X11/ShellP.h>
 #include <X11/Shell.h>
 #include <X11/Xatom.h>
+#include <X11/keysym.h>
 
 #include <Xm/Protocols.h>
 
@@ -204,8 +210,19 @@ static XmFontListEntry FontListDefaultEntry(
                         XmFontList font_list) ;
 static void SearchChangedCB(Widget w, XtPointer client_data,
                             XtPointer call_data);
+static void ColumnHeaderCB(Widget w, XtPointer client_data,
+                           XtPointer call_data);
+static void ColumnHeaderScrollCB(Widget w, XtPointer client_data,
+                                 XtPointer call_data);
+static void ColumnArrowCB(Widget w, XtPointer client_data,
+                          XtPointer call_data);
+static char *ColumnTitle(int column);
+static void FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
+                            Boolean *continue_to_dispatch);
 static void SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
                            Boolean shown);
+static void SearchActivateCB(Widget w, XtPointer client_data,
+                             XtPointer call_data);
 static void SearchKeyEH(Widget w, XtPointer client_data, XEvent *event,
                         Boolean *cont);
 static void Create(
@@ -976,7 +993,9 @@ Create(
       XtAddCallback (file_mgr_rec->search_text, XmNvalueChangedCallback,
                      SearchChangedCB, (XtPointer) file_mgr_rec);
       XtAddEventHandler (file_mgr_rec->search_text, KeyPressMask, False,
-                         SearchKeyEH, NULL);
+                         SearchKeyEH, (XtPointer) file_mgr_rec);
+      XtAddCallback (file_mgr_rec->search_text, XmNactivateCallback,
+                     SearchActivateCB, (XtPointer) file_mgr_rec);
    }
 
    n = 0;
@@ -1003,8 +1022,66 @@ Create(
    XtSetArg (args[n], XmNspacing, 2);                           n++;
    XtSetArg (args[n], XmNscrollingPolicy, XmAUTOMATIC);         n++;
    XtSetArg (args[n], XmNscrollBarDisplayPolicy, XmAS_NEEDED);  n++;
-   file_mgr_rec->scroll_window =
-      XmCreateScrolledWindow (work_frame, "scroll_window", args, n);
+   /* The work frame holds a form: the Details view's column header
+      (managed only in that view) above the scrolled file area. */
+   {
+      Widget work_form;
+      Arg fargs[8];
+      int fn, c;
+
+      /* RESIZE_NONE: showing or hiding the header must not make the
+         window ask for a new size (it shrank to the default size). */
+      XtSetArg (fargs[0], XmNresizePolicy, XmRESIZE_NONE);
+      work_form = XmCreateForm (work_frame, "work_form", fargs, 1);
+      XtManageChild (work_form);
+
+      fn = 0;
+      XtSetArg (fargs[fn], XmNmarginWidth, 0);                 fn++;
+      XtSetArg (fargs[fn], XmNmarginHeight, 0);                fn++;
+      XtSetArg (fargs[fn], XmNresizePolicy, XmRESIZE_GROW);    fn++;
+      XtSetArg (fargs[fn], XmNtopAttachment, XmATTACH_FORM);   fn++;
+      XtSetArg (fargs[fn], XmNleftAttachment, XmATTACH_FORM);  fn++;
+      XtSetArg (fargs[fn], XmNrightAttachment, XmATTACH_FORM); fn++;
+      XtSetArg (fargs[fn], XmNuserData, file_mgr_rec);         fn++;
+      file_mgr_rec->column_header =
+         XmCreateDrawingArea (work_form, "column_header", fargs, fn);
+      for (c = 0; c < DETAILS_COLUMNS; c++)
+      {
+         Widget b;
+         XmString xs = XmStringCreateLocalized (ColumnTitle (c));
+
+         fn = 0;
+         XtSetArg (fargs[fn], XmNlabelString, xs);             fn++;
+         XtSetArg (fargs[fn], XmNalignment, XmALIGNMENT_BEGINNING); fn++;
+         XtSetArg (fargs[fn], XmNshadowThickness, 1);          fn++;
+         XtSetArg (fargs[fn], XmNtraversalOn, False);          fn++;
+         XtSetArg (fargs[fn], XmNrecomputeSize, False);        fn++;
+         b = XmCreatePushButtonGadget (file_mgr_rec->column_header,
+                                       "column_button", fargs, fn);
+         XmStringFree (xs);
+         XtAddCallback (b, XmNactivateCallback, ColumnHeaderCB,
+                        (XtPointer)(intptr_t) c);
+         XtManageChild (b);
+      }
+      {
+         Widget arrow;
+
+         fn = 0;
+         XtSetArg (fargs[fn], XmNshadowThickness, 0);          fn++;
+         XtSetArg (fargs[fn], XmNtraversalOn, False);          fn++;
+         XtSetArg (fargs[fn], XmNhighlightThickness, 0);       fn++;
+         arrow = XmCreateArrowButton (file_mgr_rec->column_header,
+                                      "column_arrow", fargs, fn);
+         XtAddCallback (arrow, XmNactivateCallback, ColumnArrowCB, NULL);
+      }
+
+      XtSetArg (args[n], XmNtopAttachment, XmATTACH_FORM);     n++;
+      XtSetArg (args[n], XmNbottomAttachment, XmATTACH_FORM);  n++;
+      XtSetArg (args[n], XmNleftAttachment, XmATTACH_FORM);    n++;
+      XtSetArg (args[n], XmNrightAttachment, XmATTACH_FORM);   n++;
+      file_mgr_rec->scroll_window =
+         XmCreateScrolledWindow (work_form, "scroll_window", args, n);
+   }
    XtManageChild (file_mgr_rec->scroll_window);
    if(TrashView)
       XtAddCallback(file_mgr_rec->scroll_window, XmNhelpCallback,
@@ -1026,6 +1103,12 @@ Create(
    XtSetArg (args[1], XmNtraversalOn, True);
    XtSetValues (file_mgr_rec->horizontal_scroll_bar, args, 2);
    XtSetValues (file_mgr_rec->vertical_scroll_bar, args, 2);
+
+   /* Keep the Details view's column header lined up while scrolling. */
+   XtAddCallback (file_mgr_rec->horizontal_scroll_bar,
+                  XmNvalueChangedCallback, ColumnHeaderScrollCB, file_mgr_rec);
+   XtAddCallback (file_mgr_rec->horizontal_scroll_bar,
+                  XmNdragCallback, ColumnHeaderScrollCB, file_mgr_rec);
 
 
    /*  Add an event handler to catch resizes occurring on the scrolled  */
@@ -1051,6 +1134,21 @@ Create(
                     FMAction,
                     XtNumber(FMAction));
    XtManageChild (file_mgr_rec->file_window);
+   XtAddEventHandler (file_mgr_rec->file_window, KeyPressMask, False,
+                      FileWindowKeyEH, (XtPointer) file_mgr_rec);
+   /* the scrolled window grabs some keys (End, Page Down) on its clip
+      window: they arrive there, not in the file area */
+   {
+      Widget kw[4];
+      int k;
+      kw[0] = file_mgr_rec->scroll_window;
+      kw[1] = XtParent (file_mgr_rec->file_window);      /* clip window */
+      kw[2] = file_mgr_rec->vertical_scroll_bar;
+      kw[3] = file_mgr_rec->horizontal_scroll_bar;
+      for (k = 0; k < 4; k++)
+         XtAddEventHandler (kw[k], KeyPressMask, False,
+                            FileWindowKeyEH, (XtPointer) file_mgr_rec);
+   }
 
    XtManageChild (file_mgr_rec->header_frame);
 
@@ -1769,7 +1867,7 @@ SetValues(
 
    XtManageChild(file_mgr_rec->header_frame);
    XtManageChild(file_mgr_rec->directoryBarBtn);
-   SetSearchShown(file_mgr_rec, file_mgr_data, file_mgr_data->toolbox);
+   SetSearchShown(file_mgr_rec, file_mgr_data, True);
 
 
    if(showFilesystem && !TrashView)
@@ -3257,6 +3355,17 @@ ShowNewDirectory(
 
    file_mgr_rec = (FileMgrRec *) file_mgr_data->file_mgr_rec;
 
+   /* A new folder starts unfiltered (the Application Manager keeps its
+    * search, so a group opened from the results shows the matches). */
+   if (!file_mgr_data->toolbox && file_mgr_data->search &&
+       (file_mgr_data->current_directory == NULL ||
+        strcmp(file_mgr_data->current_directory, directory_name) != 0))
+   {
+      XtFree (file_mgr_data->search);
+      file_mgr_data->search = NULL;
+      SetSearchShown(file_mgr_rec, file_mgr_data, True);
+   }
+
    /*  Set the icon name for this view to the directory name.  */
 
    SetIconAttributes ((FileMgrRec *)file_mgr_data->file_mgr_rec, file_mgr_data,
@@ -3563,6 +3672,126 @@ DropOnPrimaryHotspot (
 
 /************************************************************************
  *
+ *  BehaviorOff
+ *      True when Settings > Behavior turned the feature `name` off
+ *      (~/.dt/behavior/NAME-off exists).  Asked for every icon drawn, so
+ *      each answer is kept for two seconds.
+ *
+ ************************************************************************/
+
+Boolean
+BehaviorOff(const char *name)
+{
+   static struct { const char *name; time_t checked; Boolean off; } cache[8];
+   static int n_cache;
+   time_t now = time(NULL);
+   char path[MAX_PATH];
+   const char *home;
+   int i;
+
+   for (i = 0; i < n_cache; i++)
+      if (strcmp(cache[i].name, name) == 0)
+         break;
+   if (i < n_cache && now - cache[i].checked < 2)
+      return cache[i].off;
+   if (i == n_cache)
+   {
+      if (n_cache == (int) XtNumber(cache))
+         i = 0;                    /* more names than expected: reuse */
+      else
+         n_cache++;
+      cache[i].name = name;
+   }
+   home = getenv("HOME");
+   snprintf(path, sizeof(path), "%s/.dt/behavior/%s-off", home ? home : "",
+            name);
+   cache[i].off = access(path, F_OK) == 0;
+   cache[i].checked = now;
+   return cache[i].off;
+}
+
+
+/************************************************************************
+ *
+ *  AppDropOnToolbox
+ *      Files dropped on the Application Manager (the top level, a group
+ *      window or a group icon) that are applications -- AppImages,
+ *      .desktop entries, executables from elsewhere -- become application
+ *      icons there: dtappadd writes an action for each and gathers the
+ *      Application Manager again.  The files themselves stay put.
+ *      Returns True when the drop was such a drop (and, with `run`,
+ *      starts dtappadd for `folder`).
+ *
+ ************************************************************************/
+
+static Boolean
+IsAppFileForToolbox(const char *path)
+{
+   struct stat st;
+   size_t n = strlen(path);
+
+   /* moving icons inside the Application Manager stays as it was */
+   if (strstr(path, "/appmanager/") != NULL)
+      return False;
+   if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+      return False;
+   if ((n > 9 && strcasecmp(path + n - 9, ".appimage") == 0) ||
+       (n > 8 && strcmp(path + n - 8, ".desktop") == 0))
+      return True;
+   return (st.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0;
+}
+
+static Boolean
+AppDropOnToolbox(
+     FileMgrData *file_mgr_data,
+     const char *folder,
+     DtDndDropCallbackStruct *dropInfo,
+     Boolean run)
+{
+   int i, n;
+   char **argv;
+   pid_t pid;
+
+   if (file_mgr_data == NULL || !file_mgr_data->toolbox ||
+       dropInfo->dropData->protocol != DtDND_FILENAME_TRANSFER ||
+       BehaviorOff("appdrop"))
+      return False;
+   n = dropInfo->dropData->numItems;
+   if (n <= 0)
+      return False;
+   for (i = 0; i < n; i++)
+      if (!IsAppFileForToolbox(dropInfo->dropData->data.files[i]))
+         return False;
+   if (!run)
+      return True;
+
+   argv = (char **) XtMalloc((n + 3) * sizeof(char *));
+   argv[0] = "dtappadd";
+   argv[1] = (char *) folder;
+   for (i = 0; i < n; i++)
+      argv[i + 2] = dropInfo->dropData->data.files[i];
+   argv[n + 2] = NULL;
+
+   /* double fork: dtappadd is not our child to wait for */
+   pid = fork();
+   if (pid == 0)
+   {
+      if (fork() == 0)
+      {
+         execv(CDE_INSTALLATION_TOP "/bin/dtappadd", argv);
+         _exit(127);
+      }
+      _exit(0);
+   }
+   else if (pid > 0)
+      waitpid(pid, NULL, 0);
+   XtFree((char *) argv);
+   return True;
+}
+
+
+/************************************************************************
+ *
  *  ProcessDropOnFileWindow
  *
  ************************************************************************/
@@ -3574,6 +3803,20 @@ ProcessDropOnFileWindow (
 {
    char *command = NULL;
    char *fileType;
+
+  /* applications dropped on the Application Manager */
+  if (AppDropOnToolbox(file_mgr_data, file_mgr_data->current_directory,
+                       dropInfo, False))
+  {
+    if (dropInfo->reason != DtCR_DND_DROP_ANIMATE)
+    {
+      AppDropOnToolbox(file_mgr_data, file_mgr_data->current_directory,
+                       dropInfo, True);
+      dropInfo->completeMove = False;
+      dropInfo->status = DtDND_SUCCESS;
+    }
+    return;
+  }
 
   /******************/
   /* transfer phase */
@@ -3756,6 +3999,24 @@ ProcessDropOnObject(
                 (DirectorySet *) file_view_data->directory_set;
    FileMgrData *file_mgr_data = (FileMgrData *) directory_data->file_mgr_data;
    char *command = NULL;
+
+   /* applications dropped on an Application Manager group icon */
+   if (file_view_data->file_data->is_subdir &&
+       AppDropOnToolbox(file_mgr_data, NULL, dropInfo, False))
+   {
+      if (dropInfo->reason != DtCR_DND_DROP_ANIMATE)
+      {
+         char *folder = XtMalloc(strlen(directory_data->name) +
+                           strlen(file_view_data->file_data->file_name) + 2);
+         sprintf(folder, "%s/%s", directory_data->name,
+                 file_view_data->file_data->file_name);
+         AppDropOnToolbox(file_mgr_data, folder, dropInfo, True);
+         XtFree(folder);
+         dropInfo->completeMove = False;
+         dropInfo->status = DtDND_SUCCESS;
+      }
+      return;
+   }
 
    /******************/
    /* transfer phase */
@@ -6455,6 +6716,199 @@ FMInput(
 
 
 /*
+ * Keys of other file managers in the file area (besides Motif's arrow
+ * keys, Page Up/Down, Delete to the Trash, Menu):
+ *   Home, End            the first and the last item of the folder
+ *   Backspace, Alt+Up    go to the parent folder (as File > Go Up)
+ *   letters and digits   jump to the next item whose name starts with
+ *                        what was typed (typing within a second adds to
+ *                        it; the same letter again goes to the next one)
+ */
+#define TYPE_AHEAD_MS 1000
+
+static void
+FocusAndSelect(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
+               FileViewData *fvd)
+{
+   if (fvd->widget)
+      XmProcessTraversal (fvd->widget, XmTRAVERSE_CURRENT);
+   DeselectAllFiles (file_mgr_data);
+   SelectFile (file_mgr_data, fvd);
+   ActivateSingleSelect (file_mgr_rec,
+                         file_mgr_data->selection_list[0]->file_data->logical_type);
+   PositionFileView (fvd, file_mgr_data);
+}
+
+static void
+FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
+                Boolean *continue_to_dispatch)
+{
+   static char typed[64];
+   static size_t n_typed;
+   static Time last_time;
+   static FileMgrRec *last_rec;
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData *dialog_data;
+   FileMgrData *file_mgr_data;
+   IconLayoutData *layout_data;
+   KeySym keysym;
+   char buf[8];
+   int len, i, start, count;
+   unsigned int state = event->xkey.state;
+   Boolean cycle;
+
+   if (event->type != KeyPress)
+      return;
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+
+   len = XLookupString (&event->xkey, buf, sizeof (buf) - 1, &keysym, NULL);
+
+   /* A name being edited (rename) has the focus: the keys are its own.
+      The ones the scrolled window grabs (End, Page Up/Down) arrive here
+      instead of in the text field, so hand them over. */
+   {
+      Widget focus = XmGetFocusWidget (file_mgr_rec->file_window);
+      if (focus && (XmIsText (focus) || XmIsTextField (focus)))
+      {
+         if (w != file_mgr_rec->file_window && XtIsSensitive (focus))
+         {
+            String action = NULL;
+            Boolean shift = (state & ShiftMask) != 0;
+            Boolean ctrl = (state & ControlMask) != 0;
+
+            if (keysym == XK_End || keysym == XK_KP_End)
+               action = ctrl ? "end-of-file" : "end-of-line";
+            else if (keysym == XK_Home || keysym == XK_KP_Home)
+               action = ctrl ? "beginning-of-file" : "beginning-of-line";
+            if (action)
+            {
+               String param = "extend";
+               XtCallActionProc (focus, action, event,
+                                 shift ? &param : NULL, shift ? 1 : 0);
+            }
+         }
+         return;
+      }
+   }
+
+   if (BehaviorOff("fm-keys"))
+      return;
+
+   /* parent folder */
+   if ((keysym == XK_BackSpace && !(state & (ControlMask | Mod1Mask))) ||
+       ((keysym == XK_Up || keysym == XK_KP_Up) && (state & Mod1Mask)))
+   {
+      /* what File > Go Up does (ChangeToParent needs its menu button) */
+      char *cur = file_mgr_data->current_directory;
+      char *restricted = file_mgr_data->restricted_directory;
+      char host_name[MAX_PATH];
+
+      if ((file_mgr_rec->menuStates & MOVE_UP) == 0 || cur == NULL ||
+          strcmp (cur, "/") == 0 ||
+          (restricted && strcmp (cur, restricted) == 0))
+         return;
+      if (file_mgr_data->cd_select != NULL)
+      {
+         XtFree (file_mgr_data->cd_select);
+         file_mgr_data->cd_select = NULL;
+      }
+      snprintf (host_name, sizeof (host_name), "%s",
+                file_mgr_data->host ? file_mgr_data->host : "");
+      ShowNewDirectory (file_mgr_data, host_name, _DtPName (cur));
+      if (restricted &&
+          strcmp (file_mgr_data->current_directory, restricted) == 0)
+         file_mgr_rec->menuStates &= ~(MOVE_UP);
+      else
+         file_mgr_rec->menuStates |= MOVE_UP;
+      return;
+   }
+
+   /* Home, End: the first and the last item */
+   if ((keysym == XK_Home || keysym == XK_KP_Home ||
+        keysym == XK_End || keysym == XK_KP_End) &&
+       !(state & (ControlMask | Mod1Mask | ShiftMask)) &&
+       file_mgr_data->show_type != MULTIPLE_DIRECTORY)
+   {
+      Boolean first = (keysym == XK_Home || keysym == XK_KP_Home);
+
+      layout_data = (IconLayoutData *) file_mgr_data->layout_data;
+      if (layout_data == NULL)
+         return;
+      count = layout_data->order_count;
+      for (i = 0; i < count; i++)
+      {
+         FileViewData *fvd =
+            layout_data->order_list[first ? i : count - 1 - i];
+         if (!fvd->filtered && fvd->displayed &&
+             strcmp (fvd->file_data->file_name, ".") != 0)
+         {
+            FocusAndSelect (file_mgr_rec, file_mgr_data, fvd);
+            break;
+         }
+      }
+      return;
+   }
+
+   /* type to jump */
+   if (len != 1 || (state & (ControlMask | Mod1Mask)) ||
+       !isgraph ((unsigned char) buf[0]))
+      return;
+   layout_data = (IconLayoutData *) file_mgr_data->layout_data;
+   if (layout_data == NULL || layout_data->order_count == 0)
+      return;
+
+   if (file_mgr_rec != last_rec ||
+       event->xkey.time - last_time > TYPE_AHEAD_MS ||
+       n_typed >= sizeof (typed) - 1)
+      n_typed = 0;
+   last_rec = file_mgr_rec;
+   last_time = event->xkey.time;
+   typed[n_typed++] = buf[0];
+   typed[n_typed] = '\0';
+
+   /* "aaa": the same letter again moves on to the next match */
+   cycle = True;
+   for (i = 1; i < (int) n_typed; i++)
+      if (tolower ((unsigned char) typed[i]) != tolower ((unsigned char) typed[0]))
+         cycle = False;
+
+   count = layout_data->order_count;
+   start = 0;
+   if (cycle && file_mgr_data->selected_file_count == 1)
+      for (i = 0; i < count; i++)
+         if (layout_data->order_list[i] == file_mgr_data->selection_list[0])
+         {
+            start = (n_typed > 1) ? i + 1 : i;
+            break;
+         }
+
+   for (i = 0; i < count; i++)
+   {
+      FileViewData *fvd = layout_data->order_list[(start + i) % count];
+      const char *name;
+      size_t klen = cycle ? 1 : n_typed;
+
+      if (fvd->filtered || !fvd->displayed ||
+          strcmp (fvd->file_data->file_name, "..") == 0 ||
+          strcmp (fvd->file_data->file_name, ".") == 0)
+         continue;
+      if (file_mgr_data->view != BY_ATTRIBUTES && fvd->file_data->action_name)
+         name = fvd->file_data->action_name;
+      else
+         name = fvd->file_data->file_name;
+      if (strncasecmp (name, typed, klen) == 0)
+      {
+         FocusAndSelect (file_mgr_rec, file_mgr_data, fvd);
+         return;
+      }
+   }
+}
+
+
+/*
  * The Application Manager's search box: typing narrows the view to the
  * applications (and groups holding them) whose names contain the text.
  */
@@ -6486,6 +6940,10 @@ SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
 
    if (file_mgr_rec->search_form == NULL)
       return;
+   /* Settings > Behavior can take the box away from folder windows (the
+      Application Manager keeps it) */
+   if (shown && !file_mgr_data->toolbox && BehaviorOff("fm-search"))
+      shown = False;
 
    /* The box shows this window's search (none for a reused window).
     * Set quietly: the change callback would redraw a window that is
@@ -6523,18 +6981,322 @@ SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
    }
 }
 
-/* Escape in the search box clears it (everything shows again). */
+/*
+ * Details view column header: one button per sortable column, placed over
+ * the columns of the row text (GetLongName pads each column to a fixed
+ * number of characters of the monospaced label font).  Clicking a column
+ * sorts by it; clicking the sorted column again reverses the order.
+ */
+static const int column_order[DETAILS_COLUMNS] = {
+   ORDER_BY_ALPHABETICAL, ORDER_BY_SIZE, ORDER_BY_FILE_TYPE,
+   ORDER_BY_DATE, ORDER_BY_PERMISSIONS };
+static const int column_start[DETAILS_COLUMNS + 1] = {
+   DETAILS_NAME_COL, DETAILS_SIZE_COL, DETAILS_TYPE_COL,
+   DETAILS_DATE_COL, DETAILS_PERM_COL, DETAILS_OWNER_COL };
+
+static char *
+ColumnTitle(int column)
+{
+   switch (column)
+   {
+   case 0:  return GETMESSAGE(20, 160, "Name");
+   case 1:  return GETMESSAGE(20, 161, "Size");
+   case 2:  return GETMESSAGE(20, 162, "Type");
+   case 3:  return GETMESSAGE(20, 163, "Modified");
+   default: return GETMESSAGE(20, 164, "Permissions");
+   }
+}
+
+static void
+ColumnHeaderCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   int column = (int)(intptr_t) client_data;
+   FileMgrRec *file_mgr_rec;
+   FileMgrData *file_mgr_data;
+   DialogData *dialog_data;
+   PreferencesData *preferences_data;
+   Arg args[1];
+
+   XtSetArg (args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues (XtParent (w), args, 1);
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+
+   if (file_mgr_data->order == column_order[column])
+      file_mgr_data->direction =
+         file_mgr_data->direction == DIRECTION_ASCENDING ?
+            DIRECTION_DESCENDING : DIRECTION_ASCENDING;
+   else
+   {
+      file_mgr_data->order = column_order[column];
+      /* Newest and biggest first is what people look for. */
+      file_mgr_data->direction =
+         (column_order[column] == ORDER_BY_DATE ||
+          column_order[column] == ORDER_BY_SIZE) ?
+            DIRECTION_DESCENDING : DIRECTION_ASCENDING;
+   }
+
+   /* The Set View Options dialog shows the same order. */
+   preferences_data = (PreferencesData *) file_mgr_data->preferences->data;
+   preferences_data->order = file_mgr_data->order;
+   preferences_data->direction = file_mgr_data->direction;
+
+   if (file_mgr_data->positionEnabled == RANDOM_ON)
+   {
+      file_mgr_data->grid_height = 0;
+      file_mgr_data->grid_width = 0;
+      if (file_mgr_data->object_positions)
+         FreePositionInfo (file_mgr_data);
+   }
+   FileMgrRedisplayFiles (file_mgr_rec, file_mgr_data, False);
+}
+
+/* The arrow on the sorted column reverses the order, as its button does. */
+static void
+ColumnArrowCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec;
+   DialogData *dialog_data;
+   FileMgrData *file_mgr_data;
+   Arg args[1];
+   int c;
+
+   XtSetArg (args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues (XtParent (w), args, 1);
+   if ((dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec)) == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   for (c = 0; c < DETAILS_COLUMNS; c++)
+      if (file_mgr_data->order == column_order[c])
+      {
+         ColumnHeaderCB (w, (XtPointer)(intptr_t) c, NULL);
+         return;
+      }
+}
+
+static void
+ColumnHeaderScrollCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData *dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+
+   if (dialog_data)
+      UpdateColumnHeader (file_mgr_rec, (FileMgrData *) dialog_data->data);
+}
+
+void
+UpdateColumnHeader(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data)
+{
+   Widget header = file_mgr_rec->column_header;
+   Widget clip = NULL, icon = NULL;
+   WidgetList buttons;
+   Cardinal num_buttons;
+   Arg args[4];
+   Boolean shown;
+   Position pix_x, pix_y, str_x, str_y, origin;
+   Dimension char_width, height;
+   XmString xs;
+   int c, i;
+
+   if (header == NULL)
+      return;
+
+   shown = file_mgr_data->view == BY_ATTRIBUTES &&
+           file_mgr_data->show_type == SINGLE_DIRECTORY;
+
+   /* Any row icon tells where the label text starts. */
+   if (shown)
+   {
+      for (i = 0; i < file_mgr_data->directory_count && !icon; i++)
+      {
+         DirectorySet *set = file_mgr_data->directory_set[i];
+         int k;
+         for (k = 0; k < set->file_count; k++)
+            if (set->order_list[k]->displayed && set->order_list[k]->widget)
+            {
+               icon = set->order_list[k]->widget;
+               break;
+            }
+      }
+      /* Icons are created by a work proc after the layout; it calls
+         here again once the visible ones exist. */
+      if (icon == NULL)
+         return;
+   }
+
+   if (!shown)
+   {
+      if (XtIsManaged (header))
+      {
+         XtSetArg (args[0], XmNtopAttachment, XmATTACH_FORM);
+         XtSetValues (file_mgr_rec->scroll_window, args, 1);
+         XtUnmanageChild (header);
+      }
+      return;
+   }
+
+   {
+      DtIconGadget g = (DtIconGadget) icon;
+      XmString m = XmStringCreateLocalized ("MMMMMMMMMM");
+      char_width = XmStringWidth (G_FontList (g), m) / 10;
+      XmStringFree (m);
+      G_GetPositions (g, XtWidth (icon), XtHeight (icon),
+                      G_HighlightThickness (g), G_ShadowThickness (g),
+                      &pix_x, &pix_y, &str_x, &str_y);
+   }
+
+   XtSetArg (args[0], XmNclipWindow, &clip);
+   XtGetValues (file_mgr_rec->scroll_window, args, 1);
+   origin = (clip ? XtX (clip) : 0) + XtX (file_mgr_rec->file_window) +
+            XtX (icon) + str_x;
+
+   XtSetArg (args[0], XmNchildren, &buttons);
+   XtSetArg (args[1], XmNnumChildren, &num_buttons);
+   XtGetValues (header, args, 2);
+
+   height = 0;
+   for (c = 0; c < (int) num_buttons && c < DETAILS_COLUMNS; c++)
+   {
+      char label[128];
+      int width;
+
+      snprintf (label, sizeof (label), "%s", ColumnTitle (c));
+      xs = XmStringCreateLocalized (label);
+      width = (column_start[c + 1] - column_start[c]) * char_width - 2;
+      XtSetArg (args[0], XmNlabelString, xs);
+      XtSetValues (buttons[c], args, 1);
+      XmStringFree (xs);
+      if (XtHeight (buttons[c]) > height)
+         height = XtHeight (buttons[c]);
+      XtConfigureWidget (buttons[c],
+                         origin + column_start[c] * char_width - 4, 0,
+                         width, XtHeight (buttons[c]), 0);
+   }
+
+   /* The sorted column: a Motif arrow at the right end of its button,
+      up for ascending, down for descending (no font needed, so it looks
+      the same at any size and in any language). */
+   if ((int) num_buttons > DETAILS_COLUMNS)
+   {
+      Widget arrow = buttons[DETAILS_COLUMNS];
+      int sorted = -1;
+
+      for (c = 0; c < DETAILS_COLUMNS; c++)
+         if (file_mgr_data->order == column_order[c])
+            sorted = c;
+      if (sorted < 0)
+         XtUnmanageChild (arrow);
+      else
+      {
+         Widget b = buttons[sorted];
+         int size = (int) XtHeight (b) - 8;
+
+         if (size < 8)
+            size = 8;
+         XtSetArg (args[0], XmNarrowDirection,
+                   file_mgr_data->direction == DIRECTION_ASCENDING ?
+                      XmARROW_UP : XmARROW_DOWN);
+         XtSetValues (arrow, args, 1);
+         XtConfigureWidget (arrow, XtX (b) + XtWidth (b) - size - 4,
+                            (XtHeight (b) - size) / 2, size, size, 0);
+         XtManageChild (arrow);
+      }
+   }
+
+   if (!XtIsManaged (header))
+   {
+      XtManageChild (header);
+      XtSetArg (args[0], XmNtopAttachment, XmATTACH_WIDGET);
+      XtSetArg (args[1], XmNtopWidget, header);
+      XtSetValues (file_mgr_rec->scroll_window, args, 2);
+   }
+}
+
+/*
+ * Enter in the search box searches the folders below too: the Find
+ * dialog opens on this folder with a case-insensitive "*text*" name
+ * pattern and starts at once.
+ */
+static void
+SearchActivateCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec  *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData  *dialog_data;
+   FileMgrData *file_mgr_data;
+   FindRec     *find_rec;
+   char        *text, *pat, *p, *t;
+
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   if (file_mgr_data->toolbox || file_mgr_data->current_directory == NULL)
+      return;
+   text = XmTextFieldGetString (w);
+   if (text == NULL || *text == '\0')
+   {
+      XtFree (text);
+      return;
+   }
+
+   /* "abc" -> "*[aA][bB][cC]*"; glob characters are taken literally. */
+   pat = p = XtMalloc (strlen (text) * 4 + 3);
+   *p++ = '*';
+   for (t = text; *t; t++)
+   {
+      unsigned char c = (unsigned char) *t;
+
+      if (isalpha (c))
+      {
+         *p++ = '['; *p++ = tolower (c); *p++ = toupper (c); *p++ = ']';
+      }
+      else if (c == '*' || c == '?' || c == '[' || c == ']' || c == '\\')
+      {
+         *p++ = '['; *p++ = c; *p++ = ']';
+      }
+      else
+         *p++ = c;
+   }
+   *p++ = '*';
+   *p = '\0';
+   XtFree (text);
+
+   if (file_mgr_rec->menuStates & FIND)
+      ShowFindDialog (NULL, (XtPointer) file_mgr_rec, NULL);
+   find_rec = (FindRec *) _DtGetDialogInstance (file_mgr_data->find);
+   if (find_rec != NULL && !find_rec->searchInProgress)
+   {
+      XmTextFieldSetString (find_rec->searchDirectory,
+                            file_mgr_data->current_directory);
+      XmTextFieldSetString (find_rec->fileNameFilter, pat);
+      XmTextFieldSetString (find_rec->content, "");
+      XtCallCallbacks (find_rec->start, XmNactivateCallback, NULL);
+   }
+   XtFree (pat);
+}
+
+/* Escape in the search box clears it (everything shows again); Escape
+ * in an empty box, or Down, goes back to the files. */
 static void
 SearchKeyEH(Widget w, XtPointer client_data, XEvent *event, Boolean *cont)
 {
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   KeySym keysym = XLookupKeysym (&event->xkey, 0);
    char *text;
 
-   if (XLookupKeysym (&event->xkey, 0) != XK_Escape)
+   if (keysym != XK_Escape && keysym != XK_Down && keysym != XK_KP_Down)
       return;
    text = XmTextFieldGetString (w);
-   if (text && *text)
+   if (keysym == XK_Escape && text && *text)
    {
       XmTextFieldSetString (w, "");
+      *cont = False;
+   }
+   else if (file_mgr_rec)
+   {
+      XmProcessTraversal (file_mgr_rec->file_window, XmTRAVERSE_CURRENT);
       *cont = False;
    }
    XtFree (text);

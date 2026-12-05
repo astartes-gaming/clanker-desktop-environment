@@ -124,15 +124,16 @@ fi
 pgrep -u "`id -u`" -x xfsettingsd >/dev/null 2>&1 && exit 1
 
 mkdir -p "$dt"
+# Decided before the block below: its redirection empties $conf first.
+name=CDE
+if [ "$1" = reload ] && running &&
+   grep -q '^Net/ThemeName "CDE"' "$conf" 2>/dev/null; then
+    name=CDE-B
+fi
 {
     echo "# Written by dtxsettings (CDE session): GTK theme in the CDE palette,"
     echo "# CDE's icons (Settings > Session > Icons)."
     if colors && [ -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
-        name=CDE
-        if [ "$1" = reload ] && running &&
-           grep -q '^Net/ThemeName "CDE"' "$conf" 2>/dev/null; then
-            name=CDE-B
-        fi
         [ -e "$themes/CDE-B" ] || ln -s CDE "$themes/CDE-B"
         echo "Net/ThemeName \"$name\""
         echo "Gtk/OverlayScrolling 0"
@@ -143,7 +144,13 @@ mkdir -p "$dt"
 if running; then
     kill -HUP "`cat $pidf`"
 else
-    xsettingsd -c "$conf" >/dev/null 2>&1 &
+    # In a session of its own: whoever ran us (Style Manager) may kill
+    # its process group when it is done waiting.
+    if have setsid; then
+        setsid xsettingsd -c "$conf" </dev/null >/dev/null 2>&1 &
+    else
+        xsettingsd -c "$conf" </dev/null >/dev/null 2>&1 &
+    fi
     echo $! > "$pidf"
 fi
 exit 0

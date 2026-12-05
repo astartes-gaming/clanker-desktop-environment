@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Drive the Clanker/CDE test VM built by build-vm.sh (no root needed).
 
-    vmctl.py boot [--ram MB] [--cpus N]  start QEMU in the background (KVM)
+    vmctl.py boot [--ram MB] [--cpus N] [--window]
+                                   start QEMU in the background (KVM);
+                                   --window shows the screen in a GTK window
 
     VM_OUT=dir selects another VM built with VM_OUT=dir build-vm.sh
     vmctl.py provision             install CDE + deps inside the VM
@@ -40,6 +42,22 @@ def connect(path, timeout=30):
             time.sleep(0.5)
 
 
+def strip_esc(text):
+    """Drop terminal escapes: CSI (colors), OSC (e.g. systemd's OSC 3008
+    context markers on Fedora/Arch) and charset selection (openSUSE)."""
+    text = re.sub(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", "", text)
+    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
+    return re.sub(r"\x1b[()][0-9A-Za-z]", "", text)
+
+
+def answer_queries(s, data):
+    """Reply to cursor-position queries (ESC [6n): systemd 257 asks the
+    serial console for its size before getty prints the login prompt,
+    and waits for the answer."""
+    for _ in range(data.count(b"\x1b[6n")):
+        s.sendall(b"\x1b[24;80R")
+
+
 def read_until(s, pattern, timeout):
     """Read from s until regex pattern matches; return the text read."""
     buf = ""
@@ -53,9 +71,10 @@ def read_until(s, pattern, timeout):
             continue
         if not data:
             break
+        answer_queries(s, data)
         buf += data.decode("utf-8", "replace")
-        if rx.search(buf):
-            return buf
+        if rx.search(strip_esc(buf)):
+            return strip_esc(buf)
     raise TimeoutError("timed out waiting for %r; got tail: %r" % (pattern, buf[-500:]))
 
 
@@ -68,7 +87,7 @@ def monitor(cmd):
     return out
 
 
-def boot(ram, cpus=1):
+def boot(ram, cpus=1, window=False):
     if os.path.exists(PIDFILE):
         try:
             os.kill(int(open(PIDFILE).read()), 0)
@@ -85,12 +104,33 @@ def boot(ram, cpus=1):
         "-drive", "file=%s/disk.qcow2,if=virtio,format=qcow2" % OUT,
         "-drive", "file=%s/payload.tar,if=virtio,format=raw,readonly=on" % OUT,
         "-nic", "user,model=virtio-net-pci",
-        "-vga", "std", "-display", "none",
+        "-vga", "std",
+        "-display", "gtk,zoom-to-fit=on" if window else "none",
         "-serial", "unix:%s,server=on,wait=off" % SERIAL,
         "-monitor", "unix:%s,server=on,wait=off" % MONITOR,
-        "-pidfile", PIDFILE, "-daemonize",
+        "-pidfile", PIDFILE,
     ]
-    subprocess.run(cmd, check=True)
+    if window:
+        # A GTK window cannot come up after -daemonize: detach ourselves.
+        cmd += ["-name", "Clanker test VM"]
+        proc = subprocess.Popen(cmd, start_new_session=True,
+                                stdin=subprocess.DEVNULL)
+        # QEMU makes its sockets before it opens the window, so a GTK
+        # failure (no display) comes after them: keep watching a moment.
+        deadline = time.time() + 10
+        grace = None
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                sys.exit("QEMU exited with status %d" % proc.returncode)
+            if grace is None and os.path.exists(MONITOR):
+                grace = time.time() + 2
+            if grace is not None and time.time() >= grace:
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit("QEMU did not come up within 10 s")
+    else:
+        subprocess.run(cmd + ["-daemonize"], check=True)
     print("booted with %d MB RAM, %d CPU(s)" % (ram, cpus))
 
 
@@ -122,15 +162,18 @@ def shell(s, timeout=240):
         except socket.timeout:
             data = b""
         if data:
+            answer_queries(s, data)
             last_data = time.time()
             buf = (buf + data.decode("utf-8", "replace"))[-4000:]
-        tail = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", buf).rstrip(" ")
+        tail = strip_esc(buf).rstrip(" ")
         if re.search(r"login: ?$", tail):
             send(b"root\n"); buf = ""
         elif re.search(r"(root password|password again|Password)[^\n]*: ?$", tail):
             # login prompt, or systemd-firstboot setting the root password
             send((credential("rootpw") + "\n").encode()); buf = ""
-        elif re.search(r"(root@[^\s#]*:[^\n#]*# ?|(^|[\r\n])# ?)$", tail):
+        # root@host:~#  root@host ~ #  [root@host ~]#  host:~ #  or a bare #
+        elif re.search(r"(root@[^\s#]+[^\n#]*|\[root@[^\]\n]*\]|"
+                       r"[\w.-]+:[^\n#]*|(^|[\r\n]))\s?# ?$", tail):
             send(b"stty -echo; dmesg -n 1; export PS1='# ' TERM=dumb\n")
             read_until(s, r"(^|[\r\n])\s*# ?$", 15)
             return
@@ -187,6 +230,8 @@ def main():
     b = sub.add_parser("boot")
     b.add_argument("--ram", type=int, default=384)
     b.add_argument("--cpus", type=int, default=1)
+    b.add_argument("--window", action="store_true",
+                   help="show the VM screen in a window")
     sub.add_parser("provision")
     r = sub.add_parser("run")
     r.add_argument("command")
@@ -201,7 +246,7 @@ def main():
     a = ap.parse_args()
 
     if a.cmd == "boot":
-        boot(a.ram, a.cpus)
+        boot(a.ram, a.cpus, a.window)
     elif a.cmd == "provision":
         sys.exit(run("mkdir -p /root/payload && tar -xf /dev/vdb -C /root/payload"
                      " && sh /root/payload/provision.sh 2>&1 | tail -5", 1800))

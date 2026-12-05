@@ -115,6 +115,7 @@ static XtActionsRec actionsList[] = {
     {"soft-reset",		_DtTermActionSoftReset},
     {"tab",			_DtTermActionTab},
     {"vt-edit-key",        	_DtTermActionEditKeyExecute},
+    {"xterm-key",		_DtTermActionXtermKey},
     {"process-press",      	_DtTermPrimSelect2ButtonMouse},
 };
 
@@ -235,10 +236,29 @@ static char defaultTranslations[] = "\
 	:<Key>osfCopy:		copy-clipboard()\n\
 	:<Key>osfCut:		copy-clipboard()\n\
 	:<Key>osfPaste:		paste-clipboard()\n\
-        :<Key>osfBeginLine:      beginning-of-buffer()\n\
-        <Key>Home:              beginning-of-buffer()\n\
-        :<Key>osfEndLine:        end-of-buffer()\n\
-        <Key>End:               end-of-buffer()\n\
+        Shift ~Ctrl ~Mod1<Key>osfBeginLine:	beginning-of-buffer()\n\
+        Shift ~Ctrl ~Mod1<Key>Home:		beginning-of-buffer()\n\
+        Shift ~Ctrl ~Mod1<Key>osfEndLine:	end-of-buffer()\n\
+        Shift ~Ctrl ~Mod1<Key>End:		end-of-buffer()\n\
+        :<Key>osfBeginLine:      xterm-key(home)\n\
+        <Key>Home:              xterm-key(home)\n\
+        :<Key>osfEndLine:        xterm-key(end)\n\
+        <Key>End:               xterm-key(end)\n\
+	Ctrl<Key>osfUp:		xterm-key(up)\n\
+	Mod1<Key>osfUp:		xterm-key(up)\n\
+	Ctrl<Key>osfDown:	xterm-key(down)\n\
+	Mod1<Key>osfDown:	xterm-key(down)\n\
+	Ctrl<Key>osfLeft:	xterm-key(left)\n\
+	Mod1<Key>osfLeft:	xterm-key(left)\n\
+	Shift<Key>osfLeft:	xterm-key(left)\n\
+	Ctrl<Key>osfRight:	xterm-key(right)\n\
+	Mod1<Key>osfRight:	xterm-key(right)\n\
+	Shift<Key>osfRight:	xterm-key(right)\n\
+	Ctrl<Key>osfDelete:	xterm-key(delete)\n\
+	Mod1<Key>osfDelete:	xterm-key(delete)\n\
+	Shift<Key>osfDelete:	xterm-key(delete)\n\
+	Ctrl<Key>osfPageUp:	xterm-key(prior)\n\
+	Ctrl<Key>osfPageDown:	xterm-key(next)\n\
 	Shift<Key>osfUp:	scroll(1,line)\n\
 	Shift<Key>Up:	        scroll(1,line)\n\
 	Shift<Key>osfDown:	scroll(-1,line)\n\

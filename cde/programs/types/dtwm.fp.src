@@ -398,27 +398,9 @@ CONTROL VolumeMute
   PUSH_ACTION		DtVolumeMute
 }
 
-CONTROL BrightnessUp
-{
-  TYPE			icon
-  CONTAINER_NAME	QuickSettingsSubpanel
-  CONTAINER_TYPE	SUBPANEL
-  POSITION_HINTS	4
-  ICON			DtScrn
-  LABEL			Brightness Up
-  PUSH_ACTION		DtBrightnessUp
-}
-
-CONTROL BrightnessDown
-{
-  TYPE			icon
-  CONTAINER_NAME	QuickSettingsSubpanel
-  CONTAINER_TYPE	SUBPANEL
-  POSITION_HINTS	5
-  ICON			DtScrn
-  LABEL			Brightness Down
-  PUSH_ACTION		DtBrightnessDown
-}
+XCOMM Brightness Up and Brightness Down (positions 4 and 5) are laptop
+XCOMM settings, hidden by default: the Style Manager writes them to
+XCOMM ~/.dt/types/laptop.fp when Settings > Session > Laptop settings is on.
 
 CONTROL SoundSettings
 {

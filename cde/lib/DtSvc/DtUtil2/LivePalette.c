@@ -31,6 +31,8 @@
 #include <X11/CoreP.h>
 #include <Xm/XmP.h>
 #include <Xm/ColorObjP.h>
+#include <Xm/LabelGP.h>
+#include <Xm/CascadeBGP.h>
 
 #include "DtSvcLock.h"
 
@@ -169,7 +171,14 @@ NewPixels(const char *name, Pixel out[NCOLORS])
 
         (*calc)(b, &fg, &sc, &ts, &bs);
         p[0] = Alloc(b);
-        p[1] = (o[1] == black || o[1] == white) ? o[1] : Alloc(&fg);
+        /* A black or white foreground stays black or white, but which
+         * one follows the new background (Motif's calculation picks it
+         * by brightness): white text on a light set was unreadable. */
+        if (o[1] == black || o[1] == white)
+            p[1] = ((int) fg.red + fg.green + fg.blue > 3 * 32768) ? white
+                                                                    : black;
+        else
+            p[1] = Alloc(&fg);
         p[2] = (o[2] == white && o[3] == black) ? o[2] : Alloc(&ts);
         p[3] = (o[2] == white && o[3] == black) ? o[3] : Alloc(&bs);
         p[4] = Alloc(&sc);
@@ -177,13 +186,132 @@ NewPixels(const char *name, Pixel out[NCOLORS])
     return 1;
 }
 
+/* Which slot of a color set (background, foreground, top shadow,
+ * bottom shadow, select) a resource takes its color from; -1: any. */
+static int
+Role(const char *res)
+{
+    if (strcmp(res, XmNbackground) == 0 || strcmp(res, XmNborderColor) == 0 ||
+        strcmp(res, "pixmapBackground") == 0)
+        return 0;
+    if (strcmp(res, XmNforeground) == 0 || strcmp(res, "pixmapForeground") == 0)
+        return 1;
+    if (strcmp(res, XmNtopShadowColor) == 0)
+        return 2;
+    if (strcmp(res, XmNbottomShadowColor) == 0)
+        return 3;
+    if (strcmp(res, XmNselectColor) == 0 || strcmp(res, XmNarmColor) == 0 ||
+        strcmp(res, XmNtroughColor) == 0)
+        return 4;
+    return -1;
+}
+
+/*
+ * The old palette slot a widget color came from.  The same pixel can
+ * stand for several slots (a white foreground and a set whose
+ * background is white, black text and black shadows), so the slot is
+ * looked for, in order: in the widget's own color set (found from its
+ * background) with the resource's role; with that role in any set; in
+ * the widget's set; anywhere.  Matching only by value turned text into
+ * the background color of another set, and it vanished.
+ */
+static int
+Slot(const Pixel *from, Pixel v, int role, int set)
+{
+    int k;
+
+    if (set >= 0 && role >= 0 && from[set * 5 + role] == v)
+        return set * 5 + role;
+    if (role >= 0)
+        for (k = role; k < NCOLORS; k += 5)
+            if (from[k] == v)
+                return k;
+    if (set >= 0)
+        for (k = set * 5; k < set * 5 + 5; k++)
+            if (from[k] == v)
+                return k;
+    for (k = 0; k < NCOLORS; k++)
+        if (from[k] == v)
+            return k;
+    return -1;
+}
+
+/*
+ * Which palette slot each of a widget's colors comes from, worked out
+ * the first time its colors change and kept: a palette with fewer
+ * distinct colors (BlackWhite) gives several slots the same pixel, and
+ * telling them apart again from the pixels alone is not possible.
+ */
+#define LP_NRES 16
+typedef struct {
+    Widget      w;
+    signed char slot[LP_NRES];	/* -1: not from the palette */
+} LpSlots;
+
+static LpSlots *lp_slots;
+static int      lp_nslots, lp_maxslots;
+
+static LpSlots *
+FindSlots(Widget w)
+{
+    int i;
+
+    for (i = 0; i < lp_nslots; i++)
+        if (lp_slots[i].w == w)
+            return &lp_slots[i];
+    return NULL;
+}
+
 static void
-Recolor(Widget w, const Pixel *from, const Pixel *to)
+ForgetSlots(Widget w, XtPointer client, XtPointer call)
+{
+    LpSlots *e = FindSlots(w);
+
+    if (e)
+        *e = lp_slots[--lp_nslots];
+}
+
+static LpSlots *
+NewSlots(Widget w)
+{
+    int i;
+
+    if (lp_nslots == lp_maxslots) {
+        lp_maxslots = lp_maxslots ? 2 * lp_maxslots : 512;
+        lp_slots = (LpSlots *) XtRealloc((char *) lp_slots,
+                                         lp_maxslots * sizeof(LpSlots));
+    }
+    lp_slots[lp_nslots].w = w;
+    for (i = 0; i < LP_NRES; i++)
+        lp_slots[lp_nslots].slot[i] = -1;
+    XtAddCallback(w, XtNdestroyCallback, ForgetSlots, NULL);
+    return &lp_slots[lp_nslots++];
+}
+
+/* A widget's new colors, worked out before any widget is changed. */
+typedef struct {
+    Widget  w;
+    int     n;
+    String  res[16];
+    Pixel   val[16];
+} LpChange;
+
+static LpChange *lp_changes;
+static int       lp_nchanges, lp_maxchanges;
+
+/* Pass 1: what each widget's colors become, from the colors it has now.
+ * Nothing is changed yet: a manager passes its new colors on to its
+ * gadgets, which must not then be translated again (a new pixel taken
+ * for an old one left menu bar items in the old colors). */
+static void
+Collect(Widget w, const Pixel *from, const Pixel *to)
 {
     Arg      args[16];
     Pixel    val[16];
-    int      i, j, n = 0;
-    Cardinal k;
+    int      i, j, k, set = -1;
+    Cardinal c;
+    LpChange ch;
+    LpSlots *e;
 
     if (w == NULL || w->core.being_destroyed)
         return;
@@ -192,27 +320,105 @@ Recolor(Widget w, const Pixel *from, const Pixel *to)
         XtSetArg(args[i], (String) lp_resources[i], &val[i]);
     }
     XtGetValues(w, args, i);
-    for (j = 0; j < i; j++) {
-        if (val[j] == (Pixel) ~0UL)
-            continue;			/* the widget has no such resource */
-        for (k = 0; k < NCOLORS; k++)
-            if (from[k] == val[j]) {
-                if (to[k] != val[j]) {
-                    XtSetArg(args[n], (String) lp_resources[j], to[k]);
-                    n++;
-                    if (lp_debug)
-                        fprintf(stderr, "livepalette: %s %s %06lx -> %06lx\n",
-                                XtName(w), lp_resources[j],
-                                (unsigned long) val[j], (unsigned long) to[k]);
-                }
+    ch.w = w;
+    ch.n = 0;
+    if ((e = FindSlots(w)) == NULL) {
+        /* The widget's color set: the one its background is from. */
+        for (k = 0; k < NCOLORS; k += 5)
+            if (val[0] != (Pixel) ~0UL && from[k] == val[0]) {
+                set = k / 5;
                 break;
             }
-        if (lp_debug && k == NCOLORS)
-            fprintf(stderr, "livepalette: %s %s=%06lx not in the palette\n",
-                    XtName(w), lp_resources[j], (unsigned long) val[j]);
+        e = NewSlots(w);
+        for (j = 0; j < i; j++)
+            if (val[j] != (Pixel) ~0UL) {
+                e->slot[j] = Slot(from, val[j], Role(lp_resources[j]), set);
+                if (lp_debug && e->slot[j] < 0)
+                    fprintf(stderr,
+                            "livepalette: %s %s=%06lx not in the palette\n",
+                            XtName(w), lp_resources[j],
+                            (unsigned long) val[j]);
+            }
     }
-    if (n) {
-        XtSetValues(w, args, n);
+    for (j = 0; j < i; j++) {
+        if (val[j] == (Pixel) ~0UL || (k = e->slot[j]) < 0)
+            continue;
+        /* Changed by the application since: leave it alone, and stop
+         * following the palette for it. */
+        if (val[j] != from[k]) {
+            e->slot[j] = -1;
+            continue;
+        }
+        if (to[k] != val[j]) {
+            ch.res[ch.n] = (String) lp_resources[j];
+            ch.val[ch.n++] = to[k];
+            if (lp_debug)
+                fprintf(stderr, "livepalette: %s %s %06lx -> %06lx\n",
+                        XtName(w), lp_resources[j],
+                        (unsigned long) val[j], (unsigned long) to[k]);
+        }
+    }
+    if (ch.n) {
+        if (lp_nchanges == lp_maxchanges) {
+            lp_maxchanges = lp_maxchanges ? 2 * lp_maxchanges : 256;
+            lp_changes = (LpChange *) XtRealloc((char *) lp_changes,
+                                     lp_maxchanges * sizeof(LpChange));
+        }
+        lp_changes[lp_nchanges++] = ch;
+    }
+
+    if (XtIsComposite(w)) {
+        CompositeWidget cw = (CompositeWidget) w;
+
+        for (c = 0; c < cw->composite.num_children; c++)
+            Collect(cw->composite.children[c], from, to);
+    }
+    if (XtIsWidget(w))
+        for (c = 0; c < w->core.num_popups; c++)
+            Collect(w->core.popup_list[c], from, to);
+}
+
+/*
+ * Motif's cascade button gadget (menu bar entries) fills itself with a
+ * GC of its own that is made once and not when its background changes,
+ * so the entries kept the old color around their labels.  Give it one
+ * in the new background.  The old GC is not released: the gadget cache
+ * that holds it can be shared by other entries.
+ */
+static void
+FixCascadeGadget(Widget w)
+{
+    XGCValues v;
+
+    if (!XmIsCascadeButtonGadget(w) || CBG_BackgroundGC(w) == NULL)
+        return;
+    if (XGetGCValues(lp_dpy, CBG_BackgroundGC(w), GCForeground, &v) &&
+        v.foreground == LabG_Background(w))
+        return;
+    v.foreground = LabG_Background(w);
+    v.background = LabG_Foreground(w);
+    v.graphics_exposures = False;
+    CBG_BackgroundGC(w) = XtGetGC(XtParent(w),
+                                  GCForeground | GCBackground |
+                                  GCGraphicsExposures, &v);
+}
+
+/* Pass 2: set the colors, parents before their children. */
+static void
+Apply(void)
+{
+    Arg args[16];
+    int i, j;
+
+    for (i = 0; i < lp_nchanges; i++) {
+        Widget w = lp_changes[i].w;
+
+        if (w->core.being_destroyed)
+            continue;
+        for (j = 0; j < lp_changes[i].n; j++)
+            XtSetArg(args[j], lp_changes[i].res[j], lp_changes[i].val[j]);
+        XtSetValues(w, args, lp_changes[i].n);
+        FixCascadeGadget(w);
         /* Some widgets (CDE's icon gadgets without a shadow) redraw only
          * part of themselves on a color change: repaint all of it. */
         if (XtIsRealized(XtIsWidget(w) ? w : XtParent(w))) {
@@ -223,16 +429,15 @@ Recolor(Widget w, const Pixel *from, const Pixel *to)
                            w->core.y, w->core.width, w->core.height, True);
         }
     }
+}
 
-    if (XtIsComposite(w)) {
-        CompositeWidget c = (CompositeWidget) w;
-
-        for (k = 0; k < c->composite.num_children; k++)
-            Recolor(c->composite.children[k], from, to);
-    }
-    if (XtIsWidget(w))
-        for (k = 0; k < w->core.num_popups; k++)
-            Recolor(w->core.popup_list[k], from, to);
+static void
+Recolor(Widget w, const Pixel *from, const Pixel *to)
+{
+    lp_nchanges = 0;
+    Collect(w, from, to);
+    Apply();
+    lp_nchanges = 0;
 }
 
 /* Every top-level widget of this client: the windows of the X tree

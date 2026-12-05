@@ -1,0 +1,39 @@
+#!/bin/ksh
+#####################################################################
+##  File:        0065.dtscale
+##
+##  Location:    CDE_DATA_TOP/config/Xsession.d/
+##
+##  Purpose:     Make the desktop larger on high-resolution (HiDPI)
+##               screens, at the scale of Settings > Displays > Scale
+##               (~/.dt/scale; "auto", the default, goes by the
+##               monitor's size and resolution).
+##
+##               dtscale gives CDE's fonts at the scaled size and writes
+##               ~/.dt/scale.resources (loaded by dtsession with
+##               sys.resources); here GTK, Qt and the pointer are told
+##               the same scale, unless the user already set them.
+##               At scale 1 nothing changes.
+##
+##  Sourced by:  CDE_INSTALLATION_TOP/bin/Xsession (after .dtprofile,
+##               before 0070.dtmodern, which hands the environment on
+##               to D-Bus and systemd).
+##
+##  Per-user opt-out (in $HOME/.dtprofile):  DT_NO_SCALE=1
+##
+##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+#####################################################################
+
+_dts_bin="${DT_BINPATH:-/usr/dt/bin}"
+if [ -z "$DT_NO_SCALE" ] && [ -n "$DISPLAY" ] && [ -x "$_dts_bin/dtscale" ]; then
+  "$_dts_bin/dtscale" 2>/dev/null
+  for _dts_kv in `"$_dts_bin/dtscale" -env 2>/dev/null`; do
+    _dts_k=${_dts_kv%%=*}
+    # the user's own settings (.dtprofile, ~/.profile) come first
+    if eval "[ -z \"\${$_dts_k}\" ]"; then
+      eval "$_dts_kv"
+      export $_dts_k
+    fi
+  done
+fi
+unset _dts_bin _dts_kv _dts_k

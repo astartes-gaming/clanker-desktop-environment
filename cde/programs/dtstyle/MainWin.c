@@ -648,6 +648,12 @@ ProcessComponentList(
 	  dtIcon = _DtGetIconFileName(style.screen, BORDERS_ICON, NULL, NULL, 0);
           helpTag = HELP_MAIN_WINDOW;
       }
+      else if (strcmp(string, BEHAVIOR) == 0)
+      {
+          cmp_string = CMPSTR(GETMESSAGE(4, 79, "Behavior"));
+	  dtIcon = _DtGetIconFileName(style.screen, BEHAVIOR_ICON, NULL, NULL, 0);
+          helpTag = HELP_MAIN_WINDOW;
+      }
       else if (strcmp(string, ACCESS) == 0)
       {
           cmp_string = CMPSTR(GETMESSAGE(4, 67, "Accessibility"));
@@ -715,7 +721,7 @@ callCancels( void )
      dialogStates[0] = '\0';
 
    if(style.colorDialog != NULL && XtIsManaged(style.colorDialog)) {
-       CancelBut.button_position = CANCEL_BUTTON;
+       CancelBut.button_position = C_CANCEL_BUTTON;
        XtCallCallbacks(style.colorDialog, XmNcallback, &CancelBut);
    }
 
@@ -875,6 +881,8 @@ OpenPanel(char *cd)
 
   else if (strcmp(cd, ACCESS) == 0)
     popup_accessBB(style.shell);
+  else if (strcmp(cd, BEHAVIOR) == 0)
+    popup_behaviorBB(style.shell);
 
   else if (strcmp(cd, SEARCHP) == 0)
     popup_searchBB(style.shell);

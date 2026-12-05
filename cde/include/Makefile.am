@@ -30,3 +30,19 @@ nobase_include_HEADERS = Dt/Editor.h \
 	Dt/DtXinerama.h \
 	Dt/SvcPam.h \
 	Dt/SvcDbus.h
+
+# Motif's xm_* bitmaps, used only when the system has none (configure.ac)
+EXTRA_DIST = motif-bitmaps/README \
+	motif-bitmaps/X11/bitmaps/xm_error \
+	motif-bitmaps/X11/bitmaps/xm_hour16 \
+	motif-bitmaps/X11/bitmaps/xm_hour16m \
+	motif-bitmaps/X11/bitmaps/xm_hour32 \
+	motif-bitmaps/X11/bitmaps/xm_hour32m \
+	motif-bitmaps/X11/bitmaps/xm_information \
+	motif-bitmaps/X11/bitmaps/xm_noenter16 \
+	motif-bitmaps/X11/bitmaps/xm_noenter16m \
+	motif-bitmaps/X11/bitmaps/xm_noenter32 \
+	motif-bitmaps/X11/bitmaps/xm_noenter32m \
+	motif-bitmaps/X11/bitmaps/xm_question \
+	motif-bitmaps/X11/bitmaps/xm_warning \
+	motif-bitmaps/X11/bitmaps/xm_working

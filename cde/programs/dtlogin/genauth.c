@@ -95,6 +95,8 @@ from the X Consortium.
 # include   <X11/Xos.h>
 # include   "dm.h"
 #include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #ifdef X_NOT_STDC_ENV
 #define Time_t long
@@ -156,7 +158,7 @@ InitXdmcpWrapper (void)
  *
  *   if (!sumFile (randomFile, sum)) {
  */
-    if (!sumFile ("/dev/mem", sum)) {
+    if (!sumFile ("/dev/urandom", sum)) {
 	sum[0] = time ((Time_t *) 0);
 	sum[1] = time ((Time_t *) 0);
     }
@@ -249,10 +251,39 @@ sumFile (char *name, long sum[2])
 
 #undef READ_LIMIT
 
+/*
+ * The cookie straight from the kernel's random number generator.  The
+ * code below it, from xdm, mixes the time of day with a key read from
+ * /dev/mem: on today's systems that is the same BIOS bytes on every
+ * machine of a type, or, where /dev/mem cannot be read (SELinux, kernel
+ * lockdown), the time again, so the cookie could be guessed.
+ */
+static int
+RandomBytes (char *buf, int len)
+{
+    int fd, n, got = 0;
+
+    if ((fd = open ("/dev/urandom", O_RDONLY)) < 0)
+	return 0;
+    while (got < len) {
+	n = read (fd, buf + got, len - got);
+	if (n < 0 && errno == EINTR)
+	    continue;
+	if (n <= 0)
+	    break;
+	got += n;
+    }
+    close (fd);
+    return got == len;
+}
+
 void
 GenerateAuthData (char *auth, int len)
 {
     long	    ldata[2];
+
+    if (RandomBytes (auth, len))
+	return;
 
 #ifdef ITIMER_REAL
     {

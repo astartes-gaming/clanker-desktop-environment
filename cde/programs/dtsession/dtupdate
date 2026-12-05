@@ -1,0 +1,171 @@
+#!/bin/sh
+#####################################################################
+##  dtupdate - update the desktop from its source code.
+##
+##  For a desktop installed with "make install" from a git checkout:
+##  shows what changed upstream, pulls it, rebuilds and installs it.
+##  The Style Manager's Updates panel runs it in a terminal ("Update
+##  Desktop from Source..."); it can also be run by hand.
+##
+##    dtupdate            check, ask, then update
+##    dtupdate --yes      do not ask
+##    dtupdate --check    only say whether there is anything new
+##
+##  The build directory is the one "make install" recorded in
+##  /usr/dt/config/source-dir, or $DT_SOURCE_DIR.  The build runs as
+##  the checkout's owner, at low priority, with as many jobs as the
+##  memory allows (a C++ compile can use about 1 GB), so a small laptop
+##  stays usable.  Only "make install" runs as root (sudo, doas or su).
+##  A failed build leaves the installed desktop as it was.
+##
+##  Plain POSIX sh (no $(...)).
+##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+#####################################################################
+
+DTTOP=/usr/dt
+UPSTREAM=https://github.com/astartes-gaming/clanker-desktop-environment.git
+LOG=${HOME:-/tmp}/.dt/update.log
+
+have() { command -v "$1" >/dev/null 2>&1; }
+# The checkout may belong to root (built with "sudo make"): git refuses
+# another user's repository unless told it is safe, for this command.
+git() { command git -c 'safe.directory=*' "$@"; }
+say()  { printf '%s\n' "$*"; }
+die()  { say ""; say "dtupdate: $*"; exit 1; }
+
+ask() {     # ask "question" default(y|n)
+    [ -n "$YES" ] && return 0
+    if [ "$2" = y ]; then printf '%s [Y/n] ' "$1"; else printf '%s [y/N] ' "$1"; fi
+    read ans || return 1
+    case $ans in
+        [yY]*) return 0 ;;
+        [nN]*) return 1 ;;
+        '')    [ "$2" = y ] ;;
+        *)     return 1 ;;
+    esac
+}
+
+YES= CHECK=
+for a; do
+    case $a in
+        -y|--yes)   YES=1 ;;
+        --check)    CHECK=1 ;;
+        -h|--help)  sed -n '3,20p' "$0" | sed 's/^##  \{0,1\}//'; exit 0 ;;
+        *)          die "unknown option: $a" ;;
+    esac
+done
+
+have git  || die "git is not installed."
+have make || die "make is not installed."
+
+# --- Where the desktop was built ------------------------------------
+build=${DT_SOURCE_DIR:-}
+if [ -z "$build" ] && [ -r $DTTOP/config/source-dir ]; then
+    build=`head -1 $DTTOP/config/source-dir`
+fi
+if [ -z "$build" ] || [ ! -f "$build/Makefile" ]; then
+    say "The desktop was not installed from a source checkout on this"
+    say "computer (or the checkout has moved), so there is nothing to"
+    say "update here.  If your distribution packages it, update it with"
+    say "the system update instead."
+    say ""
+    say "To build it from source, run:"
+    say "    git clone $UPSTREAM"
+    say "    cd clanker-desktop-environment/cde"
+    say "    ./autogen.sh && ./configure && make && sudo make install"
+    say "After that, this command updates it."
+    exit 1
+fi
+top=`git -C "$build" rev-parse --show-toplevel 2>/dev/null` ||
+    die "$build is not a git checkout."
+
+# Work as the checkout's owner; root only for "make install".
+ROOT=
+if [ "`id -u`" != 0 ]; then
+    if have sudo; then ROOT=sudo
+    elif have doas; then ROOT=doas
+    else ROOT=su; fi
+fi
+asroot() {
+    if [ -z "$ROOT" ]; then "$@"
+    elif [ "$ROOT" = su ]; then
+        q=; for w; do q="$q '`printf '%s' "$w" | sed "s/'/'\\\\''/g"`'"; done
+        su root -c "$q"
+    else $ROOT "$@"; fi
+}
+owner() {   # run as whoever may write the checkout
+    if [ -w "$top/.git" ]; then "$@"
+    elif [ "$1" = git ]; then shift; asroot git -c 'safe.directory=*' "$@"
+    else asroot "$@"; fi
+}
+
+# --- What is new -----------------------------------------------------
+cd "$top" || exit 1
+branch=`git symbolic-ref --short -q HEAD` ||
+    die "$top is not on a branch (a detached checkout); switch to one first."
+up=`git rev-parse --abbrev-ref -q "$branch@{upstream}" 2>/dev/null` ||
+    die "branch $branch follows no remote branch; set one with
+    git -C $top branch --set-upstream-to=origin/$branch"
+
+say "Source:  $top ($branch, following $up)"
+say "Checking for changes..."
+owner git fetch --quiet "${up%%/*}" || die "could not reach the remote (no network?)."
+new=`git rev-list --count HEAD.."$up"`
+local_only=`git rev-list --count "$up"..HEAD`
+say ""
+if [ "$new" = 0 ]; then
+    say "The desktop is up to date (`git log -1 --format='%h, %cd' --date=short`)."
+    [ -n "$CHECK" ] && exit 0
+    ask "Rebuild and reinstall it anyway?" n || exit 0
+else
+    say "$new new change(s):"
+    git log --format='  %h %s' HEAD.."$up" | head -40
+    [ "$new" -gt 40 ] && say "  ... and `expr $new - 40` more"
+    [ -n "$CHECK" ] && exit 0
+    say ""
+    ask "Update, rebuild and install the desktop now?" y || exit 0
+    # A changed file that the new version no longer tracks is a build
+    # output that had been committed by mistake: the build makes it
+    # again, so drop the change.  Any other change is the user's.
+    for f in `git diff --name-only HEAD`; do
+        git cat-file -e "$up:$f" 2>/dev/null || owner git checkout -q HEAD -- "$f"
+    done
+    if [ -n "`git status --porcelain --untracked-files=no`" ]; then
+        die "the checkout has local changes; commit or stash them first:
+    git -C $top status"
+    fi
+    if [ "$local_only" != 0 ]; then
+        say "Your $local_only local commit(s) will be rebased onto the new ones."
+        owner git rebase --quiet "$up" || {
+            owner git rebase --abort 2>/dev/null
+            die "your local commits conflict with the new ones; nothing was changed."
+        }
+    else
+        owner git merge --quiet --ff-only "$up" || die "could not update the checkout."
+    fi
+fi
+
+# --- Build -----------------------------------------------------------
+cpus=`getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1`
+memgb=`awk '/^MemAvailable:/ {print int($2 / 1048576)}' /proc/meminfo 2>/dev/null`
+jobs=$cpus
+[ -n "$memgb" ] && [ "$memgb" -lt "$jobs" ] && jobs=$memgb
+[ "$jobs" -ge 1 ] 2>/dev/null || jobs=1
+mkdir -p "`dirname "$LOG"`"
+say ""
+say "Building with $jobs job(s); this can take a while on a slow computer."
+say "(The full log is in $LOG.)"
+nice=; have nice && nice="nice -n 10"
+have ionice && nice="ionice -c 3 $nice"
+# shellcheck disable=SC2086
+if ! owner $nice make -C "$build" -j"$jobs" >"$LOG" 2>&1; then
+    tail -20 "$LOG"
+    die "the build failed (see $LOG).  The installed desktop was not changed."
+fi
+say "Built.  Installing (this needs the administrator password)..."
+asroot make -C "$build" install >>"$LOG" 2>&1 ||
+    { tail -20 "$LOG"; die "installing failed (see $LOG)."; }
+
+say ""
+say "The desktop is updated to `git log -1 --format='%h (%cd)' --date=short`."
+say "Log out and back in to use the new version."

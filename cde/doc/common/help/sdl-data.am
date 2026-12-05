@@ -6,9 +6,17 @@
 cmngraphdir = $(CDE_DATA_TOP)/appconfig/help/$(LANG)/graphics
 dist_cmngraph_DATA = $(shell find common/graphics/*)
 
-# install the common/*.hf files
+# install the common/*.hf files.  configure leaves CDE_DATA_TOP in them
+# as "${prefix}", which only make expands: without the real path the
+# Help Manager's top level shows "Missing Graphic" for the CDE logo.
 hfdirdir = $(CDE_DATA_TOP)/appconfig/help/$(LANG)
-dist_hfdir_DATA = $(shell ls common/*.hf)
+HF_FILES = $(shell ls common/*.hf)
+
+install-data-local:
+	$(MKDIR_P) $(DESTDIR)$(hfdirdir)
+	for f in $(HF_FILES); do \
+	    sed -e 's|$${prefix}|$(prefix)|g' $$f > $(DESTDIR)$(hfdirdir)/`basename $$f` || exit 1; \
+	done
 
 # Now, install any graphics assets found for each help section
 

@@ -28,6 +28,7 @@
 
 #include "WmGlobal.h"
 #include "WmSnap.h"
+#include "WmPanelHide.h"
 #include "WmWinConf.h"
 #include "WmWinState.h"
 #include "WmWrkspace.h"
@@ -217,6 +218,27 @@ SnapZoneRect (ClientData *pcd, int zone, int ptrX, int ptrY,
 
     HeadRect (pcd, ptrX, ptrY, &head);
     half = head.w / 2;
+
+    /* Side tiles stop at the Front Panel when it runs along the top or
+     * bottom of this monitor, so it stays visible (maximize keeps
+     * CDE's whole-screen behavior). */
+    if (zone == SNAP_ZONE_LEFT || zone == SNAP_ZONE_RIGHT)
+    {
+	int px, py, pw, ph;
+
+	if (PanelShownRect (&px, &py, &pw, &ph) &&
+	    px < head.x + head.w && px + pw > head.x &&
+	    py < head.y + head.h && py + ph > head.y && ph < head.h / 2)
+	{
+	    if (py + ph / 2 > head.y + head.h / 2)	/* bottom */
+		head.h = py - head.y;
+	    else					/* top */
+	    {
+		head.h -= py + ph - head.y;
+		head.y = py + ph;
+	    }
+	}
+    }
 
     *pY = head.y;
     *pH = (unsigned int) head.h;

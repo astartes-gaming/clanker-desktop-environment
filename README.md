@@ -7,6 +7,8 @@ today: modern logins and sessions, laptops and touchpads, picture
 wallpapers, a GPU compositor, settings panels, and a lot of security
 fixes.
 
+![The Clanker desktop: Geany (a GTK application) in the CDE colors, the File Manager, a notification and the Front Panel](docs/images/desktop.png)
+
 It is developed with heavy assistance from AI (Claude). CDE's source is
 licensed under the LGPL 2.0 or later; so is everything Clanker adds.
 
@@ -34,6 +36,20 @@ CDE behaves as it always did.
 - GTK and Qt applications can follow the CDE colour palette: Settings > Color > *Apply colors to
   GTK and Qt applications*. With `xsettingsd` installed, running GTK
   applications change color at once, without a restart or logout.
+  Flatpak applications are allowed to read the theme too.
+- **Search** (the magnifier on the Front Panel, or **Super+S**):
+  applications, settings, open windows, files and the web, and a
+  calculator. Flatpak and Snap applications are listed too.
+- Notifications from applications appear at the top right, in the CDE
+  colors when [dunst](https://dunst-project.org) is installed.
+- XDG desktop portals use GTK's back-ends in CDE sessions
+  (`cde-portals.conf`), so file dialogs of Flatpak applications work
+  and match the palette.
+
+<p>
+  <img src="docs/images/tiling.png" width="49%" alt="Two windows tiled side by side with Super+Left and Super+Right">
+  <img src="docs/images/search.png" width="49%" alt="Search listing the editors for &quot;edit&quot;">
+</p>
 
 **Front Panel**
 - A system tray for applications' tray icons.
@@ -61,8 +77,9 @@ CDE behaves as it always did.
 
 **Settings and session**
 - Settings panels for **Network** (NetworkManager), **Bluetooth**
-  (BlueZ), **Updates** (PackageKit, apt, dnf, zypper, pacman, BSD
-  package tools) and **Autostart** (start applications at login).
+  (BlueZ), **Updates** (PackageKit, apt, dnf, zypper, pacman, Gentoo's
+  emerge, BSD package tools; and the desktop itself, rebuilt from its
+  git checkout) and **Autostart** (start applications at login).
 - **Lock Screen**, **Suspend**, **Restart...** and **Shut Down...** in
   the Workspace menu (right-click the desktop).
 - Browsers and video players can keep the screen from blanking and
@@ -72,7 +89,18 @@ CDE behaves as it always did.
   Manager with the file selected (`org.freedesktop.FileManager1`).
 - Logins work on current Linux-PAM. Sessions are registered with logind
   and use the user D-Bus, XDG autostart and systemd's
-  `graphical-session.target`.
+  `graphical-session.target`. On Fedora the session gets the user's
+  SELinux context.
+- `make install` adds **CDE** to the session list of SDDM, GDM,
+  LightDM, greetd greeters and other display managers.
+- The session keeps your system language even where CDE has no
+  translation for it (`C.UTF-8`, `es_ES.UTF-8`...), so window titles
+  and applications keep UTF-8.
+
+<p>
+  <img src="docs/images/settings.png" width="49%" alt="The Settings window: Color, Font, Backdrop, Keyboard, Shortcuts, Input, Mouse, Displays, Autostart, Front Panel, Search, Session, Users, Region, Accessibility, Updates and more">
+  <img src="docs/images/workspace-menu.png" width="49%" alt="The Workspace menu with Lock Screen, Suspend, Restart and Shut Down">
+</p>
 
 **Security**
 - Temporary-file races, privilege-drop bugs, heap overflows and
@@ -83,6 +111,27 @@ CDE behaves as it always did.
 - The screen lock no longer locks you out after a single typo.
 - Builds use stack protection, `_FORTIFY_SOURCE` and full RELRO by
   default. `--with-malloc=` links an alternative allocator.
+
+## Runs your applications
+
+Modern GTK, Qt and KDE programs, games and CDE-era Motif programs all
+run in the session; GTK and Qt programs take the CDE palette and follow
+changes to it live. Tested in a Debian 13 VM with software rendering
+(OpenGL and Vulkan both work): Firefox, Chromium, Thunderbird,
+LibreOffice, GIMP, Inkscape, Blender, Krita, Kdenlive, OBS Studio, VLC,
+Audacity, KDE's Kate, Dolphin and Okular; SuperTuxKart, Luanti,
+Wesnoth, OpenTTD, Warzone 2100, The Powder Toy, Mindustry, ClassiCube
+and more; NEdit, DDD, Grace, xfig and the X11 classics. The full list
+is on the wiki's [Compatibility](docs/wiki/Compatibility.md) page.
+
+<p>
+  <img src="docs/images/apps.jpg" width="100%" alt="GIMP, Blender, LibreOffice Writer, OBS Studio, Inkscape and Chromium running in CDE">
+  <img src="docs/images/games.jpg" width="100%" alt="SuperTux, Battle for Wesnoth, Neverball, Hedgewars, Mindustry and ClassiCube running in CDE">
+</p>
+<p>
+  <img src="docs/images/classic-apps.png" width="49%" alt="Grace, NEdit, the CDE Calendar and Calculator, xclock and xeyes">
+  <img src="docs/images/live-theming.png" width="49%" alt="Geany recolored to the Golden palette without restarting">
+</p>
 
 ## Install
 
@@ -114,7 +163,9 @@ sudo apt install build-essential autoconf automake libtool pkgconf \
     bison ksh m4 ncompress x11-xserver-utils xfonts-utils xbitmaps
 ```
 
-The authoritative list is `cde/debian/control`. `libxi-dev`,
+The authoritative list is `cde/debian/control`. Fedora, Arch, openSUSE
+and Gentoo package lists are on the
+[wiki](https://github.com/astartes-gaming/clanker-desktop-environment/wiki/Installing-on-your-distribution). `libxi-dev`,
 `libxrandr-dev`, `libpng-dev` and `libdbus-1-dev` are optional: without
 them you lose, respectively, the touchpad settings, monitor hotplug, the
 PNG fix and the D-Bus services (`--without-dbus` turns them off).
@@ -138,7 +189,9 @@ to configure.
 
 ### Log in
 
-- **With dtlogin**, CDE's own login screen:
+- **With dtlogin**, CDE's own login screen (here on Arch Linux):
+
+  <img src="docs/images/login.png" width="60%" alt="The dtlogin screen asking for a user name">
 
   ```sh
   sudo cp cde/contrib/rc/systemd/dtlogin.service /etc/systemd/system/
@@ -146,12 +199,10 @@ to configure.
   sudo systemctl enable --now dtlogin
   ```
 
-- **With your current login screen** (SDDM, GDM, LightDM): install the
-  session entry, then pick **CDE** at the login screen.
-
-  ```sh
-  sudo cp cde/contrib/desktopentry/cde.desktop /usr/share/xsessions/
-  ```
+- **With your current login screen** (SDDM, GDM, LightDM, greetd,
+  LXDM...): `make install` puts the session entry in
+  `/usr/share/xsessions` (`--with-xsessions-dir` changes it), so pick
+  **CDE** at the login screen.
 
 ## Use
 
@@ -165,6 +216,7 @@ setting in detail.
 | Connect to Wi-Fi | Settings > Network |
 | Pair a Bluetooth device | Settings > Bluetooth > *Scan*, then *Pair* |
 | Update the system | Settings > Updates > *Update Now...* |
+| Update the desktop built from source | Settings > Updates > *Update Desktop from Source...* (or run `dtupdate`) |
 | Start an application at login | Settings > Autostart > *Add...* |
 | Turn on the compositor | Settings > Window > *Use Compositor* |
 | Theme GTK and Qt applications | Settings > Color |

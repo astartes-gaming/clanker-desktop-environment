@@ -18,9 +18,15 @@ XCOMM Linux-PAM: a leading "-" skips modules that are not installed, so
 XCOMM this works with systemd-logind, elogind, or neither.
 XCOMM pam_lastlog was removed from Linux-PAM 1.6+, so it must not be
 XCOMM "required" (that made every dtlogin login fail on current distros).
+XCOMM SELinux (Fedora, RHEL...): leave dtlogin's own context before the
+XCOMM other session modules and give the session the user's context after
+XCOMM pam_loginuid, as gdm and lightdm do; without it the whole session
+XCOMM ran as dtlogin's unconfined_service_t.
+-session required pam_selinux.so close
 -session optional pam_lastlog.so
 -session optional pam_lastlog2.so
 -session optional pam_loginuid.so
+-session required pam_selinux.so open
 -session optional pam_env.so readenv=1
 -session optional pam_limits.so
 XCOMM Register the session with logind: XDG_RUNTIME_DIR, the per-user

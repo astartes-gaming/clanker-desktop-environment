@@ -314,6 +314,85 @@ ACTION Open
 	EXEC_STRING	CDE_INSTALLATION_TOP/bin/dtappfind -launch "%Arg_1%"
 }
 
+XCOMM Downloaded application files: double-click starts or installs them
+XCOMM (dtrunapp).  The name patterns win over the executable bit, so an
+XCOMM AppImage is an APPIMAGE whether it is executable yet or not.
+
+DATA_ATTRIBUTES APPIMAGE
+{
+	ACTIONS		Run
+	ICON		Dtexec
+	IS_EXECUTABLE	true
+	MIME_TYPE	application/vnd.appimage
+	DESCRIPTION	A portable application (AppImage).  Run (double-click) \
+			starts it; it is made executable first if needed.
+}
+
+DATA_CRITERIA APPIMAGE1
+{
+	DATA_ATTRIBUTES_NAME	APPIMAGE
+	NAME_PATTERN		*.[Aa]pp[Ii]mage
+	MODE			f
+}
+
+DATA_ATTRIBUTES FLATPAK_APP
+{
+	ACTIONS		Install
+	ICON		Dtexec
+	MIME_TYPE	application/vnd.flatpak.ref
+	DESCRIPTION	A Flatpak application reference or bundle.  Install \
+			(double-click) installs it with Flatpak.
+}
+
+DATA_CRITERIA FLATPAK_APP1
+{
+	DATA_ATTRIBUTES_NAME	FLATPAK_APP
+	NAME_PATTERN		*.flatpakref
+	MODE			f
+}
+
+DATA_CRITERIA FLATPAK_APP2
+{
+	DATA_ATTRIBUTES_NAME	FLATPAK_APP
+	NAME_PATTERN		*.flatpak
+	MODE			f
+}
+
+DATA_ATTRIBUTES INSTALLER
+{
+	ACTIONS		Run
+	ICON		Dtexec
+	IS_EXECUTABLE	true
+	MIME_TYPE	application/x-executable
+	DESCRIPTION	A self-extracting installer.  Run (double-click) starts \
+			it in a terminal window.
+}
+
+DATA_CRITERIA INSTALLER1
+{
+	DATA_ATTRIBUTES_NAME	INSTALLER
+	NAME_PATTERN		*.run
+	MODE			f
+}
+
+ACTION Run
+{
+	LABEL		Run
+	ARG_TYPE	APPIMAGE,INSTALLER
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	CDE_INSTALLATION_TOP/bin/dtrunapp "%Arg_1%"
+}
+
+ACTION Install
+{
+	LABEL		Install
+	ARG_TYPE	FLATPAK_APP
+	TYPE		COMMAND
+	WINDOW_TYPE	NO_STDIO
+	EXEC_STRING	CDE_INSTALLATION_TOP/bin/dtrunapp "%Arg_1%"
+}
+
 XCOMM ######
 
 ACTION OpenDtIntro
@@ -490,6 +569,17 @@ ACTION DtwmrcEdit
 }
 
 XCOMM ######
+
+ACTION ReloadPanel
+{
+	LABEL		Reload Front Panel
+        TYPE            TT_MSG
+        TT_CLASS	TT_REQUEST
+        TT_SCOPE	TT_SESSION
+        TT_OPERATION	DtPanel_Reload
+        DESCRIPTION     Builds the Front Panel again from its definition \
+			files, keeping your changes to it.
+}
 
 ACTION RestorePanel
 {

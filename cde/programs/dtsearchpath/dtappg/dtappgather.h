@@ -54,6 +54,8 @@ class AppManagerDirectory {
 
  private:
   int goodFile (const CString &, const CString &) const;
+  void GatherGroup (const CString & source, const CString & target);
+  void RemoveGroupDirs ();
 
   CString          dirname_;
   CDEEnvironment * user_;

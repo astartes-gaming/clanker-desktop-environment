@@ -46,6 +46,8 @@ extern void _DtTermActionHardReset(Widget w, XEvent *event,
 	String *params, Cardinal *num_params);
 extern void _DtTermActionInsertLine(Widget w, XEvent *event,
 	String *params, Cardinal *num_params);
+extern void _DtTermActionXtermKey(Widget w, XEvent *event,
+	String *params, Cardinal *num_params);
 extern void _DtTermActionMoveCursor(Widget w, XEvent *event,
 	String *params, Cardinal *num_params);
 extern void _DtTermActionScroll(Widget w, XEvent *event,

@@ -44,7 +44,8 @@ LD_LIBRARY_PATH=$STAGE/usr/dt/lib find "$STAGE/usr/dt" -type f -perm -u+x \
     awk '/=>/ && $3 ~ /^\// {print $3}' | grep -v "$STAGE" | sort -u |
 while read -r lib; do
     for p in "$lib" "/usr$lib" "$(readlink -f "$lib")" "${lib#/usr}"; do
-        r=$(dpkg -S "$p" 2>/dev/null | grep -v '^diversion' | head -1 | cut -d: -f1)
+        # C locale: the diversion lines filtered here are translated.
+        r=$(LC_ALL=C dpkg -S "$p" 2>/dev/null | grep -v '^diversion' | head -1 | cut -d: -f1)
         if [ -n "$r" ]; then echo "$r"; break; fi
     done
 done | sort -u | tr '\n' ' ' >"$OUT/runtime-pkgs.txt"

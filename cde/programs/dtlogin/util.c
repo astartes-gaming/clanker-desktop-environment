@@ -58,6 +58,7 @@
 #include    <setjmp.h>
 #include    <string.h>
 #include    <dirent.h>
+#include    <locale.h>
 #include    <Dt/MsgCatP.h>
 #include    <X11/Xutil.h>
 #include    <X11/Intrinsic.h>
@@ -720,6 +721,22 @@ setLang( struct display *d, char **env , char *langptr)
         }
     } else
       set_def_lang = TRUE;
+
+    /*
+     * Not one of CDE's translations, but a locale this system has
+     * (C.UTF-8, es_ES.UTF-8...): keep it.  CDE's own programs then
+     * show their built-in English text, and everything else (window
+     * titles, GTK and Qt programs, file names) keeps its UTF-8.
+     */
+    if (set_def_lang && d->language[0] != '\0') {
+        locale_t loc = newlocale(LC_ALL_MASK, d->language, (locale_t) 0);
+
+        if (loc != (locale_t) 0) {
+            freelocale(loc);
+            env = setEnv(env, "LANG", d->language);
+            set_def_lang = FALSE;
+        }
+    }
 
     if (set_def_lang) {
         env = setEnv(env, "LANG", "C");

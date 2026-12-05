@@ -283,6 +283,11 @@ dtInitializeMessaging(Widget toplevel)
         ToolTalkError(toplevel, errfmt, status);
 	return;
     }
+    status = tt_pattern_op_add(request_pattern, "DtPanel_Reload");
+    if (status != TT_OK) {
+        ToolTalkError(toplevel, errfmt, status);
+	return;
+    }
     status = tt_pattern_op_add(request_pattern, "DtWorkspace_SetCurrent");
     if (status != TT_OK) {
         ToolTalkError(toplevel, errfmt, status);
@@ -722,6 +727,17 @@ RequestMsgCB(Tt_message m, Tt_pattern p)
 	tt_message_destroy(m);
 
 	SessionDeleteAll();
+
+	F_Restart( DTWM_REQP_NO_CONFIRM, NULL, NULL );
+    }
+    else if (!strcmp(op, "DtPanel_Reload")) {
+	/*
+	 * Build the Front Panel again from the *.fp files, keeping the
+	 * user's changes (unlike DtPanel_Restore): a restart, which
+	 * keeps every window as it is.
+	 */
+	tt_message_reply(m);
+	tt_message_destroy(m);
 
 	F_Restart( DTWM_REQP_NO_CONFIRM, NULL, NULL );
     }

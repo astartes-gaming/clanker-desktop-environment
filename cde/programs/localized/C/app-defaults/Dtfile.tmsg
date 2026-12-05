@@ -112,8 +112,8 @@ $   Message 17, 18. Menu label is Properties
 $     17 = Text displayed by Properties menu option
 $     18 = Keys used to accelerate to Properties option
 $ 
-17 Ctrl+<BackSpace>
-18 Ctrl<Key>osfBackSpace
+17 Alt+Enter
+18 Alt<Key>Return
 $ 
 $   Message 19, 20. Menu label is Select All
 $     19 = Text displayed by Select All menu option

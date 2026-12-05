@@ -8,7 +8,9 @@
 ##      sh /root/payload/selftest.sh [PASSWORD]
 ##
 ##  PASSWORD is the test user's; without it the screen-lock and
-##  suspend checks are skipped.  Every check prints PASS, FAIL or SKIP;
+##  suspend checks are skipped (SELFTEST_NO_SUSPEND=1 skips only the
+##  suspend: a VM whose RTC alarm fails to wake it stays asleep).
+##  Every check prints PASS, FAIL or SKIP;
 ##  the exit status is the number of failures.  The checks change the
 ##  session (wallpaper, touchpad file, resolution) and restore what
 ##  they reasonably can.
@@ -133,7 +135,7 @@ if command -v readelf >/dev/null 2>&1; then
     check "dtwm is built with full RELRO" \
           sh -c "readelf -d /usr/dt/bin/dtwm | grep -q BIND_NOW"
     check "dtsession uses stack protection" \
-          sh -c "readelf --dyn-syms /usr/dt/bin/dtsession | grep -q __stack_chk_fail"
+          sh -c "readelf -W --dyn-syms /usr/dt/bin/dtsession | grep -q __stack_chk_fail"
 else
     skp "binary hardening (install binutils to check)"
 fi
@@ -268,7 +270,9 @@ if [ -n "$PW" ]; then
 
     check "a sleep inhibitor is held for locking" \
           sh -c "systemd-inhibit --list --no-pager | grep -q 'Lock the screen before sleeping'"
-    if command -v rtcwake >/dev/null 2>&1 &&
+    if [ -n "$SELFTEST_NO_SUSPEND" ]; then
+        skp "suspend (SELFTEST_NO_SUSPEND)"
+    elif command -v rtcwake >/dev/null 2>&1 &&
        rtcwake -m no -s 15 >/dev/null 2>&1; then
         # through logind, like closing the lid; the RTC alarm wakes us
         systemctl suspend
@@ -484,14 +488,24 @@ if x python3 -c 'import ctypes' 2>/dev/null; then
 else
     skp "system tray (no python3)"
 fi
-# The busy light, above Exit, opens a task manager.
+# The busy light, above Exit, opens a task manager.  It sits at the
+# right end of the switch (the full-height part of the panel holding
+# the workspace buttons), in its top fifth; the panel's layout depends
+# on the screen size, so find the switch rather than use one offset.
 fp=`x xdotool search --classname FrontPanel 2>/dev/null | while read w; do
     x xprop -id $w _NET_WM_WINDOW_TYPE | grep -q DOCK && echo $w; done | head -1`
 # under plain dtwm the panel isn't a DOCK window: take the shell itself
 [ -z "$fp" ] && fp=`x xdotool search --classname FrontPanel 2>/dev/null | head -1`
-set -- `x xwininfo -id ${fp:-0} 2>/dev/null | awk '/Absolute upper-left [XY]/ {print $4}'`
+set -- `x xwininfo -id ${fp:-0} -tree 2>/dev/null | awk '
+    $1 ~ /^0x/ && match($0, /[0-9]+x[0-9]+[+]-?[0-9]+[+]-?[0-9]+ +[+]-?[0-9]+[+]-?[0-9]+/) {
+        split(substr($0, RSTART, RLENGTH), f, /[x+ ]+/)
+        if (!pw) { pw = f[1]; ph = f[2]; next }
+        if (f[4] == 0 && f[1] < pw / 2 && f[2] >= ph - 4) {
+            print f[5] + f[1] - 15, f[6] + int(f[2] / 5); exit
+        }
+    }'`
 if [ -n "$2" ]; then
-    x xdotool mousemove $(($1 + 649)) $(($2 + 15)) click 1; sleep 6
+    x xdotool mousemove $1 $2 click 1; sleep 6
     tm=`x xdotool search --onlyvisible --name '^Task Manager' 2>/dev/null | head -1`
     check "the busy light opens the Task Manager" test -n "$tm"
     [ -n "$tm" ] && x xdotool windowclose $tm 2>/dev/null

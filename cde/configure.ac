@@ -643,16 +643,29 @@ AC_CHECK_LIB([Xi], [XISelectEvents],
         [#include <X11/Xlib.h>])], [], $X_LIBS)
 AM_CONDITIONAL([HAVE_XI2], [test "$have_xi2" = yes])
 
+dnl Motif's cursor and message bitmaps (X11/bitmaps/xm_*): openSUSE's
+dnl Motif package leaves them out, so use CDE's copy when they are missing.
+AC_CHECK_HEADER([X11/bitmaps/xm_error], [],
+    [CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} "'-I$(top_srcdir)/include/motif-bitmaps'])
+
 dnl Backdrop pictures: Motif 2.3's PNG reader gets the colours of RGB,
 dnl palette and greyscale PNGs wrong, so CDE reads PNG itself when
 dnl libpng is available (lib/DtWidget/Picture.c).  Optional.
+dnl pkg-config first: some systems (openSUSE) have only libpng16.so and
+dnl include/libpng16/png.h, which plain -lpng and <png.h> miss.
 have_libpng=no
-AC_CHECK_LIB([png], [png_create_read_struct],
-    [AC_CHECK_HEADER([png.h], [have_libpng=yes])])
 PNGLIB=
+PKG_CHECK_MODULES([LIBPNG], [libpng], [have_libpng=yes],
+    [PKG_CHECK_MODULES([LIBPNG], [libpng16], [have_libpng=yes], [:])])
+if test "$have_libpng" = yes; then
+    CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} ${LIBPNG_CFLAGS}"
+    PNGLIB="${LIBPNG_LIBS}"
+else
+    AC_CHECK_LIB([png], [png_create_read_struct],
+        [AC_CHECK_HEADER([png.h], [have_libpng=yes; PNGLIB=-lpng])])
+fi
 if test "$have_libpng" = yes; then
     AC_DEFINE([HAVE_LIBPNG], [1], [Define if libpng is available])
-    PNGLIB=-lpng
 fi
 AC_SUBST(PNGLIB)
 
@@ -785,6 +798,29 @@ AC_SUBST(XDMCPLIB)
 
 dnl iconv
 AM_ICONV
+
+dnl Session entries for display managers (SDDM, GDM, LightDM, greetd,
+dnl ly...), so "CDE" is offered at their login screens after make install.
+dnl --with-xsessions-dir=no / --with-wayland-sessions-dir=no skip them
+dnl (packages that install them themselves).
+case "x$prefix" in
+  x/usr|x/usr/local|x/usr/dt|xNONE) _cde_sessions_base=/usr/share ;;
+  *) _cde_sessions_base="${prefix}/share" ;;
+esac
+AC_ARG_WITH([xsessions-dir],
+  AS_HELP_STRING([--with-xsessions-dir=DIR],
+    [where to install the CDE X session entry (default: /usr/share/xsessions, or PREFIX/share/xsessions; "no" to skip)]),
+  [XSESSIONS_DIR="$withval"],
+  [XSESSIONS_DIR="${_cde_sessions_base}/xsessions"])
+AC_ARG_WITH([wayland-sessions-dir],
+  AS_HELP_STRING([--with-wayland-sessions-dir=DIR],
+    [where to install the CDE (Xwayland) session entry (default: /usr/share/wayland-sessions, or PREFIX/share/wayland-sessions; "no" to skip)]),
+  [WAYLAND_SESSIONS_DIR="$withval"],
+  [WAYLAND_SESSIONS_DIR="${_cde_sessions_base}/wayland-sessions"])
+AC_SUBST(XSESSIONS_DIR)
+AC_SUBST(WAYLAND_SESSIONS_DIR)
+AM_CONDITIONAL([INSTALL_XSESSION], [test "x$XSESSIONS_DIR" != xno])
+AM_CONDITIONAL([INSTALL_WAYLAND_SESSION], [test "x$WAYLAND_SESSIONS_DIR" != xno])
 
 dnl figure out pam support
 dnl Right now this only works on linux and netbsd (9.2 tested)

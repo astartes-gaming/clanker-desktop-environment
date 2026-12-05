@@ -661,3 +661,60 @@ _DtTermActionEditKeyExecute(Widget w, XEvent *event, String *params,
        
        }
 }   
+
+
+/*
+ * xterm-key(home|end|up|down|right|left|insert|delete|prior|next)
+ *
+ * Send what xterm sends for the key, so shells and editors see Home, End
+ * and modified keys the way they do in other terminals:
+ *   Home/End              ESC [ H / ESC [ F   (ESC O H / ESC O F in
+ *                                               application cursor mode)
+ *   with Shift/Alt/Ctrl   ESC [ 1 ; m H, ESC [ 1 ; m A..D (arrows),
+ *                         ESC [ n ; m ~ (Insert 2, Delete 3, PgUp 5, PgDn 6)
+ * where m = 1 + Shift(1) + Alt(2) + Ctrl(4).  Unmodified arrows and
+ * editing keys keep their own actions (move-cursor, vt-edit-key).
+ */
+void
+_DtTermActionXtermKey(Widget w, XEvent *event,
+	String *params, Cardinal *num_params)
+{
+    static const struct { const char *name; char final; int number; } keys[] = {
+	{ "home", 'H', 0 }, { "end", 'F', 0 },
+	{ "up", 'A', 0 }, { "down", 'B', 0 }, { "right", 'C', 0 }, { "left", 'D', 0 },
+	{ "insert", '~', 2 }, { "delete", '~', 3 }, { "prior", '~', 5 }, { "next", '~', 6 },
+    };
+    char seq[16];
+    unsigned int state = 0;
+    int i, mod;
+
+    if (*num_params < 1)
+	return;
+    if (event && (event->type == KeyPress || event->type == KeyRelease))
+	state = event->xkey.state;
+
+    for (i = 0; i < (int) XtNumber(keys); i++)
+	if (!strcmp(params[0], keys[i].name))
+	    break;
+    if (i == (int) XtNumber(keys))
+	return;
+
+    mod = 1 + ((state & ShiftMask) ? 1 : 0) + ((state & Mod1Mask) ? 2 : 0) +
+	  ((state & ControlMask) ? 4 : 0);
+
+    if (keys[i].number)
+    {
+	if (mod > 1)
+	    (void) sprintf(seq, "\033[%d;%d~", keys[i].number, mod);
+	else
+	    (void) sprintf(seq, "\033[%d~", keys[i].number);
+    }
+    else if (mod > 1)
+	(void) sprintf(seq, "\033[1;%d%c", mod, keys[i].final);
+    else if (((DtTermWidget)w)->vt.td->applicationMode)
+	(void) sprintf(seq, "\033O%c", keys[i].final);
+    else
+	(void) sprintf(seq, "\033[%c", keys[i].final);
+
+    _DtTermWriteEscSeq(w, seq);
+}
