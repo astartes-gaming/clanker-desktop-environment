@@ -46,6 +46,7 @@
 #include "tt_options.h"
 #include "mp/mp_auth.h"
 #include "mp/mp_rpc_client.h"
+#include "mp/mp_stream_socket.h"
 #include "mp/mp_xdr_functions.h"
 #include "util/tt_host.h"
 #include "util/tt_port.h"
@@ -151,11 +152,16 @@ init(_Tt_host_ptr &host, int program, int version,
 	_server_addr.sin_family = AF_INET;
 	_server_addr.sin_port = htons((optval) ? 0 : 4000);
 
-	// Same host as us: use loopback, where ttsession listens unless
-	// TT_ALLOW_REMOTE is set (mirrors _Tt_stream_socket::init()).
+	// Loopback, where ttsession listens unless TT_ALLOW_REMOTE is
+	// set; with it, only for the same host (mirrors
+	// _Tt_stream_socket::init()).  Without it no other address can
+	// answer, and the address comparison fails for a client started
+	// while the network is down: it took the session for a remote one
+	// and started a second ttsession (no screen lock before suspend).
 	_Tt_host_ptr	local_host;
-	if (_tt_global->get_local_host(local_host) &&
-	    _host->stringaddr() == local_host->stringaddr()) {
+	if (!_tt_remote_allowed() ||
+	    (_tt_global->get_local_host(local_host) &&
+	     _host->stringaddr() == local_host->stringaddr())) {
 		_server_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	} else if (!inet_aton((char *)(_host->stringaddr()),
 			      &_server_addr.sin_addr)) {

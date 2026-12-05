@@ -71,8 +71,8 @@
  * normal desktop keeps working while ttsession is no longer reachable
  * from the network.
  */
-static int
-tt_remote_allowed()
+int
+_tt_remote_allowed()
 {
 	const char *v = getenv("TT_ALLOW_REMOTE");
 	return v != 0 && (strcmp(v, "1") == 0 || strcmp(v, "yes") == 0 ||
@@ -105,7 +105,7 @@ _Tt_stream_socket(_Tt_host_ptr &host, int portnum)
 	// Listening ends bind to loopback unless remote use is allowed;
 	// connecting ends overwrite this address in init().
         _hostaddr.sin_addr.s_addr =
-		htonl(tt_remote_allowed() ? INADDR_ANY : INADDR_LOOPBACK);
+		htonl(_tt_remote_allowed() ? INADDR_ANY : INADDR_LOOPBACK);
 	_hostaddr.sin_port = htons(portnum);
 	_hostaddr.sin_family = AF_INET;
 	_is_source = 0;
@@ -284,9 +284,16 @@ init(int init_as_source)
 		// in the the localhost ip address rather than the actual 
 		// "configured" ip address.
 		// 
+		// Clanker: without TT_ALLOW_REMOTE every ToolTalk listener
+		// is on loopback, so that is the only address that can
+		// answer.  Comparing addresses is not enough: the host's own
+		// address is looked up once per process, and one started
+		// while the network is down (NetworkManager takes it down
+		// for a suspend) gets another answer than ttsession did.
 		_Tt_host_ptr	local_host;
-		if ( (_tt_global->get_local_host(local_host) ) && 
-			( _host->stringaddr() == local_host->stringaddr() ) ) {
+		if (!_tt_remote_allowed() ||
+		    ( (_tt_global->get_local_host(local_host) ) && 
+			( _host->stringaddr() == local_host->stringaddr() ) ) ) {
 			//
 			// _host_ == local_host => (both on same host)
 			//
