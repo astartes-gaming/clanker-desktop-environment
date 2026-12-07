@@ -686,6 +686,21 @@ fi
 
 AM_CONDITIONAL([HAS_PAM_LIBRARY], [test "x$ac_cv_lib_pam_pam_start" = "xyes"])
 
+AC_ARG_ENABLE([dtsession-setuid],
+        [AS_HELP_STRING([--enable-dtsession-setuid@<:@=auto|yes|no@:>@],
+            [Require setuid-root dtsession with yes (default: auto, try only without PAM)])
+AS_HELP_STRING([--disable-dtsession-setuid], [Leave dtsession privileges to the installer])],
+        [], [enable_dtsession_setuid=auto])
+AS_CASE([$enable_dtsession_setuid], [yes|no|auto], [],
+        [AC_MSG_ERROR([invalid value for --enable-dtsession-setuid: $enable_dtsession_setuid (use yes, no, or auto)])])
+AM_COND_IF([HAS_PAM_LIBRARY], [
+    AS_IF([test "$enable_dtsession_setuid" = yes],
+        [AC_MSG_ERROR([setuid-root dtsession cannot be requested with PAM enabled])])
+    enable_dtsession_setuid=no
+])
+AM_CONDITIONAL([INSTALL_DTSESSION_SETUID], [test "$enable_dtsession_setuid" != no])
+AM_CONDITIONAL([REQUIRE_DTSESSION_SETUID], [test "$enable_dtsession_setuid" = yes])
+
 dnl figure out utempter support
 
 AC_CHECK_LIB(utempter, utempter_add_record,

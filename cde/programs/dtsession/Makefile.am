@@ -128,11 +128,13 @@ sys.session.ive: sys.session.src
 	$(GENCPP) -P -DXCOMM=# $(LOCAL_CPP_DEFINES) -DIVE $< > $@
 
 
-# systems without a PAM library need dtsession to be SUID root
-
+if INSTALL_DTSESSION_SETUID
 install-exec-hook:
-if !HAS_PAM_LIBRARY
-	-chown root $(DESTDIR)$(bindir)/dtsession
-	-chmod 4755 $(DESTDIR)$(bindir)/dtsession
+if REQUIRE_DTSESSION_SETUID
+	chown root "$(DESTDIR)$(bindir)/dtsession" && \
+	    chmod 4755 "$(DESTDIR)$(bindir)/dtsession"
+else
+	-chown root "$(DESTDIR)$(bindir)/dtsession" && \
+	    chmod 4755 "$(DESTDIR)$(bindir)/dtsession"
 endif
-
+endif
