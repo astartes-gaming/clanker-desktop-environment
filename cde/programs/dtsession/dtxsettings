@@ -83,6 +83,41 @@ browsers() {
     [ -x "$b" ] && have python3 && "$b" "$1" >/dev/null 2>&1
 }
 
+# Qt applications through qt5ct/qt6ct (Settings > Color): the settings
+# dtstyle wrote to ~/.dt/theming take the place of the user's own while
+# CDE sessions run; the user's are kept and put back by "leave" (or when
+# the CDE colors are turned off), so other desktops keep their Qt look.
+# Changed in a CDE session (with qt5ct, say), the settings stay until
+# then.  Ours carry dtstyle's marker line.
+QTMARK=dtstyle_generated=true
+qtct_on() {
+    [ -f "$dt/theming/env" ] || return 0
+    c=${XDG_CONFIG_HOME:-$HOME/.config}
+    for t in qt5ct qt6ct; do
+        new=$dt/theming/$t.conf
+        cur=$c/$t/$t.conf
+        keep=$dt/theming/$t.conf.before
+        [ -f "$new" ] || continue
+        if [ -f "$cur" ] && ! grep -q "^$QTMARK" "$cur" 2>/dev/null; then
+            [ -f "$keep" ] && continue
+            cp -p "$cur" "$keep" || continue
+        fi
+        mkdir -p "$c/$t" && cp "$new" "$cur.dt$$" && mv "$cur.dt$$" "$cur"
+    done
+}
+qtct_off() {
+    c=${XDG_CONFIG_HOME:-$HOME/.config}
+    for t in qt5ct qt6ct; do
+        cur=$c/$t/$t.conf
+        keep=$dt/theming/$t.conf.before
+        if [ -f "$keep" ]; then
+            mv "$keep" "$cur"
+        elif grep -q "^$QTMARK" "$cur" 2>/dev/null; then
+            rm -f "$cur"
+        fi
+    done
+}
+
 # The session environment 0070.dtmodern shared with D-Bus and systemd
 # (QT_QPA_PLATFORMTHEME, XDG_CURRENT_DESKTOP...) is put back as it was
 # before the CDE session, from the list it saved: "VAR=value" lines for
@@ -148,6 +183,7 @@ case $1 in
         # run, so they look as they did there.  "start" at the next CDE
         # login applies it again.
         restore_env
+        qtct_off
         firefox_prefs off
         browsers off
         if [ -f "$dt/theming/chromium-before.json" ]; then
@@ -163,11 +199,12 @@ case $1 in
     *) echo "usage: dtxsettings start|reload|stop|status|leave" >&2; exit 2 ;;
 esac
 
-if ! colors; then firefox_prefs off; browsers off; fi
+if ! colors; then firefox_prefs off; browsers off; qtct_off; fi
 if ! wanted; then stop; exit 0; fi
 if colors; then
     firefox_prefs on
     browsers on
+    qtct_on
 fi
 icon=
 if icons; then

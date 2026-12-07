@@ -2477,6 +2477,19 @@ StartEtc( Boolean exiting )
         execArray[0] = smGD.exitPath;
         execArray[1] = smExitFile;
     } else {
+        /*
+         * The GTK/Qt theme files in the session's palette, if the CDE
+         * theme is in use and they are missing or older than dtstyle
+         * (after an upgrade): written now, not at the next palette
+         * change.  Nothing happens otherwise.
+         */
+        static char *themeArray[] = {
+            CDE_INSTALLATION_TOP "/bin/dtstyle", "-theme", NULL };
+
+        if (stat(themeArray[0], &buf) != -1)
+            StartClient(themeArray[0], themeArray, NULL, NULL, NULL,
+                        False, False, -1);
+
         execArray[0] = smGD.etcPath;
         execArray[1] = smEtcFile;
     }
