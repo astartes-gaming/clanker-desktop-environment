@@ -871,3 +871,37 @@ ExtThemeSetEnabled(Boolean enable, palette *p)
     }
     ExtThemeLive();	/* starts or stops xsettingsd as needed */
 }
+
+/*
+ * For "dtstyle -theme" at login (dtsession): True when the theme is in
+ * use and one of its files is missing or older than this dtstyle, as
+ * after an upgrade that changed them, so that they are written again
+ * without waiting for a palette change.
+ */
+Boolean
+ExtThemeNeeded(void)
+{
+    static const char *const files[] = {
+	"%s/.themes/" THEME_NAME "/gtk-2.0/gtkrc",
+	"%s/.themes/" THEME_NAME "/gtk-3.0/gtk.css",
+	"%s/.themes/" THEME_NAME "/gtk-4.0/gtk.css",
+	"%s/.dt/theming/qt5ct.conf",
+	"%s/.dt/theming/qt6ct.conf",
+	NULL
+    };
+    struct stat self, st;
+    char path[MAXPATHLEN];
+    int  i, have_self;
+
+    if (!ExtThemeEnabled() && !ModernAppsOn())
+	return False;
+    have_self = stat(CDE_INSTALLATION_TOP "/bin/dtstyle", &self) == 0;
+    for (i = 0; files[i]; i++) {
+	snprintf(path, sizeof(path), files[i], home_dir());
+	if (stat(path, &st) != 0)
+	    return True;
+	if (have_self && st.st_mtime < self.st_mtime)
+	    return True;
+    }
+    return False;
+}

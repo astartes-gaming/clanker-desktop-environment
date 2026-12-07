@@ -354,6 +354,9 @@ AccessX features) and are applied again at every login.
     session ends without logging out (a crash, a power cut), the next
     desktop you log in to does this at its start (an XDG autostart
     entry, `/etc/xdg/autostart/dtthemerestore.desktop`).
+- **At login** CDE writes again any of these theme files that are
+  missing or older than the installed CDE (after an upgrade), from the
+  current palette, so they are right without opening Settings > Color.
 - GTK applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.

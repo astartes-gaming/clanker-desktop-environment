@@ -2959,3 +2959,44 @@ extThemeCB(Widget w, XtPointer client_data, XtPointer call_data)
 
     ExtThemeSetEnabled(cb->set ? True : False, pCurrentPalette);
 }
+
+/*
+ * "dtstyle -theme" (dtsession, at login): write the GTK/Qt theme files
+ * from the session's palette, without a window, when they are missing
+ * or older than this dtstyle (ExtThemeNeeded).
+ */
+Boolean
+ColorThemeAtLogin(void)
+{
+    palette *p;
+    int      i;
+    Arg      args[3];
+
+    /* the color server answers a window: one never shown */
+    XtSetArg(args[0], XmNwidth, 1);
+    XtSetArg(args[1], XmNheight, 1);
+    XtSetArg(args[2], XmNmappedWhenManaged, False);
+    XtSetValues(style.shell, args, 3);
+    XtRealizeWidget(style.shell);
+
+    InitializeAtoms();
+    CheckMonitor(style.shell);
+    GetDefaultPal(style.shell);
+    if (defaultName == NULL)
+        return False;
+
+    AddSystemPath();
+    if (style.xrdb.paletteDir != NULL)
+        AddDirectories(style.xrdb.paletteDir);
+    AddHomePath();
+    for (i = 0; i < 64 && !ReadPaletteLoop(False); i++)
+        ;
+
+    for (p = pHeadPalette; p != NULL; p = p->next)
+        if (p->name != NULL && strcmp(p->name, defaultName) == 0)
+            break;
+    if (p == NULL)
+        return False;
+    ExtThemeApply(p);
+    return True;
+}

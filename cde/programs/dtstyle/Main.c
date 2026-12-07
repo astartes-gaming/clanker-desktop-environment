@@ -83,6 +83,7 @@
 
 #include "MainWin.h"
 #include "ColorMain.h"
+#include "ExtTheme.h"
 #include "ColorFile.h"
 #include "Resource.h"
 #include "Protocol.h"
@@ -455,6 +456,7 @@ putDialog(
  * running one opens that panel.
  */
 static char *openPanelName = NULL;
+static Boolean themeAtLogin = False;
 
 static Boolean
 HandOffToRunning(Display *dpy, const char *name)
@@ -539,6 +541,20 @@ malloc_trace(0);
     _DtEnvControl(DT_ENV_SET); 
     
 
+    /* "-theme": dtsession at login, see ColorThemeAtLogin() */
+    {
+        int i;
+
+        for (i = 1; i < argc; i++)
+            if (strcmp(argv[i], "-theme") == 0)
+            {
+                themeAtLogin = True;
+                memmove(&argv[i], &argv[i + 1], (argc - i) * sizeof(char *));
+                argc--;
+                break;
+            }
+    }
+
     /* "-open NAME": open that panel (Accessibility, Updates...) */
     {
         int i;
@@ -598,6 +614,15 @@ malloc_trace(0);
     
     if (progName = DtStrrchr(argv[0], '/')) progName++;
     else progName = argv[0];
+
+    /* No window, no lock: Settings may be open already. */
+    if (themeAtLogin)
+    {
+        if (!ExtThemeNeeded())
+            exit(0);
+        GetApplicationResources();
+        exit(ColorThemeAtLogin() ? 0 : 1);
+    }
 
     /* Get the lock established to ensure only one dtstyle process
      * is running per screen .. first malloc enough space*/

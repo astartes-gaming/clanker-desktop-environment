@@ -27,4 +27,6 @@ extern void ExtThemeGenerate(palette *p);
 /* Have running GTK applications reload the theme (dtxsettings). */
 extern void ExtThemeLive(void);
 
+extern Boolean ExtThemeNeeded(void);
+
 #endif /* _ExtTheme_h */
