@@ -91,6 +91,10 @@ if [ -n "$app" ]; then
                     break
                 fi
             done
+        elif grep -q '^Net/ThemeName' "$HOME/.dt/xsettingsd.conf" 2>/dev/null; then
+            # a GTK_THEME from outside CDE (/etc/environment...) would
+            # win over the CDE theme served through XSETTINGS
+            case $GTK_THEME in ""|CDE) ;; *) unset GTK_THEME ;; esac
         fi ;;
     kde)
         # Konsole in the CDE colors, as Settings > Terminal does

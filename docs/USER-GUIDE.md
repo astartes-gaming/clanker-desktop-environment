@@ -319,6 +319,12 @@ AccessX features) and are applied again at every login.
   Panel and the window frames use it.
 - **Apply colors to GTK and Qt applications** (same window) makes
   LibreOffice, GTK and Qt applications use the palette too:
+  - **GTK and Xfce applications** (Thunar, Mousepad, Firefox…)
+    follow the CDE GTK theme, and change at once with the palette. A
+    `GTK_THEME` set for the whole system (for example
+    `GTK_THEME=Adwaita` in `/etc/environment`) would override it, so a
+    CDE session drops that variable while the CDE theme is in use;
+    other desktops keep it.
   - **Qt and KDE applications** (Konsole, Dolphin, Kate, Konqueror,
     VLC…) follow the CDE GTK theme through Qt's GTK platform theme, or
     use qt5ct/qt6ct with the CDE palette when those are installed. A

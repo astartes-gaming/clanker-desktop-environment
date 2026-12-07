@@ -198,6 +198,18 @@ elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ]; } &&
      [ -x "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" ]; then
   "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null  # Xfce apps
 fi
+# A GTK_THEME set outside CDE (e.g. GTK_THEME=Adwaita in
+# /etc/environment) wins over the theme dtxsettings serves, so GTK and
+# Xfce applications would ignore the CDE colors.  Drop it while the CDE
+# theme is served; step 4 clears it for D-Bus-started programs too.
+_dtm_gtk_clear=
+if [ -n "$GTK_THEME" ] && [ "$GTK_THEME" != CDE ] &&
+   [ -x "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" ] &&
+   "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" status 2>/dev/null &&
+   grep -q '^Net/ThemeName' "$HOME/.dt/xsettingsd.conf" 2>/dev/null; then
+  unset GTK_THEME
+  _dtm_gtk_clear=1
+fi
 
 #
 # 3. D-Bus session bus.  Prefer the per-user bus that logind/systemd
@@ -231,6 +243,9 @@ if [ -n "$DBUS_SESSION_BUS_ADDRESS" ] &&
     _dtm_vars="$_dtm_vars KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX"
   # xfwm4 sessions: the CDE defaults for xfconfd (step 1b)
   [ -n "$XDG_CONFIG_DIRS" ] && _dtm_vars="$_dtm_vars XDG_CONFIG_DIRS"
+  # the GTK_THEME dropped in step 2: D-Bus cannot unset a variable, and
+  # GTK treats an empty GTK_THEME as none (it follows XSETTINGS)
+  [ -n "$_dtm_gtk_clear" ] && _dtm_vars="$_dtm_vars GTK_THEME="
   if _dtm_have systemctl && systemctl --user show-environment >/dev/null 2>&1
   then
     dbus-update-activation-environment --systemd $_dtm_vars >/dev/null 2>&1
@@ -449,4 +464,5 @@ _DTM_EOF
   unset _dtm_units
 fi
 
+unset _dtm_gtk_clear
 unset -f _dtm_have 2>/dev/null
