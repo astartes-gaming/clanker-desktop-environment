@@ -339,6 +339,15 @@ AccessX features) and are applied again at every login.
     there. Electron applications (VS Code, Discord…) follow GTK too.
   - **Flatpak applications** are allowed to read the theme
     (`flatpak override --user`, read-only, done once).
+  - **Other desktops are left as they were.** When you log out of
+    CDE, Firefox, LibreWolf and the Chromium browsers get their own
+    colors back, and the session settings CDE shared with D-Bus and
+    systemd (Qt theme, desktop name...) are set back to what they were
+    before. A browser still open is switched back when it closes.
+    Logging in to CDE again applies the CDE colors again. If a CDE
+    session ends without logging out (a crash, a power cut), the next
+    desktop you log in to does this at its start (an XDG autostart
+    entry, `/etc/xdg/autostart/dtthemerestore.desktop`).
 - GTK applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.

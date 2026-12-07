@@ -233,6 +233,25 @@ if [ -n "$DBUS_SESSION_BUS_ADDRESS" ] &&
   [ -n "$XDG_CONFIG_DIRS" ] && _dtm_vars="$_dtm_vars XDG_CONFIG_DIRS"
   if _dtm_have systemctl && systemctl --user show-environment >/dev/null 2>&1
   then
+    # systemd --user outlives this session (and is shared with other
+    # desktops): remember what these were, so that "dtxsettings leave"
+    # at logout puts them back and the next desktop looks as before.
+    # Kept if already there (a CDE session that did not end normally).
+    _dtm_b="$HOME/.dt/theming/activation-before"
+    if [ ! -f "$_dtm_b" ] && mkdir -p "$HOME/.dt/theming" 2>/dev/null; then
+      systemctl --user show-environment 2>/dev/null |
+        awk -v vars="$_dtm_vars" '
+          BEGIN { n = split(vars, v, " ") }
+          { i = index($0, "="); if (i) val[substr($0, 1, i - 1)] = substr($0, i + 1) }
+          END {
+            for (k = 1; k <= n; k++) {
+              if (!(v[k] in val)) print "-" v[k]
+              # values systemd prints quoted ($'"'"'...'"'"') are left as they are
+              else if (substr(val[v[k]], 1, 2) != "$" "'"'"'") print v[k] "=" val[v[k]]
+            }
+          }' > "$_dtm_b.$$" && mv "$_dtm_b.$$" "$_dtm_b"
+    fi
+    unset _dtm_b
     dbus-update-activation-environment --systemd $_dtm_vars >/dev/null 2>&1
   else
     dbus-update-activation-environment $_dtm_vars >/dev/null 2>&1

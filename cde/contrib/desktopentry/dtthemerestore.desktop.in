@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CDE theme restore
+Comment=Puts back Firefox, Chrome and session settings a CDE session changed, so this desktop looks as before
+Exec=@CDE_BINDIR@/dtxsettings leave
+TryExec=@CDE_BINDIR@/dtxsettings
+NotShowIn=CDE;
+NoDisplay=true
+X-GNOME-Autostart-Phase=Initialization
+X-KDE-autostart-phase=0

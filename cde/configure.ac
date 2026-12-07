@@ -817,8 +817,22 @@ AC_ARG_WITH([wayland-sessions-dir],
     [where to install the CDE (Xwayland) session entry (default: /usr/share/wayland-sessions, or PREFIX/share/wayland-sessions; "no" to skip)]),
   [WAYLAND_SESSIONS_DIR="$withval"],
   [WAYLAND_SESSIONS_DIR="${_cde_sessions_base}/wayland-sessions"])
+dnl Other desktops' XDG autostart: after a CDE session, put back the
+dnl Firefox, Chrome and session settings the CDE theme changed (in case
+dnl the CDE session did not end normally).  "no" skips it.
+case "x$prefix" in
+  x/usr|x/usr/local|x/usr/dt|xNONE) _cde_autostart_dir=/etc/xdg/autostart ;;
+  *) _cde_autostart_dir="${prefix}/etc/xdg/autostart" ;;
+esac
+AC_ARG_WITH([xdg-autostart-dir],
+  AS_HELP_STRING([--with-xdg-autostart-dir=DIR],
+    [where to install the entry that restores other desktops' look after a CDE session (default: /etc/xdg/autostart, or PREFIX/etc/xdg/autostart; "no" to skip)]),
+  [XDG_AUTOSTART_DIR="$withval"],
+  [XDG_AUTOSTART_DIR="$_cde_autostart_dir"])
 AC_SUBST(XSESSIONS_DIR)
 AC_SUBST(WAYLAND_SESSIONS_DIR)
+AC_SUBST(XDG_AUTOSTART_DIR)
+AM_CONDITIONAL([INSTALL_XDG_AUTOSTART], [test "x$XDG_AUTOSTART_DIR" != xno])
 AM_CONDITIONAL([INSTALL_XSESSION], [test "x$XSESSIONS_DIR" != xno])
 AM_CONDITIONAL([INSTALL_WAYLAND_SESSION], [test "x$WAYLAND_SESSIONS_DIR" != xno])
 
@@ -1309,6 +1323,7 @@ lib/tt/bin/ttauth/ttauth.man
 
 contrib/desktopentry/cde.desktop
 contrib/desktopentry/cde-xwayland.desktop
+contrib/desktopentry/dtthemerestore.desktop
 contrib/rc/systemd/dtlogin.service
 contrib/rc/systemd/dtcmsd.service
 contrib/rc/linux/dtlogin

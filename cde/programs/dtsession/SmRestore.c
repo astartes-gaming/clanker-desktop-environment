@@ -2462,6 +2462,18 @@ StartEtc( Boolean exiting )
     char *execArray[3];
 
     if (exiting) {
+        /*
+         * Put back what the CDE theme changed for programs other
+         * desktops run too (Firefox and Chrome settings, the D-Bus and
+         * systemd environment), so the next desktop looks as it did.
+         */
+        static char *leaveArray[] = {
+            CDE_INSTALLATION_TOP "/bin/dtxsettings", "leave", NULL };
+
+        if (stat(leaveArray[0], &buf) != -1)
+            StartClient(leaveArray[0], leaveArray, NULL, NULL, NULL,
+                        False, False, -1);
+
         execArray[0] = smGD.exitPath;
         execArray[1] = smExitFile;
     } else {
