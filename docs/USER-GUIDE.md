@@ -500,6 +500,21 @@ Deleting one of these returns that part of the desktop to its defaults
   CDE use): copy its entry from `/usr/share/applications` to
   `~/.local/share/applications` and add the option after the program
   on its `Exec=` lines.
+  TDE does not read `~/.local/share/applications`, and these programs
+  do not recognise TDE, so there they keep logins in a plain file. To
+  make every Chromium and Electron program use KWallet in TDE too, as
+  CDE does, create `~/.trinity/env/kwallet-apps.sh` (TDE runs it at
+  login) with:
+
+  ```sh
+  if [ -z "$KDE_FULL_SESSION" ] && command -v kwalletd6 >/dev/null 2>&1; then
+    KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
+    export KDE_FULL_SESSION KDE_SESSION_VERSION
+  fi
+  ```
+
+  TDE itself ignores these variables; its menus and `xdg-open` stay
+  as they are. Log out of TDE and back in for it to take effect.
 - **Calendar says "rpc.cmsd is not responding"**: the calendar server
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:
