@@ -277,6 +277,16 @@ AS_HELP_STRING([--disable-dtterm-setuid], [Install dtterm without setuid root])]
 AS_CASE([$enable_dtterm_setuid], [yes|no|auto], [],
         [AC_MSG_ERROR([invalid value for --enable-dtterm-setuid: $enable_dtterm_setuid (use yes, no, or auto)])])
 
+dnl dtappgather installation permissions
+AC_ARG_ENABLE([dtappgather-setuid],
+        [AS_HELP_STRING([--enable-dtappgather-setuid], [Require setuid-root dtappgather (default: auto)])
+AS_HELP_STRING([--disable-dtappgather-setuid], [Leave dtappgather privileges to the installer])],
+        [], [enable_dtappgather_setuid=auto])
+AS_CASE([$enable_dtappgather_setuid], [yes|no|auto], [],
+        [AC_MSG_ERROR([invalid value for --enable-dtappgather-setuid: $enable_dtappgather_setuid (use yes, no, or auto)])])
+AM_CONDITIONAL([INSTALL_DTAPPGATHER_SETUID], [test "$enable_dtappgather_setuid" != no])
+AM_CONDITIONAL([REQUIRE_DTAPPGATHER_SETUID], [test "$enable_dtappgather_setuid" = yes])
+
 dnl copied from xdm...
 
 AC_ARG_WITH(utmp_file,
