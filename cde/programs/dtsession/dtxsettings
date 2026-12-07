@@ -77,18 +77,90 @@ firefox_prefs() {
     done
 }
 
-case $1 in
-    stop)   stop; exit 0 ;;
-    status) running; exit $? ;;
-    start|reload) ;;
-    *) echo "usage: dtxsettings start|reload|stop|status" >&2; exit 2 ;;
-esac
-
 # Chrome, Chromium, Brave, Edge... in GTK mode (dtbrowsertheme)
 browsers() {
     b=`dirname "$0"`/dtbrowsertheme
     [ -x "$b" ] && have python3 && "$b" "$1" >/dev/null 2>&1
 }
+
+# The session environment 0070.dtmodern shared with D-Bus and systemd
+# (QT_QPA_PLATFORMTHEME, XDG_CURRENT_DESKTOP...) is put back as it was
+# before the CDE session, from the list it saved: "VAR=value" lines for
+# variables that were set, "-VAR" for those that were not.  From another
+# desktop's login ("leave" outside CDE, after a CDE session that did
+# not end normally) only variables that desktop does not set are
+# cleared: the values it set are its own.
+before=$dt/theming/activation-before
+restore_env() {
+    [ -f "$before" ] || return 0
+    inCDE=
+    case ":$XDG_CURRENT_DESKTOP:" in *:CDE:*) inCDE=1 ;; esac
+    sysd=
+    have systemctl && systemctl --user show-environment >/dev/null 2>&1 &&
+        sysd=1
+    while IFS= read -r line; do
+        case $line in
+        -*) v=${line#-}
+            case $v in ''|*[!A-Za-z0-9_]*) continue ;; esac
+            # set by the desktop starting now: leave it
+            [ -z "$inCDE" ] && eval "[ -n \"\${$v+x}\" ]" && continue
+            [ -n "$sysd" ] && systemctl --user unset-environment "$v" \
+                >/dev/null 2>&1
+            # D-Bus cannot unset; empty counts as unset for GTK and Qt
+            have dbus-update-activation-environment &&
+                dbus-update-activation-environment "$v=" >/dev/null 2>&1 ;;
+        *=*) [ -n "$inCDE" ] || continue
+            if [ -n "$sysd" ]; then
+                dbus-update-activation-environment --systemd "$line" \
+                    >/dev/null 2>&1
+            else
+                dbus-update-activation-environment "$line" >/dev/null 2>&1
+            fi ;;
+        esac
+    done < "$before"
+    rm -f "$before"
+}
+
+# A browser still open when the session ends is switched back once it
+# has closed (dtbrowsertheme leaves running ones alone); give up after
+# a minute, and the next "leave" (another desktop's login) retries.
+browsers_later() {
+    b=`dirname "$0"`/dtbrowsertheme
+    [ -x "$b" ] && have python3 || return 0
+    [ -f "$dt/theming/chromium-before.json" ] || return 0
+    n=0
+    while [ $n -lt 12 ]; do
+        "$b" off >/dev/null 2>&1
+        [ -f "$dt/theming/chromium-before.json" ] || return 0
+        sleep 5
+        n=`expr $n + 1`
+    done
+}
+
+case $1 in
+    stop)   stop; exit 0 ;;
+    status) running; exit $? ;;
+    leave)
+        # The CDE session is over (dtsession at logout), or another
+        # desktop is starting (its XDG autostart): put back everything
+        # the CDE theme changed for programs that other desktops also
+        # run, so they look as they did there.  "start" at the next CDE
+        # login applies it again.
+        restore_env
+        firefox_prefs off
+        browsers off
+        if [ -f "$dt/theming/chromium-before.json" ]; then
+            if have setsid; then
+                setsid sh "$0" leave-browsers </dev/null >/dev/null 2>&1 &
+            else
+                sh "$0" leave-browsers </dev/null >/dev/null 2>&1 &
+            fi
+        fi
+        exit 0 ;;
+    leave-browsers) browsers_later; exit 0 ;;
+    start|reload) ;;
+    *) echo "usage: dtxsettings start|reload|stop|status|leave" >&2; exit 2 ;;
+esac
 
 if ! colors; then firefox_prefs off; browsers off; fi
 if ! wanted; then stop; exit 0; fi

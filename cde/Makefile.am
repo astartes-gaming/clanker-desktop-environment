@@ -21,6 +21,12 @@ if INSTALL_WAYLAND_SESSION
 waylandsessiondir = $(WAYLAND_SESSIONS_DIR)
 nodist_waylandsession_DATA = contrib/desktopentry/cde-xwayland.desktop
 endif
+# other desktops put back what a CDE session's theme changed
+# (configure --with-xdg-autostart-dir)
+if INSTALL_XDG_AUTOSTART
+xdgautostartdir = $(XDG_AUTOSTART_DIR)
+nodist_xdgautostart_DATA = contrib/desktopentry/dtthemerestore.desktop
+endif
 
 # SELinux (Fedora, openSUSE, RHEL...): dtlogin must be labeled like
 # other display managers, or every login returns to the login screen.
