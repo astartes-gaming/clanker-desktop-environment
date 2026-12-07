@@ -661,17 +661,22 @@ AM_ICONV
 dnl figure out pam support
 dnl Right now this only works on linux and netbsd (9.2 tested)
 
-dnl PAM configuration directory - configurable for non-root installs
+dnl These are install destinations. libpam selects the runtime policy path.
 AC_ARG_WITH([pam-dir],
   AS_HELP_STRING([--with-pam-dir=DIR],
-    [directory for PAM configuration files (default: /etc/pam.d, or PREFIX/etc/pam.d if prefix is not /usr)]),
-  [PAM_CONFDIR="$withval"],
-  [if test "x$cde_prefix" = "x/usr" -o "x$cde_prefix" = "x/usr/local"; then
-     PAM_CONFDIR="/etc/pam.d"
-   else
-     PAM_CONFDIR="${cde_prefix}/etc/pam.d"
-   fi])
+    [absolute installation directory for dtlogin and dtsession PAM policies
+     (default: /etc/pam.d; FreeBSD dtsession: /usr/local/etc/pam.d)]),
+  [AS_CASE([$withval],
+     [*/../*|*/..], [AC_MSG_ERROR([--with-pam-dir cannot contain '..' path components])],
+     [/*], [PAM_CONFDIR="$withval"
+            DTSESSION_PAM_CONFDIR="$withval"],
+     [AC_MSG_ERROR([--with-pam-dir requires an absolute directory])])],
+  [PAM_CONFDIR=/etc/pam.d
+   DTSESSION_PAM_CONFDIR="$PAM_CONFDIR"
+   AS_IF([test "$build_freebsd" = yes],
+     [DTSESSION_PAM_CONFDIR=/usr/local/etc/pam.d])])
 AC_SUBST(PAM_CONFDIR)
+AC_SUBST(DTSESSION_PAM_CONFDIR)
 
 if test "$supports_pam" = "yes"
 then
