@@ -104,11 +104,12 @@ restore_env() {
             case $v in ''|*[!A-Za-z0-9_]*) continue ;; esac
             # set by the desktop starting now: leave it
             [ -z "$inCDE" ] && eval "[ -n \"\${$v+x}\" ]" && continue
-            [ -n "$sysd" ] && systemctl --user unset-environment "$v" \
-                >/dev/null 2>&1
-            # D-Bus cannot unset; empty counts as unset for GTK and Qt
+            # D-Bus cannot unset; empty counts as unset for GTK and Qt.
+            # dbus-daemon passes it on to systemd, so unset it there after.
             have dbus-update-activation-environment &&
-                dbus-update-activation-environment "$v=" >/dev/null 2>&1 ;;
+                dbus-update-activation-environment "$v=" >/dev/null 2>&1
+            [ -n "$sysd" ] && systemctl --user unset-environment "$v" \
+                >/dev/null 2>&1 ;;
         *=*) [ -n "$inCDE" ] || continue
             if [ -n "$sysd" ]; then
                 dbus-update-activation-environment --systemd "$line" \
