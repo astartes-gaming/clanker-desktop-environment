@@ -330,6 +330,12 @@ AccessX features) and are applied again at every login.
     your own in `~/.dtprofile` wins. A "CDE" color scheme is also
     written for KDE, so Plasma's Colors settings can use the palette
     too if you want it there.
+  - **GNOME (libadwaita) applications** (Calculator, Text Editor,
+    Settings panels…) ignore GTK themes, so CDE puts the palette and
+    Motif-style buttons in your GTK 4 style sheet
+    (`~/.config/gtk-4.0/gtk.css`) during CDE sessions. Yours, if you
+    have one, is set aside (a link stays a link) and comes back when
+    you log out or untick the box. They keep their own title bars.
   - **Firefox and LibreWolf**: their tab strip, menus, dialogs,
     scroll bars and form controls take the palette (a marked line in
     each profile's `user.js` turns off Firefox's libadwaita colors; it
@@ -346,7 +352,7 @@ AccessX features) and are applied again at every login.
     (`flatpak override --user`, read-only, done once).
   - **Other desktops are left as they were.** When you log out of
     CDE, Firefox, LibreWolf and the Chromium browsers get their own
-    colors back, your own qt5ct/qt6ct settings return, and the session
+    colors back, your own qt5ct/qt6ct settings and GTK 4 style sheet return, and the session
     settings CDE shared with D-Bus and
     systemd (Qt theme, desktop name...) are set back to what they were
     before. A browser still open is switched back when it closes.
@@ -509,6 +515,11 @@ Deleting one of these returns that part of the desktop to its defaults
 - **The Front Panel is broken after changes**: delete
   `~/.dt/types/clanker-panel.fp` and `.dt`, then log in again (or use
   Workspace menu > Restart Workspace Manager).
+- **The login screen changed after installing another desktop**:
+  some desktops' packages bring their own login screen (installing
+  LXDE on Debian brings LightDM, through light-locker) and make it the
+  default. To get CDE's back: `sudo systemctl disable lightdm` (or
+  that desktop's), `sudo systemctl enable dtlogin`, then restart.
 - **A setting doesn't take effect**: Session options and the window
   manager are read at login; log out and in again.
 - **A browser or Electron app (Claude, VS Code...) asks you to sign

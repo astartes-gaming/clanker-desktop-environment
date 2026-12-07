@@ -2997,6 +2997,17 @@ ColorThemeAtLogin(void)
             break;
     if (p == NULL)
         return False;
+    /* which sets are the windows' and the active title's, as the Color
+     * dialog learns them (AllocatePaletteCells); nothing is allocated */
+    {
+        int        colorUse;
+        XmPixelSet pixels[XmCO_MAX_NUM_COLORS];
+
+        if (!XmeGetPixelData(style.screenNum, &colorUse, pixels,
+                             &p->active, &p->inactive,
+                             &p->primary, &p->secondary))
+            return False;
+    }
     ExtThemeApply(p);
     return True;
 }
