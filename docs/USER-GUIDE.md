@@ -320,11 +320,16 @@ AccessX features) and are applied again at every login.
 - **Apply colors to GTK and Qt applications** (same window) makes
   LibreOffice, GTK and Qt applications use the palette too:
   - **Qt and KDE applications** (Konsole, Dolphin, Kate, Konqueror,
-    VLC…) follow the CDE GTK theme through Qt's GTK platform theme, or
-    use qt5ct/qt6ct with the CDE palette when those are installed. A
-    `QT_QPA_PLATFORMTHEME` of your own in `~/.dtprofile` wins. A "CDE"
-    color scheme is also written for KDE, so Plasma's Colors settings
-    can use the palette too if you want it there.
+    VLC…): install **qt5ct and qt6ct** (`apt install qt5ct qt6ct`) and
+    Qt 5 and Qt 6 applications both take the palette, with Motif-style
+    etched separators in their menus. Your own qt5ct/qt6ct settings
+    (made for another desktop, NsCDE for example) are kept aside while
+    CDE sessions run and put back when you log out or untick the box.
+    Without qt5ct/qt6ct, Qt applications get Qt's GTK platform theme,
+    which takes only some of the colors. A `QT_QPA_PLATFORMTHEME` of
+    your own in `~/.dtprofile` wins. A "CDE" color scheme is also
+    written for KDE, so Plasma's Colors settings can use the palette
+    too if you want it there.
   - **Firefox and LibreWolf**: their tab strip, menus, dialogs,
     scroll bars and form controls take the palette (a marked line in
     each profile's `user.js` turns off Firefox's libadwaita colors; it
@@ -341,7 +346,8 @@ AccessX features) and are applied again at every login.
     (`flatpak override --user`, read-only, done once).
   - **Other desktops are left as they were.** When you log out of
     CDE, Firefox, LibreWolf and the Chromium browsers get their own
-    colors back, and the session settings CDE shared with D-Bus and
+    colors back, your own qt5ct/qt6ct settings return, and the session
+    settings CDE shared with D-Bus and
     systemd (Qt theme, desktop name...) are set back to what they were
     before. A browser still open is switched back when it closes.
     Logging in to CDE again applies the CDE colors again. If a CDE
