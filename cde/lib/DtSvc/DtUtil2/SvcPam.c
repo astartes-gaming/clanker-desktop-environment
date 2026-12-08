@@ -45,16 +45,17 @@ static char *saved_user_passwd;
 static pam_handle_t *pamh;
 
 static int PamStart(const char *service_name, const char *user,
-		    const char *display_name)
+		    const char *display_name, int update_user)
 {
-    int status;
+    int status = PAM_SUCCESS;
     char *colon, *hostname;
 
     if (pamh) {
 	if (service_name)
 	    status = pam_set_item(pamh, PAM_SERVICE, service_name);
 
-	if (status != PAM_SUCCESS && user) pam_set_item(pamh, PAM_USER, user);
+	if (status == PAM_SUCCESS && update_user && user)
+	    status = pam_set_item(pamh, PAM_USER, user);
     }
     else {
 	status = pam_start(service_name, user, &pam_conv, &pamh);
@@ -105,7 +106,7 @@ int _DtSvcPamAuthenticate(const char *service_name, const char *user,
 
     if (!user_passwd) return PAM_AUTH_ERR;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 1)) != PAM_SUCCESS)
 	return status;
 
     saved_user_passwd = (char *) user_passwd;
@@ -127,7 +128,7 @@ int _DtSvcPamOpenSession(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_open_session(pamh, 0);
@@ -147,7 +148,7 @@ int _DtSvcPamCloseSession(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_close_session(pamh, 0);
@@ -167,7 +168,7 @@ int _DtSvcPamSetcred(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_setcred(pamh, PAM_ESTABLISH_CRED);
