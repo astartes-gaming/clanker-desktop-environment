@@ -19,7 +19,11 @@ AM_CFLAGS = -DCDE_CONFIGURATION_TOP=\"$(CDE_CONFIGURATION_TOP)\" \
 	    -DXDMDIR=\"$(XDMDIR)\" \
 	    -DKORNSHELL=$(KSH) -DUNIXCONN -DTCPCONN -DXDMCP
 
-dtlogin_CFLAGS = $(AM_CFLAGS)
+# A command-line XBINDIR also selects clients whose historical defaults
+# differ from the compiled server directory (notably on Solaris).
+x11_override = $(if $(findstring command line,$(origin XBINDIR)),$(XBINDIR))
+XRDB = $(if $(x11_override),$(x11_override)/xrdb,@XRDB@)
+dtlogin_CFLAGS = $(AM_CFLAGS) $(x11_override:%=-DDTLOGIN_X11_BINDIR=\"%\")
 
 dtlogin_SOURCES = access.c auth.c genauth.c daemon.c dm.c \
                   dpylist.c error.c file.c mitauth.c protodpy.c policy.c \
