@@ -83,36 +83,46 @@ browsers() {
     [ -x "$b" ] && have python3 && "$b" "$1" >/dev/null 2>&1
 }
 
-# Qt applications through qt5ct/qt6ct (Settings > Color): the settings
-# dtstyle wrote to ~/.dt/theming take the place of the user's own while
-# CDE sessions run; the user's are kept and put back by "leave" (or when
-# the CDE colors are turned off), so other desktops keep their Qt look.
-# Changed in a CDE session (with qt5ct, say), the settings stay until
-# then.  Ours carry dtstyle's marker line.
-QTMARK=dtstyle_generated=true
-qtct_on() {
+# Settings other desktops read too, written by dtstyle to ~/.dt/theming
+# (Settings > Color): qt5ct's and qt6ct's (Qt applications) and the GTK 4
+# user style sheet (libadwaita applications, which ignore the GTK theme).
+# They take the place of the user's own while CDE sessions run; the
+# user's are kept and put back by "leave" (or when the CDE colors are
+# turned off), so other desktops keep their look.  Changed in a CDE
+# session (with qt5ct, say), they stay until then.  Ours carry dtstyle's
+# marker.  Lines: name in ~/.dt/theming, then place under XDG_CONFIG_HOME.
+GENMARK=dtstyle_generated=true
+swapped() {
+    echo "qt5ct.conf qt5ct/qt5ct.conf"
+    echo "qt6ct.conf qt6ct/qt6ct.conf"
+    echo "gtk4-user.css gtk-4.0/gtk.css"
+}
+swap_on() {
     [ -f "$dt/theming/env" ] || return 0
     c=${XDG_CONFIG_HOME:-$HOME/.config}
-    for t in qt5ct qt6ct; do
-        new=$dt/theming/$t.conf
-        cur=$c/$t/$t.conf
-        keep=$dt/theming/$t.conf.before
+    swapped | while read -r n place; do
+        new=$dt/theming/$n
+        cur=$c/$place
+        keep=$dt/theming/$n.before
         [ -f "$new" ] || continue
-        if [ -f "$cur" ] && ! grep -q "^$QTMARK" "$cur" 2>/dev/null; then
-            [ -f "$keep" ] && continue
-            cp -p "$cur" "$keep" || continue
+        if { [ -f "$cur" ] || [ -h "$cur" ]; } &&
+           ! grep -q "$GENMARK" "$cur" 2>/dev/null; then
+            { [ -f "$keep" ] || [ -h "$keep" ]; } && continue
+            # moved, not copied: a link (theme tools make some) stays one
+            mv "$cur" "$keep" || continue
         fi
-        mkdir -p "$c/$t" && cp "$new" "$cur.dt$$" && mv "$cur.dt$$" "$cur"
+        mkdir -p "`dirname "$cur"`" && cp "$new" "$cur.dt$$" &&
+            mv "$cur.dt$$" "$cur"
     done
 }
-qtct_off() {
+swap_off() {
     c=${XDG_CONFIG_HOME:-$HOME/.config}
-    for t in qt5ct qt6ct; do
-        cur=$c/$t/$t.conf
-        keep=$dt/theming/$t.conf.before
-        if [ -f "$keep" ]; then
+    swapped | while read -r n place; do
+        cur=$c/$place
+        keep=$dt/theming/$n.before
+        if [ -f "$keep" ] || [ -h "$keep" ]; then
             mv "$keep" "$cur"
-        elif grep -q "^$QTMARK" "$cur" 2>/dev/null; then
+        elif grep -q "$GENMARK" "$cur" 2>/dev/null; then
             rm -f "$cur"
         fi
     done
@@ -183,7 +193,7 @@ case $1 in
         # run, so they look as they did there.  "start" at the next CDE
         # login applies it again.
         restore_env
-        qtct_off
+        swap_off
         firefox_prefs off
         browsers off
         if [ -f "$dt/theming/chromium-before.json" ]; then
@@ -199,12 +209,12 @@ case $1 in
     *) echo "usage: dtxsettings start|reload|stop|status|leave" >&2; exit 2 ;;
 esac
 
-if ! colors; then firefox_prefs off; browsers off; qtct_off; fi
+if ! colors; then firefox_prefs off; browsers off; swap_off; fi
 if ! wanted; then stop; exit 0; fi
 if colors; then
     firefox_prefs on
     browsers on
-    qtct_on
+    swap_on
 fi
 icon=
 if icons; then
