@@ -144,6 +144,13 @@ monitor, or qps. Without one, it shows `htop` or `top` in a terminal.
 tray (XEMBED). If another tray program is already running, it keeps the
 icons. `DT_NO_SYSTRAY=1` turns the tray off.
 
+**Mouse wheel**: scrolls whatever is under the pointer in CDE
+applications: Help windows, File Manager, and dialogs and panels with a
+scroll bar, not only text boxes and lists. Shift with the wheel moves a
+page; tilting the wheel (or a sideways touchpad swipe) scrolls sideways.
+`DT_NO_WHEEL_SCROLL=1` in `~/.dtprofile` goes back to Motif's own
+behaviour (only text, lists and scroll bars).
+
 ## Settings
 
 | Button | What you set there |
