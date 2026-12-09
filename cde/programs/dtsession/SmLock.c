@@ -1610,6 +1610,7 @@ localAuthenticate(
 #if defined(HAS_PAM_LIBRARY)
 {
     struct passwd *pwent;
+    int status;
 
     if (!(name && name[0])) name = NULL;
     if (uid < 0) uid = 0;
@@ -1618,7 +1619,7 @@ localAuthenticate(
     if (!passwd) return False;
     if (!(pwent = name ? getpwnam(name) : getpwuid(uid))) return False;
 
-    int status = _DtSvcPamAuthenticateOnce("dtsession", pwent->pw_name, passwd);
+    status = _DtSvcPamAuthenticateOnce("dtsession", pwent->pw_name, passwd);
     endpwent();
 
     return status == PAM_SUCCESS;

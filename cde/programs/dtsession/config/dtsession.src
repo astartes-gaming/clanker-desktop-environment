@@ -1,4 +1,5 @@
 #ifdef FREEBSD
+#undef unix
 XCOMM FreeBSD local password authentication for unprivileged screen lockers.
 XCOMM Provided by security/unix-selfauth-helper.
 auth include unix-selfauth
