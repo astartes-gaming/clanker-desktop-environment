@@ -16,7 +16,7 @@ CLEANFILES = sheet.C \
 	     token.C
 
 sheet.C: sheet.yy
-	$(YACC) $(AM_YFLAGS) -p schema -b sheet $<
+	$(YACC) $(AM_YFLAGS) -p schema -b sheet -o sheet.tab.c $<
 	mv sheet.tab.c $@
 
 token.C: token.ll
