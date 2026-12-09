@@ -85,7 +85,7 @@ PKG_CHECK_MODULES([MOTIF], [motif],
     [CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} ${MOTIF_CFLAGS}"],
     [:])
 
-# pam currently only works on netbsd (9.2 tested) and linux
+# Platforms with native PAM support.
 supports_pam=no
 
 case "${build_os}" in
@@ -98,6 +98,7 @@ case "${build_os}" in
 	freebsd*)
 		build_freebsd=yes
 		bsd=yes
+                supports_pam=yes
                 # fbsd needs the iconv plug to avoid conflict with libiconv
                 # and libc implementations.  We prefer the libc impl.
                 SOURCE_CPP_DEFINES="${SOURCE_CPP_DEFINES} -DLIBICONV_PLUG"
@@ -669,22 +670,22 @@ dnl iconv
 AM_ICONV
 
 dnl figure out pam support
-dnl Right now this only works on linux and netbsd (9.2 tested)
+dnl PAM is supported on Linux, FreeBSD and NetBSD.
 
 dnl These are install destinations. libpam selects the runtime policy path.
 AC_ARG_WITH([pam-dir],
   AS_HELP_STRING([--with-pam-dir=DIR],
     [absolute installation directory for dtlogin and dtsession PAM policies
-     (default: /etc/pam.d; FreeBSD dtsession: /usr/local/etc/pam.d)]),
+     (default: /etc/pam.d; FreeBSD: /usr/local/etc/pam.d)]),
   [AS_CASE([$withval],
      [*/../*|*/..], [AC_MSG_ERROR([--with-pam-dir cannot contain '..' path components])],
      [/*], [PAM_CONFDIR="$withval"
             DTSESSION_PAM_CONFDIR="$withval"],
      [AC_MSG_ERROR([--with-pam-dir requires an absolute directory])])],
-  [PAM_CONFDIR=/etc/pam.d
-   DTSESSION_PAM_CONFDIR="$PAM_CONFDIR"
-   AS_IF([test "$build_freebsd" = yes],
-     [DTSESSION_PAM_CONFDIR=/usr/local/etc/pam.d])])
+  [AS_IF([test "$build_freebsd" = yes],
+     [PAM_CONFDIR=/usr/local/etc/pam.d],
+     [PAM_CONFDIR=/etc/pam.d])
+   DTSESSION_PAM_CONFDIR="$PAM_CONFDIR"])
 AC_SUBST(PAM_CONFDIR)
 AC_SUBST(DTSESSION_PAM_CONFDIR)
 
