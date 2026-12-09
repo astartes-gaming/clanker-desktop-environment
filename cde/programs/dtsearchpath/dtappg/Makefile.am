@@ -16,7 +16,12 @@ endif
 
 dtappgather_SOURCES = Options.C dtappgather.C dtappgather.h Options.h
 
-# can't use INSTALL here as the program is already installed
+if INSTALL_DTAPPGATHER_SETUID
 install-exec-hook:
-	-chown root $(DESTDIR)$(bindir)/dtappgather
-	-chmod 4755 $(DESTDIR)$(bindir)/dtappgather
+if REQUIRE_DTAPPGATHER_SETUID
+	chown root "$(DESTDIR)$(bindir)/dtappgather"
+	chmod 4755 "$(DESTDIR)$(bindir)/dtappgather"
+else
+	-chown root "$(DESTDIR)$(bindir)/dtappgather" && chmod 4755 "$(DESTDIR)$(bindir)/dtappgather"
+endif
+endif
