@@ -175,7 +175,8 @@ libDtSvc_la_SOURCES = 	DtCodelibs/buf.C \
 	DtUtil2/Utility.c \
 	DtUtil2/XlationSvc.c \
 	DtUtil2/XmWrap.c \
-	DtUtil2/LivePalette.c
+	DtUtil2/LivePalette.c \
+	DtUtil2/WheelScroll.c
 
 libDtSvc_la_LIBADD =
 
