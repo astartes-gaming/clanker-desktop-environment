@@ -5,8 +5,10 @@ bin_PROGRAMS = dtlogin dtgreet dtchooser
 XDMDIR = $(CDE_LOGFILES_TOP)
 
 DEF_SERVER = $(XBINDIR)/X
-DEF_USER_PATH = $(PATH):$(XBINDIR)
-DEF_SYSTEM_PATH = $(PATH):$(XBINDIR)
+# Include the separator only when the platform defines an X11 binary directory.
+xbin_path = $(XBINDIR:%=:%)
+DEF_USER_PATH = /usr/bin:/bin:/usr/local/bin:$(bindir)$(xbin_path)
+DEF_SYSTEM_PATH = /usr/bin:/bin:/usr/sbin:/sbin$(xbin_path)
 
 DEF_BM_PATH = $(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B%M.bm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B%M.pm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B%M.bm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B%M.pm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B:$(CDE_DATA_TOP)/appconfig/icons/%L/%B%M.bm:$(CDE_DATA_TOP)/appconfig/icons/%L/%B%M.pm:$(CDE_DATA_TOP)/appconfig/icons/%L/%B:$(CDE_DATA_TOP)/appconfig/icons/C/%B%M.bm:$(CDE_DATA_TOP)/appconfig/icons/C/%B%M.pm:$(CDE_DATA_TOP)/appconfig/icons/C/%B
 DEF_PM_PATH = $(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B%M.pm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B%M.bm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/%L/%B:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B%M.pm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B%M.bm:$(CDE_CONFIGURATION_TOP)/appconfig/icons/C/%B:$(CDE_DATA_TOP)/appconfig/icons/%L/%B%M.pm:$(CDE_DATA_TOP)/appconfig/icons/%L/%B%M.bm:$(CDE_DATA_TOP)/appconfig/icons/%L/%B:$(CDE_DATA_TOP)/appconfig/icons/C/%B%M.pm:$(CDE_DATA_TOP)/appconfig/icons/C/%B%M.bm:$(CDE_DATA_TOP)/appconfig/icons/C/%B
