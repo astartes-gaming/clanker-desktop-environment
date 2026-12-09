@@ -1545,7 +1545,11 @@ StartClient( struct verify_info *verify, struct display *d, int *pidp )
 
 	i = 0;
 	if ( password ) {
-#if defined(_AIX)
+#if defined(DTLOGIN_X11_BINDIR) && defined(_AIX)
+	    failsafeArgv[i++] = DTLOGIN_X11_BINDIR "/aixterm";
+#elif defined(DTLOGIN_X11_BINDIR)
+	    failsafeArgv[i++] = DTLOGIN_X11_BINDIR "/xterm";
+#elif defined(_AIX)
 	    failsafeArgv[i++] = "/usr/bin/X11/aixterm";
 #elif defined(sun)
 	    failsafeArgv[i++] = "/usr/openwin/bin/xterm";
