@@ -87,7 +87,7 @@ $ sudo gmake install
 Of course change to location of your TCL directory as needed for your
 system.
 
-### Selecting the X11 programs used by dtlogin
+### Selecting the X11 program directory
 
 Pass `XBINDIR` to make when building and installing from a clean tree.
 For example, NetBSD pkgsrc with modular X11 can use
@@ -96,10 +96,14 @@ Give the absolute runtime directory as it will appear in Xservers and in
 unquoted shell commands. A staged install takes a separate `DESTDIR`.
 
 This selects the server, xrdb, terminals and other X11 commands used by
-dtlogin and its generated scripts. Omitting it preserves the platform
-defaults, including the separate Xorg and OpenWindows locations on
-Solaris. Xconfig resources can override individual programs. AIX keeps
-its xserverrc launcher and querykbd utility in their platform locations.
+dtlogin and its generated scripts. It also selects xrdb in dtimsstart
+and dtsession, and the X11 directory used when DtSvc inserts CDE into
+PATH. Without XBINDIR, these clients use the xrdb detected by configure
+and DtSvc uses its containing directory. For dtlogin, omitting XBINDIR
+preserves the platform defaults, including the separate Xorg and
+OpenWindows locations on Solaris. Xconfig resources can override individual
+programs. AIX keeps its xserverrc launcher and querykbd utility in their
+platform locations.
 Configure discovers X11 headers and libraries separately.
 
 ## Installing the dtterm terminfo entry
