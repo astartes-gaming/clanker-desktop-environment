@@ -343,11 +343,13 @@ AccessX features) and are applied again at every login.
     (`~/.config/gtk-4.0/gtk.css`) during CDE sessions. Yours, if you
     have one, is set aside (a link stays a link) and comes back when
     you log out or untick the box. They keep their own title bars.
-  - **Firefox and LibreWolf**: their tab strip, menus, dialogs,
-    scroll bars and form controls take the palette (a marked line in
-    each profile's `user.js` turns off Firefox's libadwaita colors; it
-    is set back when you untick the box). Firefox's address bar row
-    keeps its own light or dark color.
+  - **Firefox, LibreWolf and Thunderbird** (also from Flatpak or
+    Snap): their tab strip, menus, dialogs, scroll bars and form
+    controls take the palette (a marked line in each profile's
+    `user.js` turns off their libadwaita colors; it is set back when
+    you untick the box). Firefox's address bar row keeps its own light
+    or dark color. A Thunderbird or Firefox that is open takes it at
+    its next start.
   - **Chrome, Chromium, Brave, Edge, Vivaldi and Opera** (also from
     Flatpak): at login each profile that uses the browser's default
     theme is switched to *GTK* (Settings > Appearance > Theme in the
@@ -358,7 +360,7 @@ AccessX features) and are applied again at every login.
   - **Flatpak applications** are allowed to read the theme
     (`flatpak override --user`, read-only, done once).
   - **Other desktops are left as they were.** When you log out of
-    CDE, Firefox, LibreWolf and the Chromium browsers get their own
+    CDE, Firefox, LibreWolf, Thunderbird and the Chromium browsers get their own
     colors back, your own qt5ct/qt6ct settings and GTK 4 style sheet return, and the session
     settings CDE shared with D-Bus and
     systemd (Qt theme, desktop name...) are set back to what they were
