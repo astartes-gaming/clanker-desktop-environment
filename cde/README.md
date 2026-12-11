@@ -134,6 +134,17 @@ compile to a separate file with `tic -o /path/to/dtterm.cdb dtterm.ti`
 and consult `terminfo(5)` for how to make that database visible to
 applications. NetBSD's `-o` takes a database filename.
 
+### FreeBSD PAM authentication
+
+FreeBSD builds with native PAM use the installed `dtlogin` and `dtsession`
+policies (by default in `/usr/local/etc/pam.d`; override with
+`--with-pam-dir`). Install `security/unix-selfauth-helper` before using
+the default screen-lock policy. Its `unix-selfauth` PAM service enables
+local password authentication for the calling account without making
+`dtsession` setuid-root. The helper does not authenticate other local
+accounts on behalf of an unprivileged session. Sites using a different
+authentication backend can configure the native PAM service instead.
+
 # Support
 
 ## Mailing list
@@ -151,12 +162,3 @@ Please see
 https://sourceforge.net/p/cdesktopenv/wiki/Contributing%20to%20CDE/
 
 for information on how to contribute.
-
-
-
-
-
-
-
-
-
