@@ -132,7 +132,7 @@ without them:
 
 ## 4. Log in
 
-Use dtlogin, or pick **CDE** in your current display manager. The
+Use dtlogin, or pick **CLDE** in your current display manager. The
 [README](https://github.com/astartes-gaming/clanker-desktop-environment#log-in)
 has the commands.
 

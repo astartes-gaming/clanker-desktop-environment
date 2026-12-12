@@ -1,8 +1,8 @@
 [Desktop Entry]
-Name=CDE
+Name=CLDE
 DesktopNames=CDE
-Comment=Use this session to boot into the Common Desktop Environment
-Keywords=Common Desktop Environment
+Comment=The Clanker Desktop Environment, a modernized Common Desktop Environment
+Keywords=CLDE;Clanker;CDE;Common Desktop Environment
 Exec=@CDE_BINDIR@/Xsession
 TryExec=@CDE_BINDIR@/Xsession
 Icon=Dtlogo.pm

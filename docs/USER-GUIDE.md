@@ -1,6 +1,6 @@
-# Clanker Desktop Environment — User Guide
+# CLDE (Clanker Desktop Environment) — User Guide
 
-Clanker is CDE, the classic UNIX desktop, with what a desktop needs
+CLDE, the Clanker Desktop Environment, is CDE, the classic UNIX desktop, with what a desktop needs
 today. This guide explains how to use it. For building and installing,
 see the [README](../README.md).
 
@@ -85,8 +85,8 @@ see the [README](../README.md).
 
 To install, use a package from the project's releases page (`.deb`
 for Debian and Ubuntu, `.rpm` for Fedora, or a tarball), or build it
-yourself; the README explains both.  Afterwards, choose "CDE" on your
-login screen.
+yourself; the README explains both.  Afterwards, choose "CLDE" on your
+login screen (it was called "CDE" before).
 
 While the desktop starts, a splash screen shows the CDE logo, the
 desktop's name and a moving bar on a night-sky background, with the

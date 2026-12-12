@@ -1,6 +1,6 @@
-# Clanker Desktop Environment
+# CLDE — Clanker Desktop Environment
 
-Clanker is a fork of the [Common Desktop Environment](https://sourceforge.net/projects/cdesktopenv/)
+CLDE, the Clanker Desktop Environment, is a fork of the [Common Desktop Environment](https://sourceforge.net/projects/cdesktopenv/)
 (CDE), the Motif desktop of commercial UNIX. It keeps CDE's look, its
 programs and the systems it runs on, and adds what a desktop needs
 today.
