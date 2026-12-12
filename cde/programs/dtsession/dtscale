@@ -10,8 +10,10 @@
 #   dtscale -env       print the environment for GTK, Qt and the
 #                      pointer as shell assignments (0065.dtscale)
 #
-# The scale is Settings > Displays > Scale, kept in ~/.dt/scale: "auto"
-# (the default: from the monitor's size and resolution) or a number.
+# The scale is Settings > Displays > Scale, kept in ~/.dt/scale: a
+# number, or "auto" (from the monitor's size and resolution).  Without
+# a choice it is 1: monitors often report their size wrongly, and the
+# scaled desktop is not right everywhere yet.
 #
 # CDE asks for its fonts by the names "-dt-interface system-..." and
 # "-dt-interface user-..." in seven sizes.  At a scale above 1, those
@@ -68,7 +70,8 @@ Scale()
 {
     v=$(head -n 1 "$HOME/.dt/scale" 2>/dev/null | tr -cd '0-9.a-z')
     case "$v" in
-    ""|auto) AutoScale ;;
+    auto)    AutoScale ;;
+    "")      echo 1 ;;
     *)       awk -v v="$v" 'BEGIN { if (v + 0 < 1 || v + 0 > 4) v = 1; print v + 0 }' ;;
     esac
 }
