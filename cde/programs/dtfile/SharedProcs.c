@@ -82,6 +82,7 @@
  ****************************************************************************
  ************************************<+>*************************************/
 
+#include <cde_config.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -133,41 +134,7 @@ extern XmWidgetExtData _XmGetWidgetExtData(
 #include "Main.h"
 #include "SharedProcs.h"
 #include "Preview.h"
-#include <wordexp.h>
-
-/*
- * Expand environment variables (and ~, globs) in a typed path the way
- * "echo path" did, but with wordexp() and command substitution refused,
- * so a path holding $(...) or `...` can't run commands.  Returns the
- * words joined by spaces (or only the first word), or NULL.
- */
-static char *
-ExpandPathVars(const char *path, int first_only)
-{
-    wordexp_t we;
-    char *out;
-    size_t i, len = 0;
-
-    if (wordexp(path, &we, WRDE_NOCMD) != 0)
-        return NULL;
-    if (we.we_wordc == 0) {
-        wordfree(&we);
-        return NULL;
-    }
-    if (first_only)
-        len = strlen(we.we_wordv[0]) + 1;
-    else
-        for (i = 0; i < we.we_wordc; i++)
-            len += strlen(we.we_wordv[i]) + 1;
-    out = XtMalloc(len);
-    out[0] = '\0';
-    for (i = 0; i < (first_only ? 1 : we.we_wordc); i++) {
-        if (i) strcat(out, " ");
-        strcat(out, we.we_wordv[i]);
-    }
-    wordfree(&we);
-    return out;
-}
+#include "ExpandPath.h"
 
 extern char *pathcollapse(const char *, char *, boolean);
 

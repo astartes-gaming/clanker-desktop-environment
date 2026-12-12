@@ -46,7 +46,7 @@ dtfile_SOURCES = ChangeDir.c     ChangeDirP.c    Command.c       Common.c \
 		 IconicPath.c    Main.c          Menu.c          MkDir.c \
 		 ModAttr.c       ModAttrP.c      MultiView.c     OverWrite.c \
 		 Prefs.c         PrefsP.c        Preview.c       Preview.h \
-		 SharedMsgs.c    SharedProcs.c \
+		 SharedMsgs.c    SharedProcs.c   ExpandPath.h \
 		 ToolTalk.c      Trash.c         Utils.c         fsDialog.c
 
 # Mind the quoting here...
