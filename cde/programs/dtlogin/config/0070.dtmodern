@@ -40,6 +40,10 @@ _dtm_have() { type "$1" >/dev/null 2>&1; }
 # 1. Identify the desktop, as freedesktop.org specs and portals expect.
 #
 : ${XDG_CURRENT_DESKTOP:=CDE}
+# the desktop's own name, for CDE's application menu (step 1a'' may
+# add KDE to XDG_CURRENT_DESKTOP for other programs)
+: ${DT_DESKTOP:=$XDG_CURRENT_DESKTOP}
+export DT_DESKTOP
 : ${XDG_SESSION_DESKTOP:=CDE}
 : ${DESKTOP_SESSION:=cde}
 : ${XDG_SESSION_TYPE:=x11}
@@ -95,13 +99,9 @@ fi
 #     - Konsole, Dolphin, Kate... use KDE's settings, file dialogs and
 #       theme plugin, and "Open with" finds the installed applications
 #       (the plasma- menu, and the KDE service cache rebuilt for it);
-#     - Chromium and Electron programs (browsers, Claude, VS Code...)
-#       keep their saved logins in KWallet as they do in Plasma, not in
-#       a fixed-key file that Plasma cannot read (signing in again on
-#       every change of desktop);
 #     - xdg-open opens files with kde-open.
-#     XDG_CURRENT_DESKTOP stays CDE, so the application menu and XDG
-#     autostart still follow OnlyShowIn=CDE.  DT_NO_KDE=1 turns it off.
+#     The application menu and XDG autostart still follow OnlyShowIn=CDE.
+#     (Chromium's saved logins: step 1a''.)  DT_NO_KDE=1 turns it off.
 #
 if [ -z "$DT_NO_KDE" ] && [ -z "$KDE_FULL_SESSION" ]; then
   _dtm_kde=
@@ -135,6 +135,50 @@ if [ -z "$DT_NO_KDE" ] && [ -z "$KDE_FULL_SESSION" ]; then
   fi
   unset _dtm_kde _dtm_d _dtm_b
 fi
+
+#
+# 1a''. Saved logins of Chromium and Electron programs (browsers,
+#     Claude, VS Code, Discord...), Settings > Session > Passwords
+#     (~/.dt/password-store: kwallet, gnome; none is Automatic: KWallet
+#     when KDE's is installed, else GNOME Keyring).  They choose the
+#     store from the desktop's name alone (KDE_FULL_SESSION gives the
+#     KDE 4 wallet, which KDE 5 and 6 no longer run), and without one
+#     they keep logins with a fixed key in a file the other desktops
+#     cannot read: signed out on every change of desktop.
+#     - KWallet: "KDE" after "CDE" in XDG_CURRENT_DESKTOP, with
+#       KDE_SESSION_VERSION, as in Plasma.  CDE's autostart and menu
+#       go by CDE alone (dtsession, DT_DESKTOP), and the portals by
+#       CDE-portals.conf, the first name.
+#     - GNOME Keyring: GNOME_DESKTOP_SESSION_ID, which Chromium reads
+#       before KDE_FULL_SESSION.
+#
+_dtm_ps=`head -n 1 "$HOME/.dt/password-store" 2>/dev/null | tr -cd 'a-z'`
+case $_dtm_ps in
+  kwallet|gnome) ;;
+  *) if _dtm_have kwalletd6 || _dtm_have kwalletd5; then _dtm_ps=kwallet
+     elif _dtm_have gnome-keyring-daemon; then _dtm_ps=gnome
+     else _dtm_ps=
+     fi ;;
+esac
+case $_dtm_ps in
+  kwallet)
+    _dtm_v=
+    if _dtm_have kwalletd6; then _dtm_v=6
+    elif _dtm_have kwalletd5; then _dtm_v=5
+    fi
+    if [ -n "$_dtm_v" ]; then
+      case ":$XDG_CURRENT_DESKTOP:" in
+        *:KDE:*) ;;
+        *) XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP:KDE" ;;
+      esac
+      : ${KDE_SESSION_VERSION:=$_dtm_v}
+      export XDG_CURRENT_DESKTOP KDE_SESSION_VERSION
+    fi ;;
+  gnome)
+    : ${GNOME_DESKTOP_SESSION_ID:=this-is-deprecated}
+    export GNOME_DESKTOP_SESSION_ID ;;
+esac
+unset _dtm_ps _dtm_v
 
 #
 # 1a'. Settings > Session > Applications chosen with an older version:

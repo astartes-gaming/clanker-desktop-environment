@@ -740,6 +740,8 @@ NetToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
 }
 
 /* SysPanelsMore.c */
+static const char *PasswordsLabel(void);
+static void PasswordsChoose(void);
 static void NetVpnCB(Widget w, XtPointer client_data, XtPointer call_data);
 static void NetAirplaneCB(Widget w, XtPointer client_data, XtPointer call_data);
 
@@ -2758,6 +2760,7 @@ static const SesOption sesOptions[] = {
 #define SES_TERM (SES_NOPTIONS + 2)	/* the terminal row (dtterminal) */
 #define SES_ICONS (SES_NOPTIONS + 3)	/* CDE's icons for GTK and Qt */
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
+#define SES_PASSWORDS (SES_NOPTIONS + 5)	/* Chromium's saved logins */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
@@ -3328,6 +3331,10 @@ SesRefresh(Panel *p)
                                : MSG(133, "in their own windows"));
         SesAddRow(p, label, "gamescope", SES_GAMES);
     }
+    snprintf(label, sizeof(label), "%s: %s",
+             MSG(311, "Saved logins of browsers and Electron programs"),
+             PasswordsLabel());
+    SesAddRow(p, label, "password-store", SES_PASSWORDS);
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
         "Session options in ~/.dtprofile (used at the next login):"));
@@ -3351,6 +3358,11 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (pos < 0 || pos >= sesRows)
         return;
     row = sesRowId[pos];
+    if (row == SES_PASSWORDS)
+    {
+        PasswordsChoose();
+        return;
+    }
     if (row == SES_TERM)
     {
         /* automatic -> kitty -> ghostty -> konsole -> dtterm, the

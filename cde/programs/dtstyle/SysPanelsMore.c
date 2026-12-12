@@ -637,6 +637,124 @@ ScaleCB(Widget w, XtPointer client_data, XtPointer call_data)
            items, XtNumber(scaleItems), ScaleChosen, client_data);
 }
 
+/* Saved logins: where Chromium and Electron programs (browsers,
+ * Claude, VS Code, Discord...) keep them, ~/.dt/password-store, used
+ * by Xsession.d/0070.dtmodern at login.  They pick KWallet or GNOME
+ * Keyring from the desktop's name, so in a CDE session they would use
+ * neither (a fixed-key file another desktop cannot read: signed out
+ * on every change of desktop) unless told which one. */
+#define PW_N 3
+static const char *pwValues[PW_N] = { "", "kwallet", "gnome" };
+static char pwItem[PW_N][160];
+
+static const char *
+PasswordsName(int i)
+{
+    switch (i)
+    {
+    case 1:  return MSG(313, "KWallet (as Plasma)");
+    case 2:  return MSG(314, "GNOME Keyring (as GNOME, Xfce, Cinnamon)");
+    default: return MSG(310, "Automatic");
+    }
+}
+
+/* What Automatic gives here, as 0070.dtmodern decides. */
+static int
+PasswordsAuto(void)
+{
+    if (SysCmdHave("kwalletd6") || SysCmdHave("kwalletd5"))
+        return 1;
+    if (SysCmdHave("gnome-keyring-daemon"))
+        return 2;
+    return 0;
+}
+
+static int
+PasswordsRead(void)
+{
+    char  path[1100], line[40];
+    FILE *fp;
+    int   i, r = 0;
+
+    snprintf(path, sizeof(path), "%s/.dt/password-store", style.home);
+    if ((fp = fopen(path, "r")) == NULL)
+        return 0;
+    if (fgets(line, sizeof(line), fp))
+    {
+        line[strcspn(line, "\r\n")] = '\0';
+        for (i = 1; i < PW_N; i++)
+            if (strcmp(line, pwValues[i]) == 0)
+                r = i;
+    }
+    fclose(fp);
+    return r;
+}
+
+static const char *
+PasswordsLabel(void)
+{
+    static char buf[200];
+    int c = PasswordsRead(), a;
+
+    if (c)
+        return PasswordsName(c);
+    a = PasswordsAuto();
+    snprintf(buf, sizeof(buf), "%s: %s", PasswordsName(0),
+             a ? PasswordsName(a) : MSG(309, "none installed"));
+    return buf;
+}
+
+static void
+PasswordsChosen(const char *choice, XtPointer data)
+{
+    char  path[1100];
+    FILE *fp;
+    int   i;
+
+    for (i = 0; i < PW_N; i++)
+        if (strcmp(choice, pwItem[i]) == 0)
+            break;
+    if (i == PW_N || i == PasswordsRead())
+        return;
+    snprintf(path, sizeof(path), "%s/.dt/password-store", style.home);
+    if (i == 0)
+        unlink(path);
+    else if ((fp = fopen(path, "w")) == NULL || fprintf(fp, "%s\n",
+             pwValues[i]) < 0 || fclose(fp) != 0)
+    {
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+        return;
+    }
+    if (sesPanel)
+        SesRefresh(sesPanel);
+    InfoDialog(MSG(308, "Log out and back in for this to apply.\n"
+                        "Programs keep the logins saved in the one chosen:\n"
+                        "choose the one your other desktop uses."),
+               style.shell, False);
+}
+
+static void
+PasswordsChoose(void)
+{
+    char *items[PW_N];
+    int   i;
+
+    for (i = 0; i < PW_N; i++)
+    {
+        if (i == 0)
+            snprintf(pwItem[i], sizeof(pwItem[i]), "%s: %s",
+                     PasswordsName(0), PasswordsAuto() ?
+                     PasswordsName(PasswordsAuto()) :
+                     MSG(309, "none installed"));
+        else
+            snprintf(pwItem[i], sizeof(pwItem[i]), "%s", PasswordsName(i));
+        items[i] = pwItem[i];
+    }
+    Choose(MSG(312, "Saved logins"),
+           MSG(315, "Where browsers and Electron programs keep saved logins:"),
+           items, PW_N, PasswordsChosen, NULL);
+}
+
 static Panel *
 DpMake(Widget shell)
 {
