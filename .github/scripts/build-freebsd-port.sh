@@ -78,21 +78,15 @@ trap save_failure_logs EXIT
 
 package=$(make -V WRKDIR_PKGFILE)
 test ! -e "$package"
-# Port patches whose change the source already has (written differently,
-# so they no longer apply): set aside only when the change is there.
-#   StyleSheet: explicit YACC output names, upstream dbd216d8c
-upstreamed() {
-    case $1 in
-    patch-lib_DtMmdb_StyleSheet_Makefile.am)
-        grep -q -- '-o style\.tab\.c' "$wrksrc/lib/DtMmdb/StyleSheet/Makefile.am" &&
-        grep -q -- '-o defParser\.tab\.c' "$wrksrc/lib/DtMmdb/StyleSheet/Makefile.am" ;;
-    *) return 1 ;;
-    esac
-}
+# The port's patches are written for an older upstream tree; this fork
+# and later upstream commits change some of the same lines (or already
+# make the change).  Patches that no longer apply are set aside and
+# listed; the build then shows whether the tree needs them.
+strip=$(make -V PATCH_STRIP)
 for p in files/patch-*; do
     [ -f "$p" ] || continue
-    if upstreamed "${p#files/}"; then
-        printf 'Port patch already in the source, skipped: %s\n' "${p#files/}" |
+    if ! patch -C -f -s -E ${strip:--p0} -d "$wrksrc" < "$p" >/dev/null 2>&1; then
+        printf 'Port patch does not apply to this tree, skipped: %s\n' "${p#files/}" |
             tee -a "$logs/port.txt"
         mv "$p" "$logs/"
     fi

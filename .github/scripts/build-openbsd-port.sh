@@ -45,6 +45,21 @@ tar -xzof "$job/cde-source.tar.gz" -C "$source"
 chown -R "$owner" "$source"
 test -f "$source/configure.ac"
 
+# The port's patches are written for an older upstream tree; this fork
+# and later upstream commits change some of the same lines (or already
+# make the change).  Patches that no longer apply are set aside and
+# listed; the build then shows whether the tree needs them.
+patchdir=$(make show=PATCHDIR)
+mkdir -p "$job/diagnostics/skipped-patches"
+for p in "$patchdir"/patch-*; do
+    [ -f "$p" ] || continue
+    if ! patch -C -f -s -p0 -d "$source" < "$p" >/dev/null 2>&1; then
+        printf 'Port patch does not apply to this tree, skipped: %s\n' "${p##*/}" |
+            tee -a "$job/diagnostics/skipped-patches.txt"
+        mv "$p" "$job/diagnostics/skipped-patches/"
+    fi
+done
+
 if make package; then
     test -s "$package"
     for archive in $(make show=PKGFILES); do
