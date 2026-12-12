@@ -9,9 +9,12 @@
 #   dtscale -auto      print the scale Automatic gives on this monitor
 #   dtscale -env       print the environment for GTK, Qt and the
 #                      pointer as shell assignments (0065.dtscale)
+#   dtscale -xsettings print the XSETTINGS lines for GTK (dtxsettings)
 #
-# The scale is Settings > Displays > Scale, kept in ~/.dt/scale: "auto"
-# (the default: from the monitor's size and resolution) or a number.
+# The scale is Settings > Displays > Scale, kept in ~/.dt/scale: a
+# number, or "auto" (from the monitor's size and resolution).  Without
+# a choice it is 1: monitors often report their size wrongly, and the
+# scaled desktop is not right everywhere yet.
 #
 # CDE asks for its fonts by the names "-dt-interface system-..." and
 # "-dt-interface user-..." in seven sizes.  At a scale above 1, those
@@ -68,7 +71,8 @@ Scale()
 {
     v=$(head -n 1 "$HOME/.dt/scale" 2>/dev/null | tr -cd '0-9.a-z')
     case "$v" in
-    ""|auto) AutoScale ;;
+    auto)    AutoScale ;;
+    "")      echo 1 ;;
     *)       awk -v v="$v" 'BEGIN { if (v + 0 < 1 || v + 0 > 4) v = 1; print v + 0 }' ;;
     esac
 }
@@ -79,13 +83,34 @@ case "$1" in
 -print) echo "$S"; exit 0 ;;
 -auto)  AutoScale; exit 0 ;;
 -env)
+    # Text is scaled once: GTK and Qt would otherwise multiply their
+    # own scale by Xft.dpi (96 x scale, for the other Xft programs).
+    # GTK scales its windows by the whole part (GDK_SCALE) and gets
+    # the rest as its font DPI from dtxsettings' XSETTINGS (Xft/DPI,
+    # which GTK prefers to Xft.dpi).  Without xsettingsd, GTK 3 is told
+    # to undo GDK_SCALE on text instead (GDK_DPI_SCALE; GTK 4 has no
+    # such setting).  Qt's fonts stay at 96 DPI and QT_SCALE_FACTOR
+    # scales everything.
+    [ "$S" = 1 ] && exit 0
+    xs=0; Have xsettingsd && xs=1
+    awk -v s="$S" -v xs="$xs" 'BEGIN {
+        g = int(s); if (g < 1) g = 1
+        printf "GDK_SCALE=%d\n", g
+        if (!xs && g > 1) printf "GDK_DPI_SCALE=%.3f\n", 1 / g
+        printf "QT_SCALE_FACTOR=%s\nQT_AUTO_SCREEN_SCALE_FACTOR=0\n", s
+        printf "QT_FONT_DPI=96\n"
+        printf "XCURSOR_SIZE=%d\n", 24 * s + 0.5
+        printf "DT_SCALE=%s\n", s
+    }'
+    exit 0 ;;
+-xsettings)
+    # XSETTINGS for dtxsettings: GTK's font DPI for the part of the
+    # scale GDK_SCALE does not cover (1024ths of a dot per inch)
     [ "$S" = 1 ] && exit 0
     awk -v s="$S" 'BEGIN {
         g = int(s); if (g < 1) g = 1
-        printf "GDK_SCALE=%d\nGDK_DPI_SCALE=%.3f\n", g, s / g
-        printf "QT_SCALE_FACTOR=%s\nQT_AUTO_SCREEN_SCALE_FACTOR=0\n", s
-        printf "XCURSOR_SIZE=%d\n", 24 * s + 0.5
-        printf "DT_SCALE=%s\n", s
+        d = int(96 * s / g * 1024 + 0.5)
+        printf "Xft/DPI %d\nGdk/WindowScaling %d\nGdk/UnscaledDPI %d\n", d, g, d
     }'
     exit 0 ;;
 esac
