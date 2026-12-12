@@ -31,8 +31,15 @@ colors() {
 icons() {
     [ -f "$dt/icon-theme" ]
 }
+# Settings > Displays > Scale above 1: GTK's font DPI (dtscale -xsettings)
+scaled() {
+    sc=`dirname "$0"`/dtscale
+    [ -x "$sc" ] || sc=dtscale
+    scalelines=`"$sc" -xsettings 2>/dev/null`
+    [ -n "$scalelines" ]
+}
 wanted() {
-    colors || icons
+    colors || icons || scaled
 }
 stop() {
     running && kill "`cat $pidf`" 2>/dev/null
@@ -242,7 +249,7 @@ fi
 
 have xsettingsd || exit 1
 if colors && [ ! -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
-    icons || exit 1
+    icons || scaled || exit 1
 fi
 pgrep -u "`id -u`" -x xfsettingsd >/dev/null 2>&1 && exit 1
 
@@ -255,13 +262,15 @@ if [ "$1" = reload ] && running &&
 fi
 {
     echo "# Written by dtxsettings (CDE session): GTK theme in the CDE palette,"
-    echo "# CDE's icons (Settings > Session > Icons)."
+    echo "# CDE's icons (Settings > Session > Icons), GTK's font DPI at the"
+    echo "# display scale (Settings > Displays > Scale)."
     if colors && [ -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
         [ -e "$themes/CDE-B" ] || ln -s CDE "$themes/CDE-B"
         echo "Net/ThemeName \"$name\""
         echo "Gtk/OverlayScrolling 0"
     fi
     [ -n "$icon" ] && echo "Net/IconThemeName \"$icon\""
+    scaled && echo "$scalelines"
 } > "$conf"
 
 if running; then

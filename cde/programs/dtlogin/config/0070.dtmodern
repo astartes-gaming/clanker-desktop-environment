@@ -194,9 +194,11 @@ if [ -r "$HOME/.dt/theming/env" ]; then
   if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
     QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
   fi
-elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ]; } &&
+elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
+       [ -n "$DT_SCALE" ]; } &&
      [ -x "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" ]; then
-  "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null  # Xfce apps
+  # Xfce apps, CDE's icons, GTK's font DPI at the display scale
+  "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null
 fi
 
 #
