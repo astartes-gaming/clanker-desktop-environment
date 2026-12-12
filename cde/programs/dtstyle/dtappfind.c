@@ -271,8 +271,12 @@ InList(const char *list, const char *desktops)
 static Boolean
 ShownHere(const char *only, const char *notin)
 {
-    const char *cur = getenv("XDG_CURRENT_DESKTOP");
+    /* CDE's own name: Xsession.d/0070.dtmodern may add KDE to
+     * XDG_CURRENT_DESKTOP for Chromium's saved logins */
+    const char *cur = getenv("DT_DESKTOP");
 
+    if (!cur || !*cur)
+        cur = getenv("XDG_CURRENT_DESKTOP");
     if (!cur || !*cur)
         cur = "CDE";
     if (only[0] && !InList(only, cur))

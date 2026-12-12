@@ -163,7 +163,7 @@ behaviour (only text, lists and scroll bars).
 | Window | Focus behaviour, and the optional compositor |
 | Startup, Autostart | What the session restores, and applications started at login |
 | Front Panel | What each button opens, and the drawers (see above) |
-| Session | Options in `~/.dtprofile` (below), Xfce or KDE applications, the terminal, and games in Gamescope (when installed) |
+| Session | Options in `~/.dtprofile` (below), Xfce or KDE applications, the terminal, games in Gamescope (when installed), and **Passwords...**: where browsers and Electron programs keep saved logins (KWallet or GNOME Keyring, to match your other desktop) |
 | Accessibility | Sticky, slow and bounce keys, mouse keys, large pointer, on-screen keyboard at login |
 | Shortcuts | Your own keyboard shortcuts: **Add...**, press the keys (with Ctrl, Alt or Super, or a function key), type the command. They work in every application, also with xfwm4. The desktop's own shortcuts are listed below yours; one of yours with the same keys replaces it (e.g. your own Windows+E). Kept in `~/.dt/shortcuts.dtwmrc`. |
 | Input | Keyboard layouts (add, remove; **Windows+Space**, Alt+Shift or Ctrl+Shift switches between them), Caps Lock as Ctrl or Escape, a Compose key for accents |
@@ -452,11 +452,8 @@ the menu and autostart still follow CDE's own entries:
 
 - Konsole, Dolphin, Kate and the rest use your KDE settings, KDE file
   dialogs, and "Open with" lists the installed applications.
-- Chromium and Electron programs (Chrome, Brave, VS Code, Claude,
-  Discord...) keep saved logins in **KWallet**, as in Plasma, so moving
-  between Plasma and CDE no longer asks you to sign in again. When you
-  log in through CDE's own login screen, KWallet and GNOME Keyring are
-  unlocked with your password.
+- When you log in through CDE's own login screen, KWallet and GNOME
+  Keyring are unlocked with your password.
 - Files open with KDE's opener (`xdg-open` uses `kde-open`).
 
 `DT_NO_KDE=1` in `~/.dtprofile` turns this off.
@@ -532,12 +529,15 @@ Deleting one of these returns that part of the desktop to its defaults
 - **A setting doesn't take effect**: Session options and the window
   manager are read at login; log out and in again.
 - **A browser or Electron app (Claude, VS Code...) asks you to sign
-  in again after using another desktop** (TDE, a window manager on its
-  own): each desktop made it keep logins in a different place. Start it
-  with `--password-store=kwallet6` everywhere (KWallet, as Plasma and
-  CDE use): copy its entry from `/usr/share/applications` to
-  `~/.local/share/applications` and add the option after the program
-  on its `Exec=` lines.
+  in again after using another desktop**: they keep logins in the
+  password manager of the desktop they run in. Settings > Session >
+  **Passwords...** chooses CDE's: *KWallet* (as Plasma), *GNOME
+  Keyring* (as GNOME, Xfce, Cinnamon), or *Automatic* (KWallet when
+  KDE's is installed); log out and in again. Desktops without one (TDE,
+  a window manager on its own) need the program started with
+  `--password-store=kwallet6` (or `gnome-libsecret`): copy its entry
+  from `/usr/share/applications` to `~/.local/share/applications` and
+  add the option after the program on its `Exec=` lines.
 - **Calendar says "rpc.cmsd is not responding"**: the calendar server
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:
