@@ -54,6 +54,8 @@ static int          lp_have_old;
 static XtEventDispatchProc lp_prev;
 static int          lp_debug;		/* DT_LIVE_PALETTE_DEBUG */
 static void       (*lp_hook)(const char *);	/* dtsession's color server */
+static void       (*lp_colors_hook)(void);	/* dtwm: its own colors */
+static const Pixel  *lp_to;		/* new colors, during lp_colors_hook */
 
 /* The session manager's color server is told of a new palette first,
  * so that applications started afterwards get its colors. */
@@ -61,6 +63,12 @@ void
 _DtLivePaletteSetHook(void (*hook)(const char *palette))
 {
     lp_hook = hook;
+}
+
+void
+_DtLivePaletteSetColorsHook(void (*hook)(void))
+{
+    lp_colors_hook = hook;
 }
 
 /* The resources of a widget that hold palette colors. */
@@ -214,6 +222,11 @@ Role(const char *res)
  * background) with the resource's role; with that role in any set; in
  * the widget's set; anywhere.  Matching only by value turned text into
  * the background color of another set, and it vanished.
+ *
+ * Black and white are also what applications choose themselves (the
+ * Help Viewer's white page): they are taken from the palette only in
+ * the same role.  Taken from another role, the white page followed a
+ * set's white text and turned black on a light palette.
  */
 static int
 Slot(const Pixel *from, Pixel v, int role, int set)
@@ -226,6 +239,9 @@ Slot(const Pixel *from, Pixel v, int role, int set)
         for (k = role; k < NCOLORS; k += 5)
             if (from[k] == v)
                 return k;
+    if (role >= 0 && lp_dpy &&
+        (v == BlackPixel(lp_dpy, lp_screen) || v == WhitePixel(lp_dpy, lp_screen)))
+        return -1;
     if (set >= 0)
         for (k = set * 5; k < set * 5 + 5; k++)
             if (from[k] == v)
@@ -478,6 +494,103 @@ RecolorWindows(Window win, const Pixel *from, const Pixel *to, int depth)
  * (the default handler would end the application). */
 static int lp_errors;
 
+Pixel
+_DtLivePaletteMap(Pixel color, int role, Pixel bg)
+{
+    int k, set = -1;
+
+    if (lp_to == NULL)
+        return color;
+    for (k = 0; k < NCOLORS; k += 5)
+        if (lp_old[k] == bg) {
+            set = k / 5;
+            break;
+        }
+    k = Slot(lp_old, color, role, set);
+    return (k < 0) ? color : lp_to[k];
+}
+
+/*
+ * Motif's color object puts the palette into the application's resource
+ * database when it starts ("*XmDialogShell*background" and so on, as
+ * Pixel values), and widgets made later take their colors from there:
+ * a dialog first opened after a change came up in the old palette.
+ * Those values are given the new colors.
+ */
+typedef struct {
+    XrmBinding *bindings;
+    XrmQuark   *quarks;
+    Pixel       pixel;
+} LpDbEntry;
+
+typedef struct {
+    const Pixel *from, *to;
+    LpDbEntry   *e;
+    int          n, max;
+} LpDbScan;
+
+static Bool
+ScanEntry(XrmDatabase *db, XrmBindingList bindings, XrmQuarkList quarks,
+          XrmRepresentation *type, XrmValue *value, XPointer closure)
+{
+    LpDbScan *sc = (LpDbScan *) closure;
+    Pixel v;
+    int n, k;
+
+    if (*type != XrmPermStringToQuark(XtRPixel) || value->addr == NULL ||
+        value->size != sizeof(Pixel))
+        return False;
+    memcpy(&v, value->addr, sizeof(Pixel));
+    for (n = 0; quarks[n] != NULLQUARK; n++)
+        ;
+    if (n == 0)
+        return False;
+    k = Slot(sc->from, v, Role(XrmQuarkToString(quarks[n - 1])), -1);
+    if (k < 0 || sc->to[k] == v)
+        return False;
+    if (sc->n == sc->max) {
+        sc->max = sc->max ? 2 * sc->max : 64;
+        sc->e = (LpDbEntry *) XtRealloc((char *) sc->e,
+                                        sc->max * sizeof(LpDbEntry));
+    }
+    sc->e[sc->n].bindings = (XrmBinding *) XtMalloc(n * sizeof(XrmBinding));
+    sc->e[sc->n].quarks = (XrmQuark *) XtMalloc((n + 1) * sizeof(XrmQuark));
+    memcpy(sc->e[sc->n].bindings, bindings, n * sizeof(XrmBinding));
+    memcpy(sc->e[sc->n].quarks, quarks, (n + 1) * sizeof(XrmQuark));
+    sc->e[sc->n++].pixel = sc->to[k];
+    return False;			/* go on */
+}
+
+static void
+UpdateDatabase(const Pixel *from, const Pixel *to)
+{
+    XrmDatabase db = XtScreenDatabase(ScreenOfDisplay(lp_dpy, lp_screen));
+    XrmQuark    empty = NULLQUARK;
+    XrmValue    value;
+    LpDbScan    sc;
+    int         k;
+
+    if (db == NULL)
+        return;
+    memset(&sc, 0, sizeof(sc));
+    sc.from = from;
+    sc.to = to;
+    /* Collected first: the database is not changed while it is read. */
+    XrmEnumerateDatabase(db, &empty, &empty, XrmEnumAllLevels, ScanEntry,
+                         (XPointer) &sc);
+    for (k = 0; k < sc.n; k++) {
+        value.size = sizeof(Pixel);
+        value.addr = (XPointer) &sc.e[k].pixel;
+        XrmQPutResource(&db, sc.e[k].bindings, sc.e[k].quarks,
+                        XrmPermStringToQuark(XtRPixel), &value);
+        XtFree((char *) sc.e[k].bindings);
+        XtFree((char *) sc.e[k].quarks);
+    }
+    if (lp_debug)
+        fprintf(stderr, "livepalette: %d resource database colors\n", sc.n);
+    XtFree((char *) sc.e);
+}
+
 static int
 IgnoreErrors(Display *d, XErrorEvent *e)
 {
@@ -508,6 +621,12 @@ PaletteChanged(void)
         old = XSetErrorHandler(IgnoreErrors);
         lp_ndone = 0;
         RecolorWindows(RootWindow(lp_dpy, lp_screen), lp_old, to, 0);
+        UpdateDatabase(lp_old, to);
+        if (lp_colors_hook) {
+            lp_to = to;
+            (*lp_colors_hook)();
+            lp_to = NULL;
+        }
         XSync(lp_dpy, False);
         XSetErrorHandler(old);
         memcpy(lp_old, to, sizeof(lp_old));
