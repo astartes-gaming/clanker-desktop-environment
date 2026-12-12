@@ -2533,7 +2533,7 @@ void BevelCloseButton (RList *prBot, int x, int y, unsigned int height)
     if (len < 2)
 	return;
     if ((prBot->used + 2 * len > prBot->allocated) &&
-	!ExtendRList (prBot, MAX (2 * len, 10)))
+	!ExtendRList (prBot, (2 * len > 10) ? 2 * len : 10))
 	return;
     for (i = 0; i < len; i++)
     {
