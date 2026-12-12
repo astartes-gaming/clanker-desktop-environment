@@ -41,14 +41,14 @@ CLEANFILES = defParser.C \
 	     tokenStyle.C
 
 defParser.C: defParser.yy
-	$(YACC) $(AM_YFLAGS) -p defParser -b defParser $<
+	$(YACC) $(AM_YFLAGS) -p defParser -b defParser -o defParser.tab.c $<
 	mv defParser.tab.c $@
 
 defToken.C: defToken.ll
 	$(LEX) $(AM_LFLAGS) -P defParser -o $@ $<
 
 style.C: style.yy
-	$(YACC) $(AM_YFLAGS) -p style -b style $<
+	$(YACC) $(AM_YFLAGS) -p style -b style -o style.tab.c $<
 	mv style.tab.c style.C
 
 tokenStyle.C: tokenStyle.ll
