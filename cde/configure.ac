@@ -30,7 +30,14 @@ AC_CANONICAL_HOST
 AC_CANONICAL_BUILD
 
 dnl These must be up here for the compiler search list to actually work
+AC_ARG_VAR([KSH93_CFLAGS],
+    [C compiler flags for bundled ksh93 (default: initial CFLAGS)])
+
 AC_PROG_CC([cc gcc clang])
+dnl Preserve the caller's flags (or the compiler defaults) before CDE
+dnl adds dependency include paths and other project-specific options.
+dnl An explicitly empty KSH93_CFLAGS is a valid override.
+AS_IF([test "${KSH93_CFLAGS+set}" != set], [KSH93_CFLAGS="$CFLAGS"])
 AC_PROG_CXX([c++ g++ clang++])
 
 dnl New and modernized code is C99.  Autoconf 2.70+ asks the compiler
@@ -109,7 +116,7 @@ PKG_CHECK_MODULES([MOTIF], [motif],
     [CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} ${MOTIF_CFLAGS}"],
     [:])
 
-# pam currently only works on netbsd (9.2 tested) and linux
+# Platforms with native PAM support.
 supports_pam=no
 
 case "${build_os}" in
@@ -122,6 +129,7 @@ case "${build_os}" in
 	freebsd*)
 		build_freebsd=yes
 		bsd=yes
+                supports_pam=yes
                 # fbsd needs the iconv plug to avoid conflict with libiconv
                 # and libc implementations.  We prefer the libc impl.
                 SOURCE_CPP_DEFINES="${SOURCE_CPP_DEFINES} -DLIBICONV_PLUG"
@@ -137,6 +145,7 @@ case "${build_os}" in
 		;;
 	solaris*|sun*)
 		build_solaris=yes
+		SOURCE_CPP_DEFINES="${SOURCE_CPP_DEFINES} -DSVR4 -D__EXTENSIONS__"
 		;;
 	aix*)
 		build_aix=yes
@@ -291,6 +300,24 @@ AC_ARG_ENABLE([xrender],
         AS_HELP_STRING([--disable-xrender], [Disable use of the Xrender extension (default=auto)]),
         [disable_xrender="yes"], [disable_xrender=""]
 )
+
+dnl dtterm installation permissions
+AC_ARG_ENABLE([dtterm-setuid],
+        [AS_HELP_STRING([--enable-dtterm-setuid], [Require setuid-root dtterm (default: auto)])
+AS_HELP_STRING([--disable-dtterm-setuid], [Install dtterm without setuid root])],
+        [], [enable_dtterm_setuid=auto])
+AS_CASE([$enable_dtterm_setuid], [yes|no|auto], [],
+        [AC_MSG_ERROR([invalid value for --enable-dtterm-setuid: $enable_dtterm_setuid (use yes, no, or auto)])])
+
+dnl dtappgather installation permissions
+AC_ARG_ENABLE([dtappgather-setuid],
+        [AS_HELP_STRING([--enable-dtappgather-setuid], [Require setuid-root dtappgather (default: auto)])
+AS_HELP_STRING([--disable-dtappgather-setuid], [Leave dtappgather privileges to the installer])],
+        [], [enable_dtappgather_setuid=auto])
+AS_CASE([$enable_dtappgather_setuid], [yes|no|auto], [],
+        [AC_MSG_ERROR([invalid value for --enable-dtappgather-setuid: $enable_dtappgather_setuid (use yes, no, or auto)])])
+AM_CONDITIONAL([INSTALL_DTAPPGATHER_SETUID], [test "$enable_dtappgather_setuid" != no])
+AM_CONDITIONAL([REQUIRE_DTAPPGATHER_SETUID], [test "$enable_dtappgather_setuid" = yes])
 
 dnl copied from xdm...
 
@@ -837,19 +864,24 @@ AM_CONDITIONAL([INSTALL_XSESSION], [test "x$XSESSIONS_DIR" != xno])
 AM_CONDITIONAL([INSTALL_WAYLAND_SESSION], [test "x$WAYLAND_SESSIONS_DIR" != xno])
 
 dnl figure out pam support
-dnl Right now this only works on linux and netbsd (9.2 tested)
+dnl PAM is supported on Linux, FreeBSD and NetBSD.
 
-dnl PAM configuration directory - configurable for non-root installs
+dnl These are install destinations. libpam selects the runtime policy path.
 AC_ARG_WITH([pam-dir],
   AS_HELP_STRING([--with-pam-dir=DIR],
-    [directory for PAM configuration files (default: /etc/pam.d, or PREFIX/etc/pam.d if prefix is not /usr)]),
-  [PAM_CONFDIR="$withval"],
-  [if test "x$cde_prefix" = "x/usr" -o "x$cde_prefix" = "x/usr/local"; then
-     PAM_CONFDIR="/etc/pam.d"
-   else
-     PAM_CONFDIR="${cde_prefix}/etc/pam.d"
-   fi])
+    [absolute installation directory for dtlogin and dtsession PAM policies
+     (default: /etc/pam.d; FreeBSD: /usr/local/etc/pam.d)]),
+  [AS_CASE([$withval],
+     [*/../*|*/..], [AC_MSG_ERROR([--with-pam-dir cannot contain '..' path components])],
+     [/*], [PAM_CONFDIR="$withval"
+            DTSESSION_PAM_CONFDIR="$withval"],
+     [AC_MSG_ERROR([--with-pam-dir requires an absolute directory])])],
+  [AS_IF([test "$build_freebsd" = yes],
+     [PAM_CONFDIR=/usr/local/etc/pam.d],
+     [PAM_CONFDIR=/etc/pam.d])
+   DTSESSION_PAM_CONFDIR="$PAM_CONFDIR"])
 AC_SUBST(PAM_CONFDIR)
+AC_SUBST(DTSESSION_PAM_CONFDIR)
 
 if test "$supports_pam" = "yes"
 then
@@ -864,12 +896,33 @@ fi
 
 AM_CONDITIONAL([HAS_PAM_LIBRARY], [test "x$ac_cv_lib_pam_pam_start" = "xyes"])
 
+AC_ARG_ENABLE([dtsession-setuid],
+        [AS_HELP_STRING([--enable-dtsession-setuid@<:@=auto|yes|no@:>@],
+            [Require setuid-root dtsession with yes (default: auto, try only without PAM)])
+AS_HELP_STRING([--disable-dtsession-setuid], [Leave dtsession privileges to the installer])],
+        [], [enable_dtsession_setuid=auto])
+AS_CASE([$enable_dtsession_setuid], [yes|no|auto], [],
+        [AC_MSG_ERROR([invalid value for --enable-dtsession-setuid: $enable_dtsession_setuid (use yes, no, or auto)])])
+AM_COND_IF([HAS_PAM_LIBRARY], [
+    AS_IF([test "$enable_dtsession_setuid" = yes],
+        [AC_MSG_ERROR([setuid-root dtsession cannot be requested with PAM enabled])])
+    enable_dtsession_setuid=no
+])
+AM_CONDITIONAL([INSTALL_DTSESSION_SETUID], [test "$enable_dtsession_setuid" != no])
+AM_CONDITIONAL([REQUIRE_DTSESSION_SETUID], [test "$enable_dtsession_setuid" = yes])
+
 dnl figure out utempter support
 
 AC_CHECK_LIB(utempter, utempter_add_record,
              [SOURCE_CPP_DEFINES="${SOURCE_CPP_DEFINES} -DHAS_UTEMPTER_LIBRARY"])
 
 AM_CONDITIONAL([HAS_UTEMPTER_LIBRARY], [test "x$ac_cv_lib_utempter_utempter_add_record" = "xyes"])
+
+AM_CONDITIONAL([INSTALL_DTTERM_SETUID],
+    [test "$enable_dtterm_setuid" = yes ||
+     { test "$enable_dtterm_setuid" = auto &&
+       test "$ac_cv_lib_utempter_utempter_add_record" != yes; }])
+AM_CONDITIONAL([REQUIRE_DTTERM_SETUID], [test "$enable_dtterm_setuid" = yes])
 
 dnl Figure out TCL
 

@@ -172,4 +172,4 @@ display=$(echo ${display%.*} | /usr/bin/tr ".:" "__")
   if [ ! -z "$resourceFiles" ]; then
     cat $resourceFiles
   fi
-) | XRDB -quiet $xrdbOption -DDISPLAY_$display
+) | CDE_XRDB_PROGRAM -quiet $xrdbOption -DDISPLAY_$display

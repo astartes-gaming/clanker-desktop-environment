@@ -45,9 +45,9 @@ static char *saved_user_passwd;
 static pam_handle_t *pamh;
 
 static int PamStart(const char *service_name, const char *user,
-		    const char *display_name)
+		    const char *display_name, int update_user)
 {
-    int status;
+    int status = PAM_SUCCESS;
     char *colon, *hostname;
 
     if (pamh) {
@@ -56,7 +56,7 @@ static int PamStart(const char *service_name, const char *user,
 	if (service_name)
 	    status = pam_set_item(pamh, PAM_SERVICE, service_name);
 
-	if (status == PAM_SUCCESS && user)
+	if (status == PAM_SUCCESS && update_user && user)
 	    status = pam_set_item(pamh, PAM_USER, user);
     }
     else {
@@ -108,7 +108,7 @@ int _DtSvcPamAuthenticate(const char *service_name, const char *user,
 
     if (!user_passwd) return PAM_AUTH_ERR;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 1)) != PAM_SUCCESS)
 	return status;
 
     saved_user_passwd = (char *) user_passwd;
@@ -130,6 +130,29 @@ int _DtSvcPamAuthenticate(const char *service_name, const char *user,
     return pam_authenticate(pamh, 0);
 }
 
+/*
+ * Screen locking does not need to retain a PAM session or credentials.
+ * Start and end a separate transaction for every password attempt.
+ */
+int _DtSvcPamAuthenticateOnce(const char *service_name, const char *user,
+                              const char *user_passwd)
+{
+    pam_handle_t *handle = NULL;
+    struct pam_conv conv = {login_conv, (void *) user_passwd};
+    int status, end_status;
+
+    if (!service_name || !user || !user_passwd || !*user_passwd)
+        return PAM_AUTH_ERR;
+
+    status = pam_start(service_name, user, &conv, &handle);
+    if (status != PAM_SUCCESS)
+        return status;
+
+    status = pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK);
+    end_status = pam_end(handle, status);
+    return status == PAM_SUCCESS ? end_status : status;
+}
+
 /**
  * @brief Start PAM session management.
  *
@@ -149,7 +172,7 @@ int _DtSvcPamOpenSession(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_open_session(pamh, 0);
@@ -169,7 +192,7 @@ int _DtSvcPamCloseSession(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_close_session(pamh, 0);
@@ -189,7 +212,7 @@ int _DtSvcPamSetcred(const char *service_name, const char *user,
 {
     int status;
 
-    if ((status = PamStart(service_name, user, display_name)) != PAM_SUCCESS)
+    if ((status = PamStart(service_name, user, display_name, 0)) != PAM_SUCCESS)
 	return status;
 
     return pam_setcred(pamh, PAM_ESTABLISH_CRED);
@@ -207,59 +230,49 @@ int _DtSvcPamSetcred(const char *service_name, const char *user,
 static int login_conv(int num_msg, const struct pam_message **msg,
         struct pam_response **response, void *appdata_ptr)
 {
-    const struct pam_message	*m;
-    struct pam_response	*r;
-    char 			*temp;
-    int			k;
+    const char *password = appdata_ptr ? appdata_ptr : saved_user_passwd;
+    struct pam_response *r;
+    int i;
 
-#ifdef lint
-    conv_id = conv_id;
-#endif
-    if (num_msg <= 0)
-        return (PAM_CONV_ERR);
+    if (!response)
+        return PAM_CONV_ERR;
+    *response = NULL;
+    if (num_msg <= 0 || !msg)
+        return PAM_CONV_ERR;
 
-    *response = (struct pam_response*)
-        calloc(num_msg, sizeof (struct pam_response));
-    if (*response == NULL)
-        return (PAM_BUF_ERR);
+    r = calloc(num_msg, sizeof(*r));
+    if (!r)
+        return PAM_BUF_ERR;
 
-    k = num_msg;
-    m = *msg;
-    r = *response;
-    while (k--) {
-
-        switch (m->msg_style) {
-
-            case PAM_PROMPT_ECHO_OFF:
-                if (saved_user_passwd != NULL) {
-                    r->resp = (char *) malloc(strlen(saved_user_passwd)+1);
-                    if (r->resp == NULL) {
-                        /* __pam_free_resp(num_msg, *response); */
-                        *response = NULL;
-                        return (PAM_BUF_ERR);
-                    }
-                    (void) strcpy(r->resp, saved_user_passwd);
-                    r->resp_retcode=0;
-                }
-
-                m++;
-                r++;
-                break;
-
-            case PAM_ERROR_MSG:
-                m++;
-                r++;
-                break;
-
-            case PAM_TEXT_INFO:
-                m++;
-                r++;
-                break;
-
-            default:
-                break;
+    for (i = 0; i < num_msg; i++) {
+        if (!msg[i])
+            goto fail;
+        switch (msg[i]->msg_style) {
+        case PAM_PROMPT_ECHO_OFF:
+            if (!password)
+                goto fail;
+            r[i].resp = strdup(password);
+            if (!r[i].resp)
+                goto fail;
+            break;
+        case PAM_ERROR_MSG:
+        case PAM_TEXT_INFO:
+            break;
+        default:
+            goto fail;
         }
     }
 
-    return (PAM_SUCCESS);
+    *response = r;
+    return PAM_SUCCESS;
+
+fail:
+    for (i = 0; i < num_msg; i++) {
+        if (r[i].resp) {
+            memset(r[i].resp, 0, strlen(r[i].resp));
+            free(r[i].resp);
+        }
+    }
+    free(r);
+    return PAM_CONV_ERR;
 }
