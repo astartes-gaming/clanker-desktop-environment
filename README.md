@@ -142,12 +142,10 @@ has packages that install in `/usr/dt`:
 
 - Debian, Ubuntu and derivatives (amd64, arm64, i386, armhf, armel,
   ppc64el, s390x, riscv64):
-  `sudo apt install ./clde_VERSION-1_ARCH.deb`
-  (it replaces an installed `cde-desktop`)
+  `sudo apt install ./cde-desktop_VERSION-1_ARCH.deb`
 - Fedora and other RPM systems (x86_64, aarch64):
-  `sudo dnf install ./clde-VERSION-1.fc43.ARCH.rpm`
-  (it replaces `clanker-cde`, the package's earlier name)
-- Other Linux systems: `sudo tar -C / -xzf clde-VERSION-linux-ARCH.tar.gz`
+  `sudo dnf install ./clanker-cde-VERSION-1.fc43.ARCH.rpm`
+- Other Linux systems: `sudo tar -C / -xzf clanker-cde-VERSION-linux-ARCH.tar.gz`
   (install Motif, ksh, rpcbind and the X libraries yourself)
 
 Then choose "CLDE" on your login screen.  Check downloads against
