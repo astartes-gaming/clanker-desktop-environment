@@ -110,7 +110,9 @@ fetch_source() {
 ) 2>&1 | tee "$logs/motif.log"
 
 export PATH="$deps/bin:$PATH"
-export PKG_CONFIG_PATH="$deps/lib/pkgconfig"
+# 64-bit .pc files first: the default /usr/lib/pkgconfig is 32-bit
+# (dbus-1 would give the 32-bit dbus-arch-deps.h to this -m64 build)
+export PKG_CONFIG_PATH="$deps/lib/pkgconfig:/usr/lib/64/pkgconfig:/usr/lib/amd64/pkgconfig"
 # Libtool wrappers prepend the uninstalled CDE libraries to LD_LIBRARY_PATH.
 unset LD_LIBRARY_PATH_64
 export LD_LIBRARY_PATH="$deps/lib"

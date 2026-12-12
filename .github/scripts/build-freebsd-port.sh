@@ -78,6 +78,25 @@ trap save_failure_logs EXIT
 
 package=$(make -V WRKDIR_PKGFILE)
 test ! -e "$package"
+# Port patches whose change the source already has (written differently,
+# so they no longer apply): set aside only when the change is there.
+#   StyleSheet: explicit YACC output names, upstream dbd216d8c
+upstreamed() {
+    case $1 in
+    patch-lib_DtMmdb_StyleSheet_Makefile.am)
+        grep -q -- '-o style\.tab\.c' "$wrksrc/lib/DtMmdb/StyleSheet/Makefile.am" &&
+        grep -q -- '-o defParser\.tab\.c' "$wrksrc/lib/DtMmdb/StyleSheet/Makefile.am" ;;
+    *) return 1 ;;
+    esac
+}
+for p in files/patch-*; do
+    [ -f "$p" ] || continue
+    if upstreamed "${p#files/}"; then
+        printf 'Port patch already in the source, skipped: %s\n' "${p#files/}" |
+            tee -a "$logs/port.txt"
+        mv "$p" "$logs/"
+    fi
+done
 make patch
 make stage
 make check-plist
