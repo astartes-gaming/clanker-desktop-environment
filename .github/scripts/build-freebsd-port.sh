@@ -106,11 +106,20 @@ if ! make check-plist > "$logs/check-plist.txt" 2>&1; then
     test -f "$plist"
     sed -n 's/^Error: Orphaned: //p' "$logs/check-plist.txt" |
         tee "$logs/plist-added.txt" >> "$plist"
+    # check-plist reads the packing list made while staging (TMPPLIST),
+    # not pkg-plist, so the added lines go there too, with the %%NAME%%
+    # placeholders filled in the way generate-plist does it.
+    tmpplist=$(make -V TMPPLIST)
+    test -f "$tmpplist"
+    cp "$logs/plist-added.txt" "$logs/plist-added.sub"
+    for name in $(grep -o '%%[A-Za-z0-9_]*%%' "$logs/plist-added.txt" | sort -u | tr -d '%'); do
+        value=$(make -V "PLIST_SUB:M$name=*:C/^$name=//:C/^\"//:C/\"$//")
+        sed "s|%%$name%%|$value|g" "$logs/plist-added.sub" > "$logs/plist-added.tmp"
+        mv "$logs/plist-added.tmp" "$logs/plist-added.sub"
+    done
+    cat "$logs/plist-added.sub" >> "$tmpplist"
     printf 'Added %s files this fork installs to the port plist (plist-added.txt)\n' \
         "$(wc -l < "$logs/plist-added.txt" | tr -d ' ')" | tee -a "$logs/port.txt"
-    # check-plist reads the packing list generated during stage (TMPPLIST);
-    # generate it again from the extended plist.
-    make generate-plist
     make check-plist
 fi
 make stage-qa
