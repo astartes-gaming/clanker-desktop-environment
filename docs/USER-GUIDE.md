@@ -88,11 +88,33 @@ for Debian and Ubuntu, `.rpm` for Fedora, or a tarball), or build it
 yourself; the README explains both.  Afterwards, choose "CLDE" on your
 login screen (it was called "CDE" before).
 
-While the desktop starts, a splash screen shows the CDE logo, the
+While the desktop starts, a splash screen shows the C(L)DE logo, the
 desktop's name and a moving bar on a night-sky background, with the
 copyright notice below; it disappears when the window manager takes
 over. Displays with 256 colors or fewer, and `DT_HELLO_CLASSIC=1` in
 `~/.dtprofile`, keep the classic blue screen.
+
+### The original CDE name and logo
+
+To get back the original "Common Desktop Environment" name and CDE
+logo, open Settings > Session, double-click **Name and logo**, and
+choose *Classic CDE*. The startup screen uses it from your next login.
+Settings then asks for the administrator password to change the login
+screen too: its logo, and the session's name in other login screens'
+lists ("CDE" instead of "CLDE"), which also becomes the default for
+every user without a choice of their own. If you cancel, only your
+own startup screen changes. Choose *CLDE* to go back.
+
+The same from a terminal:
+
+- `dtbranding`: show the choice in effect.
+- `dtbranding cde` or `dtbranding clde`: your own choice.
+- `dtbranding --default`: drop your choice, so the system's applies.
+- `sudo dtbranding --system cde` (or `clde`): the login screen, the
+  session list, and the default for everyone. Reinstalling keeps it.
+
+Only the name and logo change; programs, folders and settings stay
+the same either way.
 
 ## The Front Panel
 

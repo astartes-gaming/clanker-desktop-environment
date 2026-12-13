@@ -53,6 +53,7 @@
  ***************************************************************************/
 
 #include	<stdio.h>
+#include	<string.h>
 #include 	<X11/Intrinsic.h>
 #include 	<X11/StringDefs.h>
 #include 	<Xm/Xm.h>
@@ -137,6 +138,24 @@ MakeLogo( void )
      
     XtGetSubresources(table, &logoInfo, "logo", "Logo",
 	logoResources, XtNumber(logoResources), NULL, 0);
+
+    /*
+     *  The original CDE logo when the system's branding is "cde"
+     *  (dtbranding --system cde, or Settings > Session), unless
+     *  Xresources names a logo of its own.
+     */
+    if (logoInfo.bitmapFile && strcmp(logoInfo.bitmapFile, "Dtlogo") == 0)
+    {
+	FILE *bf = fopen(CDE_CONFIGURATION_TOP "/config/branding", "r");
+	char  word[16];
+
+	if (bf)
+	{
+	    if (fscanf(bf, "%15s", word) == 1 && strcmp(word, "cde") == 0)
+		logoInfo.bitmapFile = "DtlogoCDE";
+	    fclose(bf);
+	}
+    }
 
     /*
      *  create the logo frame...

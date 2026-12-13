@@ -148,7 +148,149 @@ PanelAddItem(Panel *p, const char *label, const char *key, const char *extra)
     XmStringFree(s);
 }
 
-/* Selected row, or -1. */
+/* Separator rows: a line between groups of rows, like the etched
+ * lines between groups in menus.  A list cannot draw one, so the row is
+ * a line of spaces struck through in the shadow color (dashes with
+ * Motif before 2.2), as wide as
+ * the widest row; it cannot be chosen.  PanelSeparatorsDone() sizes
+ * them once all rows are in. */
+#define PANEL_SEPARATOR_KEY "\001separator"
+
+static Boolean
+PanelIsSeparator(Panel *p, int row)
+{
+    return row >= 0 && row < p->nItems &&
+           strcmp(p->keys[row], PANEL_SEPARATOR_KEY) == 0;
+}
+
+static void
+PanelAddSeparator(Panel *p)
+{
+    PanelAddItem(p, "", PANEL_SEPARATOR_KEY, "");
+}
+
+#ifdef XmNstrikethruType
+/* A rendition that strikes through text in the list's shadow color:
+ * a line of spaces drawn with it is a separator line. */
+#define PANEL_SEPARATOR_TAG "panelSeparator"
+static Boolean
+PanelSeparatorRendition(Panel *p)
+{
+    XmRenderTable rt = NULL, nrt;
+    XmRendition   r, base;
+    XmStringTag  *tags = NULL;
+    Pixel         shadow;
+    XtPointer     font = NULL;
+    XmFontType    type = XmFONT_IS_FONT;
+    Arg           args[6];
+    int           n, nt, i;
+
+    XtVaGetValues(p->list, XmNrenderTable, &rt,
+                  XmNbottomShadowColor, &shadow, NULL);
+    if (!rt)
+        return False;
+    if ((r = XmRenderTableGetRendition(rt, PANEL_SEPARATOR_TAG)) != NULL)
+    {
+        XmRenditionFree(r);
+        return True;
+    }
+    nt = XmRenderTableGetTags(rt, &tags);
+    if (nt <= 0)
+        return False;
+    base = XmRenderTableGetRendition(rt, tags[0]);
+    for (i = 0; i < nt; i++)
+        XtFree(tags[i]);
+    XtFree((char *) tags);
+    if (!base)
+        return False;
+    n = 0;
+    XtSetArg(args[n], XmNfont, &font); n++;
+    XtSetArg(args[n], XmNfontType, &type); n++;
+    XmRenditionRetrieve(base, args, n);
+    n = 0;
+    XtSetArg(args[n], XmNfont, font); n++;
+    XtSetArg(args[n], XmNfontType, type); n++;
+    XtSetArg(args[n], XmNloadModel, XmLOAD_IMMEDIATE); n++;
+    XtSetArg(args[n], XmNstrikethruType, XmSINGLE_LINE); n++;
+    XtSetArg(args[n], XmNrenditionForeground, shadow); n++;
+    r = XmRenditionCreate(p->list, PANEL_SEPARATOR_TAG, args, n);
+    XmRenditionFree(base);
+    if (!r)
+        return False;
+    nrt = XmRenderTableAddRenditions(XmRenderTableCopy(rt, NULL, 0), &r, 1,
+                                     XmMERGE_REPLACE);
+    XmRenditionFree(r);
+    XtVaSetValues(p->list, XmNrenderTable, nrt, NULL);
+    XmRenderTableFree(nrt);
+    return True;
+}
+#endif
+
+static void
+PanelSeparatorsDone(Panel *p)
+{
+    XmString     *items = NULL;
+    int           n = 0, i, w = 0, unit, count;
+    char         *buf;
+    XmString      s;
+    XmRenderTable rt = NULL;
+    Boolean       ruled = False;
+
+    for (i = 0; i < p->nItems; i++)
+        if (PanelIsSeparator(p, i))
+            break;
+    if (i == p->nItems)
+        return;
+#ifdef XmNstrikethruType
+    ruled = PanelSeparatorRendition(p);
+#endif
+    XtVaGetValues(p->list, XmNitems, &items, XmNitemCount, &n,
+                  XmNrenderTable, &rt, NULL);
+    if (n != p->nItems || !rt)
+        return;
+    for (i = 0; i < n; i++)
+        if (!PanelIsSeparator(p, i))
+        {
+            Dimension iw = XmStringWidth(rt, items[i]);
+            if ((int) iw > w)
+                w = iw;
+        }
+    s = CMPSTR(ruled ? " " : "-");
+    unit = XmStringWidth(rt, s);
+    XmStringFree(s);
+    if (unit <= 0)
+        return;
+    count = w / unit;
+    if (count < 8)
+        count = 8;
+    buf = XtMalloc(count + 1);
+    memset(buf, ruled ? ' ' : '-', count);
+    buf[count] = '\0';
+#ifdef XmNstrikethruType
+    if (ruled)
+        s = XmStringGenerate(buf, NULL, XmCHARSET_TEXT, PANEL_SEPARATOR_TAG);
+    else
+#endif
+        s = CMPSTR(buf);
+    XtFree(buf);
+    for (i = 0; i < p->nItems; i++)
+        if (PanelIsSeparator(p, i))
+            XmListReplaceItemsPos(p->list, &s, 1, i + 1);
+    XmStringFree(s);
+}
+
+/* A separator row cannot stay selected. */
+static void
+PanelSeparatorCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    Panel *p = (Panel *) client_data;
+    XmListCallbackStruct *cb = (XmListCallbackStruct *) call_data;
+
+    if (cb && PanelIsSeparator(p, cb->item_position - 1))
+        XmListDeselectPos(w, cb->item_position);
+}
+
+/* Selected row, or -1 (also for a separator). */
 static int
 PanelSelected(Panel *p)
 {
@@ -157,6 +299,8 @@ PanelSelected(Panel *p)
     if (XmListGetSelectedPos(p->list, &pos, &count) && count > 0)
         row = pos[0] - 1;
     XtFree((char *) pos);
+    if (PanelIsSeparator(p, row))
+        return -1;
     return (row >= 0 && row < p->nItems) ? row : -1;
 }
 
@@ -274,6 +418,12 @@ PanelCreate(Widget parent, char *name, char *title, char *toggleLabel)
                   XmNrightAttachment, XmATTACH_FORM,
                   XmNbottomAttachment, XmATTACH_WIDGET,
                   XmNbottomWidget, p->rc, NULL);
+    /* Registered first, so a panel's own callbacks see no selection
+     * when a separator row was clicked. */
+    XtAddCallback(p->list, XmNbrowseSelectionCallback, PanelSeparatorCB,
+                  (XtPointer) p);
+    XtAddCallback(p->list, XmNdefaultActionCallback, PanelSeparatorCB,
+                  (XtPointer) p);
     XtManageChild(p->list);
     XtManageChild(form);
     return p;
@@ -742,6 +892,8 @@ NetToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
 /* SysPanelsMore.c */
 static const char *PasswordsLabel(void);
 static void PasswordsChoose(void);
+static const char *BrandingLabel(void);
+static void BrandingChoose(void);
 static void NetVpnCB(Widget w, XtPointer client_data, XtPointer call_data);
 static void NetAirplaneCB(Widget w, XtPointer client_data, XtPointer call_data);
 
@@ -2761,10 +2913,11 @@ static const SesOption sesOptions[] = {
 #define SES_ICONS (SES_NOPTIONS + 3)	/* CDE's icons for GTK and Qt */
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
 #define SES_PASSWORDS (SES_NOPTIONS + 5)	/* Chromium's saved logins */
+#define SES_BRANDING (SES_NOPTIONS + 6)	/* CLDE or classic CDE look */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
-static int sesRowId[SES_NOPTIONS + 8];
+static int sesRowId[SES_NOPTIONS + 12];
 static int sesRows;
 
 static Panel *sesPanel = NULL;
@@ -3281,6 +3434,15 @@ SesAddRow(Panel *p, const char *label, const char *key, int id)
         sesRowId[sesRows++] = id;
 }
 
+/* A line between groups of rows (id -1: nothing to change). */
+static void
+SesAddSeparator(Panel *p)
+{
+    PanelAddSeparator(p);
+    if (sesRows < (int) XtNumber(sesRowId))
+        sesRowId[sesRows++] = -1;
+}
+
 static int
 SesRowOf(int id)
 {
@@ -3308,6 +3470,7 @@ SesRefresh(Panel *p)
                  MSG(sesOptions[i].msg, (char *) sesOptions[i].label));
         SesAddRow(p, label, sesOptions[i].var, i);
     }
+    SesAddSeparator(p);
     snprintf(label, sizeof(label), "%s: %s",
              MSG(81, "Window manager"), SesWmLabel());
     SesAddRow(p, label, "DT_WINDOW_MANAGER", SES_WM);
@@ -3323,6 +3486,7 @@ SesRefresh(Panel *p)
              IconsCDE() ? MSG(140, "CDE's, in every application") :
                           MSG(141, "your icon theme's"));
     SesAddRow(p, label, "icon-theme", SES_ICONS);
+    SesAddSeparator(p);
     if (TermInstalled("gamescope"))
     {
         snprintf(label, sizeof(label), "%s: %s", MSG(131, "Games"),
@@ -3335,6 +3499,10 @@ SesRefresh(Panel *p)
              MSG(311, "Saved logins of browsers and Electron programs"),
              PasswordsLabel());
     SesAddRow(p, label, "password-store", SES_PASSWORDS);
+    snprintf(label, sizeof(label), "%s: %s", MSG(321, "Name and logo"),
+             BrandingLabel());
+    SesAddRow(p, label, "branding", SES_BRANDING);
+    PanelSeparatorsDone(p);
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
         "Session options in ~/.dtprofile (used at the next login):"));
@@ -3358,9 +3526,16 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (pos < 0 || pos >= sesRows)
         return;
     row = sesRowId[pos];
+    if (row < 0)			/* a separator */
+        return;
     if (row == SES_PASSWORDS)
     {
         PasswordsChoose();
+        return;
+    }
+    if (row == SES_BRANDING)
+    {
+        BrandingChoose();
         return;
     }
     if (row == SES_TERM)

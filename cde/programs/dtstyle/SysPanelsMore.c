@@ -755,6 +755,161 @@ PasswordsChoose(void)
            items, PW_N, PasswordsChosen, NULL);
 }
 
+/* Name and logo: CLDE's (the C(L)DE logo) or the original CDE ones.
+ * Yours is ~/.dt/branding (the startup screen); the system's,
+ * CDE_CONFIGURATION_TOP/config/branding, also sets dtlogin's logo and
+ * the session's name in login screens.  dtbranding writes that one,
+ * run through pkexec. */
+#define BR_N 2
+static const char *brValues[BR_N] = { "clde", "cde" };
+static char brItem[BR_N][160];
+static int  brPending = -1;	/* choice being applied system-wide */
+
+#ifndef CDE_INSTALLATION_TOP
+#define CDE_INSTALLATION_TOP "/usr/dt"
+#endif
+#ifndef CDE_CONFIGURATION_TOP
+#define CDE_CONFIGURATION_TOP "/etc/dt"
+#endif
+
+static const char *
+BrandingName(int i)
+{
+    return i == 1 ? MSG(317, "Classic CDE (Common Desktop Environment, "
+                             "the original logo)")
+                  : MSG(316, "CLDE (Clanker Desktop Environment, "
+                             "the C(L)DE logo)");
+}
+
+/* 0 clde, 1 cde, -1 no (valid) file. */
+static int
+BrandingFile(const char *path)
+{
+    char  line[40];
+    FILE *fp;
+    int   i, r = -1;
+
+    if ((fp = fopen(path, "r")) == NULL)
+        return -1;
+    if (fgets(line, sizeof(line), fp))
+    {
+        line[strcspn(line, " \t\r\n")] = '\0';
+        for (i = 0; i < BR_N; i++)
+            if (strcmp(line, brValues[i]) == 0)
+                r = i;
+    }
+    fclose(fp);
+    return r;
+}
+
+static int
+BrandingRead(void)
+{
+    char path[1100];
+    int  r;
+
+    snprintf(path, sizeof(path), "%s/.dt/branding", style.home);
+    if ((r = BrandingFile(path)) < 0)
+        r = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
+    return r < 0 ? 0 : r;
+}
+
+static const char *
+BrandingLabel(void)
+{
+    return BrandingRead() == 1 ? MSG(318, "Classic CDE") : "CLDE";
+}
+
+static void
+BrandingSystemDone(int rc, char *output, XtPointer data)
+{
+    int i = brPending;
+
+    brPending = -1;
+    if (rc == 0)
+    {
+        InfoDialog(MSG(319, "Used from your next login, and by the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    /* Cancelled or refused: say how to do it by hand. */
+    {
+        char msg[600];
+
+        snprintf(msg, sizeof(msg), "%s\n\n    sudo %s/bin/dtbranding "
+                 "--system %s",
+                 MSG(320, "Used from your next login.  The login screen "
+                          "keeps its look; to change it as well, run:"),
+                 CDE_INSTALLATION_TOP, brValues[i < 0 ? 0 : i]);
+        InfoDialog(msg, style.shell, False);
+    }
+}
+
+static void
+BrandingChosen(const char *choice, XtPointer data)
+{
+    char  path[1100];
+    FILE *fp;
+    int   i, sys;
+
+    for (i = 0; i < BR_N; i++)
+        if (strcmp(choice, brItem[i]) == 0)
+            break;
+    if (i == BR_N || brPending >= 0)
+        return;
+    snprintf(path, sizeof(path), "%s/.dt", style.home);
+    (void) mkdir(path, 0755);
+    snprintf(path, sizeof(path), "%s/.dt/branding", style.home);
+    if ((fp = fopen(path, "w")) == NULL ||
+        fprintf(fp, "%s\n", brValues[i]) < 0 || fclose(fp) != 0)
+    {
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+        return;
+    }
+    if (sesPanel)
+        SesRefresh(sesPanel);
+
+    /* The login screen follows the system's choice (none: CLDE);
+     * change it as root when it differs. */
+    sys = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
+    if ((sys < 0 ? 0 : sys) == i)
+    {
+        InfoDialog(MSG(319, "Used from your next login, and by the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    brPending = i;
+    if (SysCmdHave("pkexec"))
+    {
+        char *argv[5];
+
+        argv[0] = "pkexec";
+        argv[1] = CDE_INSTALLATION_TOP "/bin/dtbranding";
+        argv[2] = "--system";
+        argv[3] = (char *) brValues[i];
+        argv[4] = NULL;
+        if (SysCmdRun(argv, NULL, 300, BrandingSystemDone, NULL))
+            return;
+    }
+    BrandingSystemDone(1, NULL, NULL);
+}
+
+static void
+BrandingChoose(void)
+{
+    char *items[BR_N];
+    int   i;
+
+    for (i = 0; i < BR_N; i++)
+    {
+        snprintf(brItem[i], sizeof(brItem[i]), "%s", BrandingName(i));
+        items[i] = brItem[i];
+    }
+    Choose(MSG(321, "Name and logo"),
+           MSG(322, "The desktop's name and logo at login and startup:"),
+           items, BR_N, BrandingChosen, NULL);
+}
+
 static Panel *
 DpMake(Widget shell)
 {
