@@ -41,10 +41,17 @@ install-exec-hook:
 # Where this desktop was built, for dtupdate (the Style Manager's
 # "Update Desktop from Source"); only when installing straight onto
 # this system, since a package is updated by the package manager.
+# Also: the session files were just installed with CLDE's names; keep
+# the system's branding choice (dtbranding --system), if one was made.
 install-data-hook:
 	if test -z "$(DESTDIR)"; then \
 	    $(MKDIR_P) $(CDE_INSTALLATION_TOP)/config && \
 	    echo "$(abs_top_builddir)" > $(CDE_INSTALLATION_TOP)/config/source-dir; \
+	fi
+	if test -z "$(DESTDIR)" && test -f $(CDE_CONFIGURATION_TOP)/config/branding; then \
+	    DT_CONFIG_TOP=$(CDE_CONFIGURATION_TOP) \
+	    DTBRANDING_SESSION_DIRS="$(XSESSIONS_DIR) $(WAYLAND_SESSIONS_DIR)" \
+	    $(SHELL) $(srcdir)/programs/dtsession/dtbranding --system --reapply || :; \
 	fi
 uninstall-hook:
 	rm -f $(DESTDIR)$(CDE_INSTALLATION_TOP)/config/source-dir

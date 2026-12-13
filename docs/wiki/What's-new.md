@@ -84,7 +84,7 @@ session.
 
 ![dtlogin on Arch Linux](../images/login.png)
 
-dtlogin works on current distributions, or pick **CDE** in SDDM, GDM
+dtlogin works on current distributions, or pick **CLDE** in SDDM, GDM
 or LightDM.
 
 ## Security

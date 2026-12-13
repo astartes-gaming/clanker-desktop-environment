@@ -231,6 +231,35 @@ esac
 # 2. GTK/Qt theming written by Style Manager > Color
 #    ("Apply colors to GTK and Qt applications").
 #
+# On unless chosen off: a home that never chose (no env, no "off"
+# written by Settings, and no CDE theme from an earlier choice) starts
+# with it on.  dtstyle -theme, run by dtsession, then writes the theme
+# files in the session's palette and this file again in full.
+if [ ! -f "$HOME/.dt/theming/env" ] && [ ! -f "$HOME/.dt/theming/off" ] &&
+   [ ! -d "$HOME/.themes/CDE" ] && mkdir -p "$HOME/.dt/theming" 2>/dev/null
+then
+  cat > "$HOME/.dt/theming/env.$$" <<'_DTM_ENV_'
+# Written at the first login (0070.dtmodern); dtstyle rewrites it.
+# To turn this off, untick "Apply colors to GTK and Qt applications"
+# in Settings > Color.
+if ! "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null; then
+  GTK_THEME=CDE; export GTK_THEME
+fi
+GTK2_RC_FILES="$HOME/.themes/CDE/gtk-2.0/gtkrc"
+GTK_OVERLAY_SCROLLING=0
+export GTK2_RC_FILES GTK_OVERLAY_SCROLLING
+if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
+  if type qt5ct >/dev/null 2>&1; then
+    QT_QPA_PLATFORMTHEME=qt5ct; export QT_QPA_PLATFORMTHEME
+  elif type qt6ct >/dev/null 2>&1; then
+    QT_QPA_PLATFORMTHEME=qt6ct; export QT_QPA_PLATFORMTHEME
+  else
+    QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
+  fi
+fi
+_DTM_ENV_
+  mv -f "$HOME/.dt/theming/env.$$" "$HOME/.dt/theming/env" 2>/dev/null
+fi
 if [ -r "$HOME/.dt/theming/env" ]; then
   . "$HOME/.dt/theming/env"
   # env files from before Qt followed the GTK theme: Qt without
@@ -245,6 +274,16 @@ elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
   "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null
 fi
 
+
+#
+# 2b. The Front Panel buttons that ask, at their first use, which
+#     installed application they open (dtstyle -panelapps, before the
+#     Workspace Manager reads the panel).  "off" in ~/.dt/panel-apps
+#     turns this off.
+#
+if [ -x "${DT_BINPATH:-/usr/dt/bin}/dtstyle" ]; then
+  "${DT_BINPATH:-/usr/dt/bin}/dtstyle" -panelapps >/dev/null 2>&1
+fi
 #
 # 3. D-Bus session bus.  Prefer the per-user bus that logind/systemd
 #    provides; otherwise start a private one that ends with the X session.
