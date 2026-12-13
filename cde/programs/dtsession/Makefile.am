@@ -16,13 +16,21 @@ dtsuperkey_SOURCES = dtsuperkey.c
 dtsuperkey_LDADD = -lXi $(XTOOLLIB)
 endif
 
-bin_SCRIPTS = dtsession_res
+bin_SCRIPTS = dtsession_res dtbrowsertheme
+
+# Named by the python3 configure found; "/usr/bin/env python3" without one.
+EXTRA_DIST = dtbrowsertheme.in
+dtbrowsertheme: dtbrowsertheme.in Makefile
+	if test -n "$(PYTHON3)"; then \
+	    sed '1s|^#!/usr/bin/env python3$$|#!$(PYTHON3)|' $(srcdir)/dtbrowsertheme.in > $@.tmp; \
+	else cp $(srcdir)/dtbrowsertheme.in $@.tmp; fi
+	mv -f $@.tmp $@
 
 # Laptop keys and lock-before-sleep (see Xsession.d/0070.dtmodern)
 dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtwayland \
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
-		   dtnotify dtclipboard dtmedia dtbrowsertheme \
+		   dtnotify dtclipboard dtmedia \
 		   dtnightlight dtupdate
 
 # freedesktop.org entries for CDE's own applications, so the
@@ -147,7 +155,8 @@ endif
 
 BUILT_SOURCES = Dtsession dtloadresources dtsession.msg sys.font	\
 	sys.resources sys.resources.ive sys.session sys.session.ive
-CLEANFILES = $(BUILT_SOURCES) dtloadresources.tmp dtloadresources.out
+CLEANFILES = $(BUILT_SOURCES) dtloadresources.tmp dtloadresources.out \
+	dtbrowsertheme
 
 Dtsession: Dtsession.src
 	$(RM) $@

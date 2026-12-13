@@ -542,6 +542,9 @@ if test -z "$ac_cv_path_KSH"; then
    fi
 fi
 
+dnl python3 for dtbrowsertheme's first line (optional)
+AC_PATH_PROGS(PYTHON3, python3 python3.14 python3.13 python3.12 python3.11 python3.10 python3.9)
+
 AC_PATH_PROG(XRDB, xrdb)
 if test -z "$ac_cv_path_XRDB"; then
    MISSING_PROGS="xrdb ${MISSING_PROGS}"
