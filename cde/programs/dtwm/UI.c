@@ -65,6 +65,10 @@
 #include <X11/keysymdef.h>
 
 #include <langinfo.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <Xm/XmP.h>
+#include <Xm/IconFileP.h>
 #include <stdint.h>
 
 #include "WmHelp.h"
@@ -4239,6 +4243,303 @@ SetupDropAnimation (ControlData * control_data)
 
 /************************************************************************
  *
+ *  Icons given as image files (an application's PNG, by path) are drawn
+ *  at their own size, so a 48- or 128-pixel one overflows a 32-pixel
+ *  drawer, and a smaller or narrower one moves its label out of line.
+ *  IconFitted() returns the same icon at the panel's size: the icon
+ *  theme's own file of that size ("/48x48/" -> "/32x32/"), else a copy
+ *  made once into ~/.dt/icons/scaled, as XPM: square, the image
+ *  centered in it, scaled down when larger (box filter, transparency
+ *  kept).  NULL when the image is that size already or is not an image
+ *  file.
+ *
+ ************************************************************************/
+
+static int
+IconPixels (unsigned int icon_size)
+{
+   switch (icon_size)
+   {
+      case DtLARGE: return 48;
+      case DtSMALL: return 24;
+      case DtTINY:  return 16;
+      default:      return 32;
+   }
+}
+
+static Boolean
+IconIsImageFile (const char *path)
+{
+   const char *e = strrchr (path, '.');
+
+   return path[0] == '/' && e &&
+          (strcmp (e, ".png") == 0 || strcmp (e, ".xpm") == 0 ||
+           strcmp (e, ".jpg") == 0 || strcmp (e, ".jpeg") == 0);
+}
+
+/* ".../NxN/..." with px instead of N, if that file exists. */
+static String
+IconSibling (const char *path, int px)
+{
+   const char *p, *q;
+   char        buf[1100];
+
+   for (p = path; (p = strchr (p, '/')) != NULL; p++)
+   {
+      int n = 0;
+
+      for (q = p + 1; *q >= '0' && *q <= '9'; q++)
+         n++;
+      if (n == 0 || *q != 'x')
+         continue;
+      for (q++, n = 0; *q >= '0' && *q <= '9'; q++)
+         n++;
+      if (n == 0 || *q != '/')
+         continue;
+      snprintf (buf, sizeof (buf), "%.*s/%dx%d%s", (int) (p - path), path,
+                px, px, q);
+      if (strcmp (buf, path) != 0 && access (buf, R_OK) == 0)
+         return XtNewString (buf);
+      return NULL;
+   }
+   return NULL;
+}
+
+/* An X pixel as 0xRRGGBB. */
+static unsigned long
+IconRGB (Screen *scr, Visual *v, unsigned long pix)
+{
+   if (v->class == TrueColor || v->class == DirectColor)
+   {
+      unsigned long m[3], out = 0;
+      int i;
+
+      m[0] = v->red_mask; m[1] = v->green_mask; m[2] = v->blue_mask;
+      for (i = 0; i < 3; i++)
+      {
+         unsigned long c = pix & m[i], mm = m[i];
+
+         while (mm && !(mm & 1))
+         {
+            mm >>= 1;
+            c >>= 1;
+         }
+         c = mm ? (c * 255 + mm / 2) / mm : 0;
+         out = (out << 8) | (c & 0xff);
+      }
+      return out;
+   }
+   else
+   {
+      XColor xc;
+
+      xc.pixel = pix;
+      XQueryColor (DisplayOfScreen (scr), DefaultColormapOfScreen (scr), &xc);
+      return ((xc.red >> 8) << 16) | ((xc.green >> 8) << 8) | (xc.blue >> 8);
+   }
+}
+
+static String
+IconScaled (Screen *scr, const char *path, int px)
+{
+   static const char chars[] =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+#";
+   Display      *dpy = DisplayOfScreen (scr);
+   Visual       *vis = DefaultVisualOfScreen (scr);
+   const char   *home = getenv ("HOME"), *base;
+   char          dir[1024], cache[1200], tmp[1220];
+   struct stat   src, dst;
+   Pixmap        pm, mask;
+   Window        root;
+   int           x, y, tw, th, sx, sy, ncol = 0, fd, i;
+   unsigned int  w, h, bw, depth;
+   unsigned long hash = 5381, *pal = NULL, *out = NULL;
+   XImage       *img = NULL, *mimg = NULL;
+   FILE         *fp;
+
+   if (!home || !*home || stat (path, &src) != 0)
+      return NULL;
+   for (base = path; *base; base++)
+      hash = hash * 33 + (unsigned char) *base;
+   base = strrchr (path, '/') + 1;
+   snprintf (dir, sizeof (dir), "%s/.dt/icons/scaled", home);
+   /* one dot only: icon names with more are read as "name.size.ext" */
+   {
+      char stem[64], *d;
+
+      snprintf (stem, sizeof (stem), "%.60s", base);
+      for (d = stem; *d; d++)
+         if (*d == '.' || *d == ' ')
+            *d = '_';
+      snprintf (cache, sizeof (cache), "%s/%s-%08lx-%d.xpm", dir, stem,
+                hash & 0xffffffffUL, px);
+   }
+   if (stat (cache, &dst) == 0 && dst.st_mtime >= src.st_mtime)
+      return XtNewString (cache);
+
+   pm = XmGetPixmapByDepth (scr, (char *) path, BlackPixelOfScreen (scr),
+                            WhitePixelOfScreen (scr), DefaultDepthOfScreen (scr));
+   if (pm == XmUNSPECIFIED_PIXMAP || pm == None)
+      return NULL;
+   if (!XGetGeometry (dpy, pm, &root, &x, &y, &w, &h, &bw, &depth) ||
+       (w == (unsigned) px && h == (unsigned) px) || w * h > 1024 * 1024)
+   {
+      XmDestroyPixmap (scr, pm);
+      return NULL;
+   }
+   /* the image's size in the square: scaled down to fit, never up */
+   if (w <= (unsigned) px && h <= (unsigned) px)
+   {
+      tw = w;
+      th = h;
+   }
+   else if (w >= h)
+   {
+      tw = px;
+      th = (int) ((h * px + w / 2) / w);
+   }
+   else
+   {
+      th = px;
+      tw = (int) ((w * px + h / 2) / h);
+   }
+   if (tw < 1) tw = 1;
+   if (th < 1) th = 1;
+   mask = XmeGetMask (scr, (char *) path);
+   img = XGetImage (dpy, pm, 0, 0, w, h, AllPlanes, ZPixmap);
+   if (mask != XmUNSPECIFIED_PIXMAP && mask != None)
+      mimg = XGetImage (dpy, mask, 0, 0, w, h, 1, XYPixmap);
+   if (!img)
+      goto done;
+
+   /* Average each box of source pixels (the opaque ones); a box at
+    * least half transparent stays transparent ((unsigned long) -1). */
+   out = (unsigned long *) XtMalloc (tw * th * sizeof (unsigned long));
+   pal = (unsigned long *) XtMalloc (tw * th * sizeof (unsigned long));
+   for (y = 0; y < th; y++)
+      for (x = 0; x < tw; x++)
+      {
+         int x0 = x * w / tw, x1 = (x + 1) * w / tw;
+         int y0 = y * h / th, y1 = (y + 1) * h / th;
+         unsigned long r = 0, g = 0, b = 0, n = 0, all = 0;
+
+         if (x1 <= x0) x1 = x0 + 1;
+         if (y1 <= y0) y1 = y0 + 1;
+         for (sy = y0; sy < y1; sy++)
+            for (sx = x0; sx < x1; sx++)
+            {
+               unsigned long c;
+
+               all++;
+               if (mimg && !XGetPixel (mimg, sx, sy))
+                  continue;
+               c = IconRGB (scr, vis, XGetPixel (img, sx, sy));
+               r += c >> 16; g += (c >> 8) & 0xff; b += c & 0xff;
+               n++;
+            }
+         if (n * 2 < all || n == 0)
+            out[y * tw + x] = (unsigned long) -1;
+         else
+            out[y * tw + x] = ((r / n) << 16) | ((g / n) << 8) | (b / n);
+      }
+   for (i = 0; i < tw * th; i++)		/* the colors used */
+   {
+      int k;
+
+      if (out[i] == (unsigned long) -1)
+         continue;
+      for (k = 0; k < ncol && pal[k] != out[i]; k++)
+         ;
+      if (k == ncol)
+         pal[ncol++] = out[i];
+   }
+
+   (void) mkdir (dir, 0755);		/* ~/.dt and ~/.dt/icons first */
+   if (access (dir, W_OK) != 0)
+   {
+      char d2[1024];
+
+      snprintf (d2, sizeof (d2), "%s/.dt", home);
+      (void) mkdir (d2, 0755);
+      snprintf (d2, sizeof (d2), "%s/.dt/icons", home);
+      (void) mkdir (d2, 0755);
+      (void) mkdir (dir, 0755);
+   }
+   snprintf (tmp, sizeof (tmp), "%s.XXXXXX", cache);
+   if ((fd = mkstemp (tmp)) < 0)
+      goto done;
+   if ((fp = fdopen (fd, "w")) == NULL)
+   {
+      close (fd);
+      unlink (tmp);
+      goto done;
+   }
+   /* three characters a pixel: "   " transparent, then the colors */
+   fprintf (fp, "/* XPM */\nstatic char *scaled[] = {\n\"%d %d %d 3\",\n",
+            px, px, ncol + 1);
+   fprintf (fp, "\"    c None\",\n");
+   for (i = 0; i < ncol; i++)
+      fprintf (fp, "\"%c%c%c c #%06lX\",\n", chars[(i >> 12) & 63],
+               chars[(i >> 6) & 63], chars[i & 63], pal[i]);
+   for (y = 0; y < px; y++)
+   {
+      int oy = (px - th) / 2, ox = (px - tw) / 2;
+
+      fputc ('"', fp);
+      for (x = 0; x < px; x++)
+      {
+         unsigned long c = (unsigned long) -1;
+         int k;
+
+         if (y >= oy && y < oy + th && x >= ox && x < ox + tw)
+            c = out[(y - oy) * tw + (x - ox)];
+         if (c == (unsigned long) -1)
+         {
+            fputs ("   ", fp);
+            continue;
+         }
+         for (k = 0; k < ncol && pal[k] != c; k++)
+            ;
+         fputc (chars[(k >> 12) & 63], fp);
+         fputc (chars[(k >> 6) & 63], fp);
+         fputc (chars[k & 63], fp);
+      }
+      fprintf (fp, "\"%s\n", y + 1 < px ? "," : "");
+   }
+   fprintf (fp, "};\n");
+   fchmod (fd, 0644);
+   if (fclose (fp) != 0 || rename (tmp, cache) != 0)
+      unlink (tmp);
+   /* Motif keeps the folder's listing: make it see the new file */
+   XmeFlushIconFileCache (dir);
+
+done:
+   if (img) XDestroyImage (img);
+   if (mimg) XDestroyImage (mimg);
+   XtFree ((char *) out);
+   XtFree ((char *) pal);
+   if (mask != XmUNSPECIFIED_PIXMAP && mask != None)
+      XmDestroyPixmap (scr, mask);
+   XmDestroyPixmap (scr, pm);
+   return access (cache, R_OK) == 0 ? XtNewString (cache) : NULL;
+}
+
+static String
+IconFitted (Screen *scr, const char *path, unsigned int icon_size)
+{
+   int    px = IconPixels (icon_size);
+   String s;
+
+   if (!path || !IconIsImageFile (path))
+      return NULL;
+   if ((s = IconSibling (path, px)) != NULL)
+      return s;
+   return IconScaled (scr, path, px);
+}
+
+
+/************************************************************************
+ *
  *  GetIconName
  *      Get the file name for an icon by extracting the panel resolution
  *      and then looking up the image name.
@@ -4295,6 +4596,18 @@ GetIconName (String       image_name,
 
    if (return_name == NULL)
       return_name = XtNewString (image_name);
+
+   /*  An image file larger than the panel's icons: one that fits.  */
+
+   {
+      String fitted = IconFitted (screen, return_name, icon_size);
+
+      if (fitted)
+      {
+         XtFree (return_name);
+         return_name = fitted;
+      }
+   }
 
 
    /*  Return value to be freed by caller.  */
