@@ -113,7 +113,8 @@ if ! make check-plist > "$logs/check-plist.txt" 2>&1; then
     test -f "$tmpplist"
     cp "$logs/plist-added.txt" "$logs/plist-added.sub"
     for name in $(grep -o '%%[A-Za-z0-9_]*%%' "$logs/plist-added.txt" | sort -u | tr -d '%'); do
-        value=$(make -V "PLIST_SUB:M$name=*:C/^$name=//:C/^\"//:C/\"$//")
+        # an expression (with "${...}"), so make evaluates it
+        value=$(make -V '${PLIST_SUB:M'"$name"'=*:S/^'"$name"'=//:S/"//g}')
         sed "s|%%$name%%|$value|g" "$logs/plist-added.sub" > "$logs/plist-added.tmp"
         mv "$logs/plist-added.tmp" "$logs/plist-added.sub"
     done
