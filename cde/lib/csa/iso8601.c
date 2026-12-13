@@ -364,7 +364,7 @@ _csa_duration_to_iso8601(time_t sec, char *buf)
 {
     char *s;
 
-    asprintf(&s, "%cPT%dS", (sec < 0) ? '-': '+', abs(sec));
+    asprintf(&s, "%cPT%ldS", (sec < 0) ? '-': '+', labs((long) sec));
     strcpy(buf, s);
     free(s);
 

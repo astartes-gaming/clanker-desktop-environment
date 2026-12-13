@@ -2353,7 +2353,7 @@ void _DtHelpSetButtonPositions(
    /* calc the space */
    sumWidth = maxBtnWidth * numBtns;
    minWidthWithSpace = sumWidth + minBetweenBtnSpace * (numBtns * 2);
-   if (minWidthWithSpace > minWidthWithSpace) minFormWidth = minWidthWithSpace;
+   if (minWidthWithSpace > minFormWidth) minFormWidth = minWidthWithSpace;
    spaceWidth = ((int)(minFormWidth - sumWidth) / (numBtns * 2));
 
    /* scale pixels to percent */
