@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gr_osview
+Comment=System activity graphs (MaXX Desktop)
+Exec=dtmaxx gr_osview2
+TryExec=/opt/MaXX/bin/gr_osview2
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/GrOsview-closed.png
+Terminal=false
+Categories=System;Monitor;
+Keywords=cpu;memory;load;osview;MaXX;IRIX;
+OnlyShowIn=CDE;

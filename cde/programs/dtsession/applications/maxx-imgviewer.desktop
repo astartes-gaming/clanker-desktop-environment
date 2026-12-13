@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer (MaXX)
+Comment=Look at pictures (feh, from the MaXX Desktop)
+Exec=dtmaxx imgviewer %f
+TryExec=/opt/MaXX/bin/imgviewer
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/imgview.png
+Terminal=false
+Categories=Graphics;Viewer;
+Keywords=image;picture;photo;feh;MaXX;
+OnlyShowIn=CDE;

@@ -23,10 +23,12 @@ dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcomposito
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
 		   dtnotify dtclipboard dtmedia dtbrowsertheme \
-		   dtnightlight dtupdate dtbranding
+		   dtnightlight dtupdate dtbranding dtmaxx
 
 # freedesktop.org entries for CDE's own applications, so the
 # application menu (dtappfind) files them in the usual categories.
+# maxx-*.desktop: programs of the MaXX Interactive Desktop, run through
+# dtmaxx; their TryExec hides them when /opt/MaXX is not installed.
 # Xsession.d/0070.dtmodern adds this share folder to XDG_DATA_DIRS in
 # CDE sessions only (OnlyShowIn=CDE as well).
 cdeappsdir = $(CDE_INSTALLATION_TOP)/share/applications
@@ -44,7 +46,16 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 	applications/cde-dtscreenshot.desktop \
 	applications/cde-dtstyle.desktop \
 	applications/cde-dttaskmgr.desktop \
-	applications/cde-dtterminal.desktop
+	applications/cde-dtterminal.desktop \
+	applications/maxx-winterm.desktop \
+	applications/maxx-xnedit.desktop \
+	applications/maxx-fm.desktop \
+	applications/maxx-imgviewer.desktop \
+	applications/maxx-sceneviewer.desktop \
+	applications/maxx-iconsmith.desktop \
+	applications/maxx-gr_osview2.desktop \
+	applications/maxx-gmemusage.desktop \
+	applications/maxx-xsensors.desktop
 
 # xdg-desktop-portal back-ends for CDE sessions; found through
 # XDG_DATA_DIRS like the entries above.
