@@ -39,11 +39,7 @@
 #include <unistd.h>
 #include <grp.h>
 #include <pwd.h>
-#if defined(sun)
-#include <regexpr.h>
-#else
 #include <regex.h>
-#endif
 #include <errno.h>
 
 #define UID_NO_CHANGE ((uid_t) -1)
