@@ -49,6 +49,7 @@
 #define _POSIX_SOURCE 1
 #endif
 
+#include <math.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -781,7 +782,7 @@ term_execute_command(CG_SUBCOMMAND cmd_code, STRING cmd, STRING argv[])
 
 		    if (stat("core", &fileInfo) == 0)
 		    {
-			if (labs(difftime(signalTime, fileInfo.st_mtime)) < 5)
+			if (fabs(difftime(signalTime, fileInfo.st_mtime)) < 5)
 			{
 			    coreDumped = TRUE;
 			}

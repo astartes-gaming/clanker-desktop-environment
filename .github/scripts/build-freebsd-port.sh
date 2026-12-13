@@ -38,6 +38,20 @@ test "$archive_commit" = "$1"
 git clone --quiet --depth 1 --single-branch --branch main \
     https://git.FreeBSD.org/ports.git /usr/ports
 cd /usr/ports/x11/cde-devel
+# This fork's DtWidget reads PNG icons with libpng; the stock port does
+# not declare it yet, so stage-qa would reject the package.
+grep -q 'graphics/png' Makefile ||
+    sed -i '' 's|^\.include <bsd\.port\.mk>|LIB_DEPENDS+=\tlibpng16.so:graphics/png\
+&|' Makefile
+grep -q 'graphics/png' Makefile
+# dtbrowsertheme is a Python script: configure writes the python it finds
+# into its first line, and stage-qa rejects the unversioned python3 link.
+# Declared the way a port does it, configure gets the versioned one.
+grep -q 'PYTHON3=' Makefile ||
+    sed -i '' 's|^\.include <bsd\.port\.mk>|USES+=\tpython:run\
+CONFIGURE_ENV+=\tPYTHON3=${PYTHON_CMD}\
+&|' Makefile
+grep -q 'PYTHON3=' Makefile
 {
     printf 'FreeBSD ports commit: %s\n' "$(git rev-parse HEAD)"
     for var in PKGORIGIN PKGNAME GH_TAGNAME WRKSRC_SUBDIR CONFIGURE_ARGS MAKE_JOBS_UNSAFE; do
@@ -106,6 +120,19 @@ if ! make check-plist > "$logs/check-plist.txt" 2>&1; then
     test -f "$plist"
     sed -n 's/^Error: Orphaned: //p' "$logs/check-plist.txt" |
         tee "$logs/plist-added.txt" >> "$plist"
+    # check-plist reads the packing list made while staging (TMPPLIST),
+    # not pkg-plist, so the added lines go there too, with the %%NAME%%
+    # placeholders filled in the way generate-plist does it.
+    tmpplist=$(make -V TMPPLIST)
+    test -f "$tmpplist"
+    cp "$logs/plist-added.txt" "$logs/plist-added.sub"
+    for name in $(grep -o '%%[A-Za-z0-9_]*%%' "$logs/plist-added.txt" | sort -u | tr -d '%'); do
+        # an expression (with "${...}"), so make evaluates it
+        value=$(make -V '${PLIST_SUB:M'"$name"'=*:S/^'"$name"'=//:S/"//g}')
+        sed "s|%%$name%%|$value|g" "$logs/plist-added.sub" > "$logs/plist-added.tmp"
+        mv "$logs/plist-added.tmp" "$logs/plist-added.sub"
+    done
+    cat "$logs/plist-added.sub" >> "$tmpplist"
     printf 'Added %s files this fork installs to the port plist (plist-added.txt)\n' \
         "$(wc -l < "$logs/plist-added.txt" | tr -d ' ')" | tee -a "$logs/port.txt"
     make check-plist

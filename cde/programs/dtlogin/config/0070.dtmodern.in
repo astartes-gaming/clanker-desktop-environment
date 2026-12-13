@@ -361,7 +361,8 @@ fi
 #
 #    Only one polkit authentication agent is started: several of them
 #    (lxpolkit, mate-polkit...) list CDE, and every one after the first
-#    fails with "An authentication agent already exists".
+#    fails with "An authentication agent already exists".  A test
+#    session started by dtnested (DT_NESTED=1) starts none.
 #
 # Print the autostart files to start for CDE, user files overriding
 # system ones of the same name.
@@ -391,7 +392,9 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
   if _dtm_have dex; then
     _dtm_autostart="_dtm_dex_autostart"
     _dtm_dex_autostart() {
-      _dtm_agent=""
+      # A test session in a window (dtnested) shares the logind session
+      # of the desktop around it, which has its agent already.
+      _dtm_agent="$DT_NESTED"
       _dtm_autostart_files | while read _dtm_f; do
         if grep -i -E '^Exec=.*(polkit|authentication-agent)' "$_dtm_f" \
              >/dev/null; then

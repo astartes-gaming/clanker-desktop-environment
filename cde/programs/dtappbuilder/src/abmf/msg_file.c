@@ -633,7 +633,8 @@ msgFile_load(
     /* Read comment till first set */
     if (msgFile_read_top_comment(that) == FALSE)
     {
-        fclose(that->fp);
+        if (that->fp != NULL)
+            fclose(that->fp);
         that->fp = NULL;
         goto cret;
     }

@@ -1,0 +1,166 @@
+#!/bin/sh
+#####################################################################
+##  dtnested - a second desktop session in a window, for testing.
+##
+##  Usage: dtnested [-s WIDTHxHEIGHT] [--fresh]
+##
+##  Starts Xephyr as a window on the current display and runs the
+##  whole session (Xsession, as a login screen would) inside it, so
+##  a newly installed desktop can be tried without logging out.
+##
+##  The test session is kept apart from yours:
+##   - its home folder is ~/.cache/dtnested/home (kept between runs,
+##     so settings made there stay), or an empty one that is removed
+##     afterwards with --fresh.  Your own ~/.dt is never touched.
+##   - its own D-Bus session bus (dbus-run-session) and a private
+##     XDG_RUNTIME_DIR, so it does not register with your session's
+##     systemd user manager or bus (DT_NO_SYSTEMD_SESSION=1 too).
+##   - a private X display with a fresh xauth cookie, no TCP.
+##  Sound goes to your PulseAudio/PipeWire server when there is one.
+##
+##  Log out inside the window (or close it) to end the test session.
+##  Ctrl+Shift inside the window grabs or releases the keyboard and
+##  mouse.
+##
+##  Needs Xephyr (Debian/Ubuntu: xserver-xephyr; Fedora:
+##  xorg-x11-server-Xephyr; Arch: xorg-server-xephyr) and xauth.
+##
+##  Bourne shell, no $(...).
+##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+#####################################################################
+
+BIN=`dirname "$0"`
+case $BIN in /*) ;; *) BIN=`cd "$BIN" && pwd` ;; esac
+# Run from the source tree: use the installed session.
+[ -x "$BIN/Xsession" ] || BIN=/usr/dt/bin
+
+have() { type "$1" >/dev/null 2>&1; }
+die() {
+    echo "dtnested: $*" >&2
+    if [ -n "$DISPLAY" ] && [ ! -t 2 ] && have "$BIN/dterror.ds"; then
+        "$BIN/dterror.ds" "$*" "Test session" OK
+    elif [ -n "$DISPLAY" ] && [ ! -t 2 ] && have dterror.ds; then
+        dterror.ds "$*" "Test session" OK
+    fi
+    exit 1
+}
+
+size= fresh= xpid= runtime=
+while [ $# -gt 0 ]; do
+    case $1 in
+        -s|--size) size=$2; shift ;;
+        --fresh)   fresh=1 ;;
+        -h|--help) sed -n '3,27s/^##  \{0,1\}//p' "$0"; exit 0 ;;
+        *)         die "unknown option: $1 (try --help)" ;;
+    esac
+    shift
+done
+
+[ -n "$DISPLAY" ] || die "no X display to open the window on"
+have Xephyr || die "Xephyr is not installed (Debian and Ubuntu: sudo apt install xserver-xephyr)"
+have xauth || die "xauth is not installed"
+[ -x "$BIN/Xsession" ] || die "$BIN/Xsession not found; install the desktop first"
+
+# Window size: given, else three quarters of the current screen.
+if [ -z "$size" ]; then
+    if have xdpyinfo; then
+        size=`xdpyinfo 2>/dev/null | awk '/dimensions:/ {
+            split($2, d, "x")
+            printf "%dx%d", int(d[1] * 3 / 4), int(d[2] * 3 / 4)
+            exit }'`
+    fi
+    : ${size:=1280x800}
+fi
+case $size in
+    [0-9]*x[0-9]*) ;;
+    *) die "size must be WIDTHxHEIGHT, like 1280x800" ;;
+esac
+
+# A free display number, from :10 up.
+n=10
+while [ -e /tmp/.X11-unix/X$n ] || [ -e /tmp/.X$n-lock ]; do
+    n=`expr $n + 1`
+done
+
+umask 077
+work=`mktemp -d "${TMPDIR:-/tmp}/dtnested.XXXXXX"` || die "cannot make a temporary folder"
+case $work in
+    */dtnested.*) ;;
+    *) die "unexpected temporary folder: $work" ;;
+esac
+cleanup() {
+    if [ -n "$xpid" ]; then
+        kill "$xpid" 2>/dev/null
+        # Let the session's programs see the display go before their
+        # runtime folder does.
+        sleep 1
+    fi
+    # Services the test session's bus started (obexd, ...) can outlive
+    # it.  Each carries this run's own XDG_RUNTIME_DIR; stop those.
+    [ -n "$runtime" ] && for env in /proc/[0-9]*/environ; do
+        [ -r "$env" ] || continue
+        if tr '\0' '\n' < "$env" 2>/dev/null |
+           grep -x "XDG_RUNTIME_DIR=$runtime" >/dev/null 2>&1; then
+            pid=`echo "$env" | sed 's|^/proc/\([0-9]*\)/environ$|\1|'`
+            [ "$pid" != "$$" ] && kill "$pid" 2>/dev/null
+        fi
+    done
+    rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+runtime=$work/runtime
+mkdir "$runtime" || die "cannot make $runtime"
+if [ -n "$fresh" ]; then
+    thome=$work/home
+else
+    thome=${XDG_CACHE_HOME:-$HOME/.cache}/dtnested/home
+fi
+mkdir -p "$thome" || die "cannot make $thome"
+
+auth=$work/Xauthority
+: > "$auth"
+if have mcookie; then
+    cookie=`mcookie`
+else
+    cookie=`od -An -N16 -tx1 /dev/urandom | tr -d ' \n'`
+fi
+[ -n "$cookie" ] || die "cannot make an X authorization cookie"
+xauth -q -f "$auth" add ":$n" . "$cookie" || die "xauth failed"
+umask 022
+
+Xephyr ":$n" -screen "$size" -resizeable -auth "$auth" -nolisten tcp \
+    -noreset -no-host-grab -title "Test session (:$n)" &
+xpid=$!
+i=0
+while [ ! -e /tmp/.X11-unix/X$n ]; do
+    i=`expr $i + 1`
+    [ $i -gt 100 ] && die "Xephyr did not start"
+    kill -0 $xpid 2>/dev/null || { xpid=; die "Xephyr exited"; }
+    sleep 0.1 2>/dev/null || sleep 1
+done
+
+# Sound: your session's server, if it has one.
+pulse=
+if [ -n "$XDG_RUNTIME_DIR" ] && [ -S "$XDG_RUNTIME_DIR/pulse/native" ]; then
+    pulse=unix:$XDG_RUNTIME_DIR/pulse/native
+fi
+
+# A clean environment, like a login: nothing from this session's
+# bus, systemd user manager, display or desktop.
+set -- env -i \
+    HOME="$thome" USER="${USER:-`id -un`}" LOGNAME="${LOGNAME:-`id -un`}" \
+    SHELL="${SHELL:-/bin/sh}" PATH="$PATH" LANG="${LANG:-C.UTF-8}" \
+    DISPLAY=":$n" XAUTHORITY="$auth" XDG_RUNTIME_DIR="$runtime" \
+    XDG_SESSION_TYPE=x11 DT_NO_SYSTEMD_SESSION=1 DT_NESTED=1
+[ -n "$LC_ALL" ] && set -- "$@" LC_ALL="$LC_ALL"
+[ -n "$pulse" ] && set -- "$@" PULSE_SERVER="$pulse"
+if have dbus-run-session; then
+    set -- "$@" dbus-run-session -- "$BIN/Xsession"
+else
+    set -- "$@" "$BIN/Xsession"
+fi
+"$@"
+status=$?
+exit $status
