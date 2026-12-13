@@ -94,6 +94,25 @@ copyright notice below; it disappears when the window manager takes
 over. Displays with 256 colors or fewer, and `DT_HELLO_CLASSIC=1` in
 `~/.dtprofile`, keep the classic blue screen.
 
+### Trying a new version without logging out
+
+After installing a new version, **Test Session** (in the application
+menu under System, or `dtnested` in a terminal) opens the installed
+desktop in a window, as a login screen would start it.  It needs
+Xephyr (`sudo apt install xserver-xephyr` on Debian and Ubuntu,
+`xorg-x11-server-Xephyr` on Fedora, `xorg-server-xephyr` on Arch).
+
+- The test session has its own home folder,
+  `~/.cache/dtnested/home`, kept between runs; `dtnested --fresh`
+  starts from an empty one that is removed afterwards.  Your own files
+  and settings are not touched.
+- It has its own message bus and does not register with your
+  session's systemd user manager; sound plays through your session.
+- `dtnested -s 1600x900` picks the window size (default: three
+  quarters of your screen); the window can be resized.
+- Ctrl+Shift inside the window grabs or releases the keyboard and
+  mouse.  Log out inside it, or close the window, to end it.
+
 ## The Front Panel
 
 | Part | What it does |

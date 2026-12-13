@@ -23,7 +23,7 @@ dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcomposito
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
 		   dtnotify dtclipboard dtmedia dtbrowsertheme \
-		   dtnightlight dtupdate
+		   dtnightlight dtupdate dtnested
 
 # freedesktop.org entries for CDE's own applications, so the
 # application menu (dtappfind) files them in the usual categories.
@@ -39,6 +39,7 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 	applications/cde-dthelpview.desktop \
 	applications/cde-dticon.desktop \
 	applications/cde-dtmail.desktop \
+	applications/cde-dtnested.desktop \
 	applications/cde-dtpad.desktop \
 	applications/cde-dtprintinfo.desktop \
 	applications/cde-dtscreenshot.desktop \
