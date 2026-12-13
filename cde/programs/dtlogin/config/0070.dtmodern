@@ -274,6 +274,16 @@ elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
   "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null
 fi
 
+
+#
+# 2b. The Front Panel buttons that ask, at their first use, which
+#     installed application they open (dtstyle -panelapps, before the
+#     Workspace Manager reads the panel).  "off" in ~/.dt/panel-apps
+#     turns this off.
+#
+if [ -x "${DT_BINPATH:-/usr/dt/bin}/dtstyle" ]; then
+  "${DT_BINPATH:-/usr/dt/bin}/dtstyle" -panelapps >/dev/null 2>&1
+fi
 #
 # 3. D-Bus session bus.  Prefer the per-user bus that logind/systemd
 #    provides; otherwise start a private one that ends with the X session.

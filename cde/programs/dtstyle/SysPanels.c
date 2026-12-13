@@ -894,6 +894,9 @@ static const char *PasswordsLabel(void);
 static void PasswordsChoose(void);
 static const char *BrandingLabel(void);
 static void BrandingChoose(void);
+/* PanelApps.c */
+static Boolean PaForget(const char *control);
+static Boolean PanelAppsUpdate(void);
 static void NetVpnCB(Widget w, XtPointer client_data, XtPointer call_data);
 static void NetAirplaneCB(Widget w, XtPointer client_data, XtPointer call_data);
 
@@ -1836,6 +1839,11 @@ static FpDel     fpDels[FP_MAX];
 static int       fpNDels;
 static char     *fpAppName[FP_APPS_MAX], *fpAppExec[FP_APPS_MAX],
                 *fpAppIcon[FP_APPS_MAX];
+/* ";Cat1;Cat2;" from Categories=, and whether the application suits a
+ * drawer found by itself (PanelApps.c): shown in this desktop, not in
+ * a terminal, and not one of CDE's own (cde-*.desktop). */
+static char     *fpAppCats[FP_APPS_MAX];
+static Boolean   fpAppPanelOk[FP_APPS_MAX];
 static int       fpNApps;
 static Boolean   fpChooseAdd;		/* the chooser adds to a drawer */
 static char      fpChooseFor[64];	/* ...of this button */
@@ -2291,16 +2299,42 @@ FpIconFile(const char *icon, char *out, size_t len)
     }
 }
 
+/* Whether a ";"-separated OnlyShowIn=/NotShowIn= list names this
+ * desktop (XDG_CURRENT_DESKTOP, also ":"-separated; CDE by default). */
+static Boolean
+FpShownIn(const char *list)
+{
+    const char *cur = getenv("XDG_CURRENT_DESKTOP");
+    char        mine[256], *t, *save = NULL;
+    size_t      n;
+
+    snprintf(mine, sizeof(mine), "%s", (cur && *cur) ? cur : "CDE");
+    for (t = strtok_r(mine, ":", &save); t; t = strtok_r(NULL, ":", &save))
+    {
+        const char *p = list;
+
+        n = strlen(t);
+        while ((p = strstr(p, t)) != NULL)
+        {
+            if ((p == list || p[-1] == ';') && (p[n] == ';' || !p[n]))
+                return True;
+            p += n;
+        }
+    }
+    return False;
+}
+
 static void
 FpAddAppsFrom(const char *dir)
 {
     DIR  *d = opendir(dir);
     struct dirent *e;
     char  path[1200], line[1024], name[128], exec[1024], icon[256], *v;
+    char  cats[512];
     FILE *fp;
     size_t len;
     int   i;
-    Boolean in, hide, app;
+    Boolean in, hide, app, ok;
 
     if (!d)
         return;
@@ -2313,7 +2347,9 @@ FpAddAppsFrom(const char *dir)
         if ((fp = fopen(path, "r")) == NULL)
             continue;
         name[0] = exec[0] = icon[0] = '\0';
+        snprintf(cats, sizeof(cats), ";");
         in = hide = app = False;
+        ok = strncmp(e->d_name, "cde-", 4) != 0;
         while (fgets(line, sizeof(line), fp))
         {
             line[strcspn(line, "\r\n")] = '\0';
@@ -2336,6 +2372,16 @@ FpAddAppsFrom(const char *dir)
             else if ((strcmp(line, "NoDisplay") == 0 ||
                       strcmp(line, "Hidden") == 0) && strcmp(v, "true") == 0)
                 hide = True;
+            else if (strcmp(line, "Categories") == 0)
+                snprintf(cats, sizeof(cats), ";%s%s", v,
+                         (*v && v[strlen(v) - 1] == ';') ? "" : ";");
+            else if (strcmp(line, "Terminal") == 0 && strcmp(v, "true") == 0)
+                ok = False;
+            else if (strcmp(line, "OnlyShowIn") == 0 &&
+                     !FpShownIn(v))
+                ok = False;
+            else if (strcmp(line, "NotShowIn") == 0 && FpShownIn(v))
+                ok = False;
         }
         fclose(fp);
         if (!app || hide || !name[0] || !exec[0] || strchr(name, '\t'))
@@ -2348,6 +2394,8 @@ FpAddAppsFrom(const char *dir)
         fpAppName[fpNApps] = XtNewString(name);
         fpAppExec[fpNApps] = XtNewString(exec);
         fpAppIcon[fpNApps] = XtNewString(icon);
+        fpAppCats[fpNApps] = XtNewString(cats);
+        fpAppPanelOk[fpNApps] = ok;
         fpNApps++;
     }
     closedir(d);
@@ -2373,6 +2421,7 @@ FpReadApps(void)
         XtFree(fpAppName[i]);
         XtFree(fpAppExec[i]);
         XtFree(fpAppIcon[i]);
+        XtFree(fpAppCats[i]);
     }
     fpNApps = 0;
     c = getenv("XDG_DATA_HOME");
@@ -2460,6 +2509,7 @@ FpApply(Panel *p)
                   style.shell);
         return;
     }
+    (void) PanelAppsUpdate();	/* the drawers' found items, the questions */
     _DtWmRestartNoConfirm(style.display, RootWindow(style.display, style.screenNum));
     FpRefresh(p);
 }
@@ -2756,9 +2806,12 @@ FpResetCB(Widget w, XtPointer client_data, XtPointer call_data)
         if (strcmp(fpChoices[i].control, key + 2) == 0)
         {
             fpChoices[i] = fpChoices[--fpNChoices];
+            (void) PaForget(key + 2);	/* ask again at its next use */
             FpApply(p);
             return;
         }
+    if (PaForget(key + 2))		/* answered CDE's own: ask again */
+        FpApply(p);
 }
 
 /* "Hide automatically": ~/.dt/frontpanel-autohide, read by dtwm when
@@ -4299,3 +4352,4 @@ popup_shortcutsBB(Widget shell)
 /* Search, Displays, Sound, Controllers, Users, Region, Input, Removable
  * Media and Window Borders: they use the generic Panel above. */
 #include "SysPanelsMore.c"
+#include "PanelApps.c"

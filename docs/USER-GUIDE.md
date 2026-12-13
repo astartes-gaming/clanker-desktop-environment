@@ -56,7 +56,18 @@ see the [README](../README.md).
 - **Adding an application to a drawer**: click **Install Icon** at the
   top of an open drawer and choose the application (Enter or a
   double-click), or drag one from the application menu or the
-  Application Manager onto **Install Icon**.
+  Application Manager onto **Install Icon**. The chooser opens on
+  **Recommended**: the installed applications of the drawer's kind
+  (mail programs, browsers and chat over Mail; calendars over the
+  calendar; file managers over the home folder; editors and terminals
+  over the text editor...). Application icons of any size are fitted
+  to the drawer (a copy is kept in `~/.dt/icons/scaled`).
+- **Which application a button opens**: the first time you click the
+  calendar, home folder, text editor or mail button while other
+  programs of that kind are installed, a list asks which one it should
+  open, CDE's own included; the answer is kept. Settings > Front Panel
+  changes it later (**Reset** there asks again). `off` on a line of
+  its own in `~/.dt/panel-apps` turns the question off.
 - **Screenshots**: **Print** saves the whole screen, **Alt+Print** the
   active window, as a PNG in your Pictures folder (with scrot, maim,
   ImageMagick or xwd, whichever is installed).
