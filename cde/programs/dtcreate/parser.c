@@ -875,8 +875,13 @@ int  done=FALSE, argfound=FALSE,promptfound=FALSE;
                                strncmp(argbuf,"%Args%",6) &&
                                strncmp(argbuf,"%Args\"",6)   )
                       {
-                           strncat(exec_args[0],argbuf,strlen(argbuf)-1);
-                           exec_args[0][strlen(exec_args[0])] = '\0';
+                           /* all but argbuf's last char; the result is
+                              a piece of cmd, so it fits exec_args[0] */
+                           size_t have = strlen(exec_args[0]);
+                           size_t take = strlen(argbuf);
+                           if (take > 0) take--;
+                           memcpy(exec_args[0] + have, argbuf, take);
+                           exec_args[0][have + take] = '\0';
                            s1=s2;
                            continue;
                       }
