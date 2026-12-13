@@ -17,6 +17,7 @@
  */
 
 #include <stdio.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 #include <X11/Xlib.h>
@@ -26,6 +27,73 @@
 #include <Dt/Icon.h>
 #include <Dt/IconFile.h>
 #include "hello_modern.h"
+
+#ifndef CDE_CONFIGURATION_TOP
+#define CDE_CONFIGURATION_TOP "/etc/dt"
+#endif
+
+/* The first word of a branding file: 1 for "cde", 0 for "clde",
+ * -1 when the file is missing or says something else. */
+static int
+BrandingFile(const char *path)
+{
+    FILE *fp;
+    char  word[16];
+    int   r = -1;
+
+    if (!path || !(fp = fopen(path, "r")))
+        return -1;
+    if (fscanf(fp, "%15s", word) == 1) {
+        if (strcmp(word, "cde") == 0)
+            r = 1;
+        else if (strcmp(word, "clde") == 0)
+            r = 0;
+    }
+    fclose(fp);
+    return r;
+}
+
+Boolean
+ClassicBranding(void)
+{
+    static int classic = -2;
+    const char *home;
+    char  path[1024];
+
+    if (classic != -2)
+        return classic == 1;
+    classic = -1;
+    home = getenv("HOME");
+    if (home && *home &&
+        snprintf(path, sizeof(path), "%s/.dt/branding", home) <
+            (int) sizeof(path))
+        classic = BrandingFile(path);
+    if (classic == -1)
+        classic = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
+    return classic == 1;
+}
+
+/* ~/.dt/startup-logo.png (.xpm, .jpg), if there is one: a copy that
+ * Settings > Session > Startup logo makes of the image chosen. */
+static char *
+UserLogo(void)
+{
+    static const char *const exts[] = { "png", "xpm", "jpg", NULL };
+    const char *home = getenv("HOME");
+    char  path[1024];
+    struct stat st;
+    int   i;
+
+    if (!home || !*home)
+        return NULL;
+    for (i = 0; exts[i]; i++)
+    {
+        snprintf(path, sizeof(path), "%s/.dt/startup-logo.%s", home, exts[i]);
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0)
+            return XtNewString(path);
+    }
+    return NULL;
+}
 
 extern Display       *dpy;
 extern Window         welcome;
@@ -235,10 +303,15 @@ ModernSplashInit(XtAppContext appContext, const char *titleText,
     if (!smallFont)
         smallFont = fontset;
 
-    /* The login screen's logo, if the display is tall enough for it. */
+    /* The user's own logo (Settings > Session > Startup logo), else
+     * the login screen's, if the display is tall enough for it. */
     if (displayHeight >= 600)
     {
-        char *name = _DtGetIconFileName(scr, "Dtlogo", NULL, NULL, 0);
+        char *name = UserLogo();
+
+        if (!name)
+            name = _DtGetIconFileName(scr,
+                ClassicBranding() ? "DtlogoCDE" : "Dtlogo", NULL, NULL, 0);
 
         if (name)
         {

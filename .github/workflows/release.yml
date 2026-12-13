@@ -126,8 +126,8 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir -p out
-          git archive --format=tar.gz --prefix="clanker-cde-$VERSION/" \
-            -o "out/clanker-cde-$VERSION-source.tar.gz" HEAD
+          git archive --format=tar.gz --prefix="clde-$VERSION/" \
+            -o "out/clde-$VERSION-source.tar.gz" HEAD
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: source
@@ -159,12 +159,12 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           cat > notes.md <<EOF
-          Clanker Desktop Environment $VERSION, an early preview release.
+          CLDE (Clanker Desktop Environment) $VERSION, an early preview release.
 
-          - Debian, Ubuntu and derivatives: \`sudo apt install ./cde-desktop_${VERSION}-1_<arch>.deb\`
-          - Fedora and other RPM systems: \`sudo dnf install ./clanker-cde-${VERSION}-1.<dist>.<arch>.rpm\`
-          - Others: unpack \`clanker-cde-${VERSION}-linux-<arch>.tar.gz\` at /
-          - Build it yourself: \`clanker-cde-${VERSION}-source.tar.gz\`
+          - Debian, Ubuntu and derivatives: \`sudo apt install ./clde_${VERSION}-1_<arch>.deb\`
+          - Fedora and other RPM systems: \`sudo dnf install ./clde-${VERSION}-1.<dist>.<arch>.rpm\`
+          - Others: unpack \`clde-${VERSION}-linux-<arch>.tar.gz\` at /
+          - Build it yourself: \`clde-${VERSION}-source.tar.gz\`
 
           Architectures: amd64/x86_64, arm64/aarch64, ppc64el, s390x, riscv64,
           and the older i386, armhf (ARMv7) and armel (ARMv5); a package is
@@ -172,4 +172,4 @@ jobs:
           Check downloads against SHA256SUMS.
           EOF
           gh release create "v$VERSION" dist/* --repo "$REPO" --target "$SHA" \
-            --title "Clanker CDE $VERSION" --notes-file notes.md --prerelease
+            --title "CLDE $VERSION" --notes-file notes.md --prerelease

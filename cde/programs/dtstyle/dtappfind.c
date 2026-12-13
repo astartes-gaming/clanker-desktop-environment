@@ -23,8 +23,13 @@
  *                           the Windows key again
  *   dtappfind -launch FILE  start the application of a .desktop file
  *                           (what a drawer icon made from one runs)
- *   dtappfind -pick         choose an application; its .desktop file is
- *                           printed (a drawer's Install Icon adds it)
+ *   dtappfind -pick [-for BUTTON]
+ *                           choose an application; its .desktop file is
+ *                           printed (a drawer's Install Icon adds it).
+ *                           For the drawer of a Front Panel button, a
+ *                           "Recommended" category comes first: the
+ *                           applications of that button's kind (mail
+ *                           programs and browsers over Mail...)
  *
  * Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
  */
@@ -73,6 +78,7 @@ typedef struct {
     char *action;		/* unused (NULL) */
     Boolean terminal;
     unsigned cats;		/* bit i: in categories[i] */
+    char *rawcats;		/* ";Categories;" as written */
 } App;
 
 /* The menu's categories: those of other desktops' application menus
@@ -97,7 +103,47 @@ static const struct {
 };
 #define NCATS ((int) (sizeof(categories) / sizeof(categories[0])))
 #define CAT_OTHER (NCATS - 1)
-static int curCat = 0;			/* 0: all */
+static int curCat = 0;			/* 0: all; -1: Recommended */
+
+/* -pick -for BUTTON: the kinds of application recommended for the
+ * drawer of a Front Panel button, the main one first. */
+static const struct {
+    const char *button, *cats;
+} recommend[] = {
+    { "Clock",        ";Clock;" },
+    { "Date",         ";Calendar;ContactManagement;ProjectManagement;" },
+    { "Home",         ";FileManager;FileTools;Archiving;DiskBurning;" },
+    { "TextEditor",   ";TextEditor;TerminalEmulator;IDE;WordProcessor;" },
+    { "Mail",         ";Email;WebBrowser;InstantMessaging;Chat;Feed;News;"
+                      "Telephony;VideoConference;" },
+    { "Printer",      ";Printing;Scanning;" },
+    { "Style",        ";Mixer;Audio;Monitor;HardwareSettings;" },
+    { "Applications", ";Utility;" },
+    { "Help",         ";Documentation;Dictionary;" },
+    { "InfoManager",  ";Documentation;Dictionary;" },
+    { "Trash",        ";FileTools;Archiving;" },
+};
+static const char *recCats = NULL;	/* NULL: no Recommended row */
+
+/* Rows of the category list: Recommended (when there is one), then
+ * categories[]. */
+#define CAT_ROWS (NCATS + (recCats ? 1 : 0))
+static int
+CatOfRow(int row)
+{
+    return recCats ? row - 1 : row;
+}
+
+static int
+RowOfCat(int cat)
+{
+    return recCats ? cat + 1 : cat;
+}
+
+/* Position of an application's first recommended kind, or -1; helpers
+ * that come with an application (theme editors, exporters, settings
+ * modules) are not recommended. */
+static int RecRank(int i);
 
 static unsigned
 CategoryBits(const char *list)
@@ -368,6 +414,13 @@ ReadDir(const char *dir)
         apps[nApps].generic = XtNewString(generic);
         apps[nApps].keywords = XtNewString(keywords);
         apps[nApps].cats = CategoryBits(cats);
+        {
+            char rc[600];
+
+            snprintf(rc, sizeof(rc), ";%s%s", cats,
+                     (*cats && cats[strlen(cats) - 1] == ';') ? "" : ";");
+            apps[nApps].rawcats = XtNewString(rc);
+        }
         apps[nApps].exec = ExecToCommand(exec);
         apps[nApps].path = XtNewString(path);
         apps[nApps].icon = XtNewString(icon);
@@ -450,6 +503,7 @@ FreeApps(void)
         XtFree(apps[i].exec);
         XtFree(apps[i].path);
         XtFree(apps[i].icon);
+        XtFree(apps[i].rawcats);
     }
     nApps = 0;
     for (i = 0; i < nIds; i++)
@@ -505,6 +559,31 @@ Contains(const char *hay, const char *want, size_t n)
     return False;
 }
 
+static int
+RecRank(int i)
+{
+    static const char *const helpers[] = {
+        "Theme Editor", "Exporter", "Importer", " Server", "Wizard", NULL
+    };
+    const char *p, *e;
+    char        tok[64];
+    int         r = 0, k;
+
+    if (!recCats || !apps[i].rawcats)
+        return -1;
+    for (k = 0; helpers[k]; k++)
+        if (strstr(apps[i].name, helpers[k]))
+            return -1;
+    for (p = recCats + 1; (e = strchr(p, ';')) != NULL; p = e + 1, r++)
+        if (e > p && (size_t) (e - p) + 3 <= sizeof(tok))
+        {
+            snprintf(tok, sizeof(tok), ";%.*s;", (int) (e - p), p);
+            if (strstr(apps[i].rawcats, tok))
+                return r;
+        }
+    return -1;
+}
+
 static void
 Filter(const char *want)
 {
@@ -516,6 +595,20 @@ Filter(const char *want)
     while (*want == ' ')
         want++;
     n = strlen(want);
+
+    /* Recommended, nothing typed: the drawer's kinds, main one first */
+    if (curCat < 0 && n == 0)
+    {
+        int r;
+
+        for (r = 0; r < 16; r++)
+            for (i = 0; i < nApps; i++)
+                if (RecRank(i) == r)
+                    shown[k++] = i;
+        nShown = k;
+        AppListSetCount(appList, RowCount());
+        return;
+    }
 
     /* best matches first: names that start with the text, then names
      * that contain it, then generic names and keywords */
@@ -688,7 +781,7 @@ CategoryCB(int row)
 {
     char *t;
 
-    curCat = row;
+    curCat = CatOfRow(row);
     t = XmTextFieldGetString(field);
     Filter(t);
     XtFree(t);
@@ -815,7 +908,9 @@ AppIcon(int row)
 static const char *
 CatText(int row)
 {
-    return categories[row].label;
+    int c = CatOfRow(row);
+
+    return c < 0 ? "Recommended" : categories[c].label;
 }
 
 /* The icon names other desktops use for these menu categories. */
@@ -833,6 +928,8 @@ CatIcon(int row)
         "applications-system|DtSystem", "applications-other|Fpapps"
     };
 
+    if ((row = CatOfRow(row)) < 0)
+        return "emblem-favorite|Fpapps";
     return (row >= 0 && row < (int) (sizeof(icons) / sizeof(icons[0]))) ?
         icons[row] : NULL;
 }
@@ -857,12 +954,12 @@ KeyEH(Widget w, XtPointer client, XEvent *ev, Boolean *cont)
         XtFree(t);
         if (empty)
         {
-            int c = curCat + (ks == XK_Right ? 1 : -1);
+            int r = RowOfCat(curCat) + (ks == XK_Right ? 1 : -1);
 
-            if (c >= 0 && c < NCATS)
+            if (r >= 0 && r < CAT_ROWS)
             {
-                curCat = c;
-                AppListSelect(catList, c);
+                curCat = CatOfRow(r);
+                AppListSelect(catList, r);
                 Filter("");
             }
             *cont = False;
@@ -1192,6 +1289,17 @@ main(int argc, char **argv)
         pick = True;
         argc = 1;
     }
+    if (argc == 4 && strcmp(argv[1], "-pick") == 0 &&
+        strcmp(argv[2], "-for") == 0)
+    {
+        int i;
+
+        pick = True;
+        for (i = 0; i < (int) (sizeof(recommend) / sizeof(recommend[0])); i++)
+            if (strcmp(recommend[i].button, argv[3]) == 0)
+                recCats = recommend[i].cats;
+        argc = 1;
+    }
     if (argc == 2 && strcmp(argv[1], "-search") == 0)
     {
         searchMode = True;
@@ -1257,9 +1365,9 @@ main(int argc, char **argv)
         int           i;
 
         XtVaGetValues(field, XmNrenderTable, &rt, NULL);
-        for (i = 0; rt && i < NCATS; i++)
+        for (i = 0; rt && i < CAT_ROWS; i++)
         {
-            XmString  xs = XmStringCreateLocalized((char *) categories[i].label);
+            XmString  xs = XmStringCreateLocalized((char *) CatText(i));
             Dimension w = XmStringWidth(rt, xs);
 
             XmStringFree(xs);
@@ -1268,7 +1376,7 @@ main(int argc, char **argv)
         }
         XtSetArg(a[n], XmNwidth, widest + APPLIST_ICON + 40); n++;  /* icon gap, shadows */
     }
-    XtSetArg(a[n], XmNheight, NCATS * 26 + 8); n++;
+    XtSetArg(a[n], XmNheight, CAT_ROWS * 26 + 8); n++;
     if (!searchMode)
         catList = AppListCreate(form, "categories", a, n, field, CatText,
                                 CatIcon, CategoryCB, NULL, NULL);
@@ -1300,7 +1408,8 @@ main(int argc, char **argv)
 
     if (catList)
     {
-        AppListSetCount(catList, NCATS);
+        AppListSetCount(catList, CAT_ROWS);
+        curCat = CatOfRow(0);		/* Recommended, when there is one */
         AppListAutoHideScrollBar(catList);
     }
     if (searchMode)

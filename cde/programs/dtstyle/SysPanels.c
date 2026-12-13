@@ -148,7 +148,149 @@ PanelAddItem(Panel *p, const char *label, const char *key, const char *extra)
     XmStringFree(s);
 }
 
-/* Selected row, or -1. */
+/* Separator rows: a line between groups of rows, like the etched
+ * lines between groups in menus.  A list cannot draw one, so the row is
+ * a line of spaces struck through in the shadow color (dashes with
+ * Motif before 2.2), as wide as
+ * the widest row; it cannot be chosen.  PanelSeparatorsDone() sizes
+ * them once all rows are in. */
+#define PANEL_SEPARATOR_KEY "\001separator"
+
+static Boolean
+PanelIsSeparator(Panel *p, int row)
+{
+    return row >= 0 && row < p->nItems &&
+           strcmp(p->keys[row], PANEL_SEPARATOR_KEY) == 0;
+}
+
+static void
+PanelAddSeparator(Panel *p)
+{
+    PanelAddItem(p, "", PANEL_SEPARATOR_KEY, "");
+}
+
+#ifdef XmNstrikethruType
+/* A rendition that strikes through text in the list's shadow color:
+ * a line of spaces drawn with it is a separator line. */
+#define PANEL_SEPARATOR_TAG "panelSeparator"
+static Boolean
+PanelSeparatorRendition(Panel *p)
+{
+    XmRenderTable rt = NULL, nrt;
+    XmRendition   r, base;
+    XmStringTag  *tags = NULL;
+    Pixel         shadow;
+    XtPointer     font = NULL;
+    XmFontType    type = XmFONT_IS_FONT;
+    Arg           args[6];
+    int           n, nt, i;
+
+    XtVaGetValues(p->list, XmNrenderTable, &rt,
+                  XmNbottomShadowColor, &shadow, NULL);
+    if (!rt)
+        return False;
+    if ((r = XmRenderTableGetRendition(rt, PANEL_SEPARATOR_TAG)) != NULL)
+    {
+        XmRenditionFree(r);
+        return True;
+    }
+    nt = XmRenderTableGetTags(rt, &tags);
+    if (nt <= 0)
+        return False;
+    base = XmRenderTableGetRendition(rt, tags[0]);
+    for (i = 0; i < nt; i++)
+        XtFree(tags[i]);
+    XtFree((char *) tags);
+    if (!base)
+        return False;
+    n = 0;
+    XtSetArg(args[n], XmNfont, &font); n++;
+    XtSetArg(args[n], XmNfontType, &type); n++;
+    XmRenditionRetrieve(base, args, n);
+    n = 0;
+    XtSetArg(args[n], XmNfont, font); n++;
+    XtSetArg(args[n], XmNfontType, type); n++;
+    XtSetArg(args[n], XmNloadModel, XmLOAD_IMMEDIATE); n++;
+    XtSetArg(args[n], XmNstrikethruType, XmSINGLE_LINE); n++;
+    XtSetArg(args[n], XmNrenditionForeground, shadow); n++;
+    r = XmRenditionCreate(p->list, PANEL_SEPARATOR_TAG, args, n);
+    XmRenditionFree(base);
+    if (!r)
+        return False;
+    nrt = XmRenderTableAddRenditions(XmRenderTableCopy(rt, NULL, 0), &r, 1,
+                                     XmMERGE_REPLACE);
+    XmRenditionFree(r);
+    XtVaSetValues(p->list, XmNrenderTable, nrt, NULL);
+    XmRenderTableFree(nrt);
+    return True;
+}
+#endif
+
+static void
+PanelSeparatorsDone(Panel *p)
+{
+    XmString     *items = NULL;
+    int           n = 0, i, w = 0, unit, count;
+    char         *buf;
+    XmString      s;
+    XmRenderTable rt = NULL;
+    Boolean       ruled = False;
+
+    for (i = 0; i < p->nItems; i++)
+        if (PanelIsSeparator(p, i))
+            break;
+    if (i == p->nItems)
+        return;
+#ifdef XmNstrikethruType
+    ruled = PanelSeparatorRendition(p);
+#endif
+    XtVaGetValues(p->list, XmNitems, &items, XmNitemCount, &n,
+                  XmNrenderTable, &rt, NULL);
+    if (n != p->nItems || !rt)
+        return;
+    for (i = 0; i < n; i++)
+        if (!PanelIsSeparator(p, i))
+        {
+            Dimension iw = XmStringWidth(rt, items[i]);
+            if ((int) iw > w)
+                w = iw;
+        }
+    s = CMPSTR(ruled ? " " : "-");
+    unit = XmStringWidth(rt, s);
+    XmStringFree(s);
+    if (unit <= 0)
+        return;
+    count = w / unit;
+    if (count < 8)
+        count = 8;
+    buf = XtMalloc(count + 1);
+    memset(buf, ruled ? ' ' : '-', count);
+    buf[count] = '\0';
+#ifdef XmNstrikethruType
+    if (ruled)
+        s = XmStringGenerate(buf, NULL, XmCHARSET_TEXT, PANEL_SEPARATOR_TAG);
+    else
+#endif
+        s = CMPSTR(buf);
+    XtFree(buf);
+    for (i = 0; i < p->nItems; i++)
+        if (PanelIsSeparator(p, i))
+            XmListReplaceItemsPos(p->list, &s, 1, i + 1);
+    XmStringFree(s);
+}
+
+/* A separator row cannot stay selected. */
+static void
+PanelSeparatorCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    Panel *p = (Panel *) client_data;
+    XmListCallbackStruct *cb = (XmListCallbackStruct *) call_data;
+
+    if (cb && PanelIsSeparator(p, cb->item_position - 1))
+        XmListDeselectPos(w, cb->item_position);
+}
+
+/* Selected row, or -1 (also for a separator). */
 static int
 PanelSelected(Panel *p)
 {
@@ -157,6 +299,8 @@ PanelSelected(Panel *p)
     if (XmListGetSelectedPos(p->list, &pos, &count) && count > 0)
         row = pos[0] - 1;
     XtFree((char *) pos);
+    if (PanelIsSeparator(p, row))
+        return -1;
     return (row >= 0 && row < p->nItems) ? row : -1;
 }
 
@@ -274,6 +418,12 @@ PanelCreate(Widget parent, char *name, char *title, char *toggleLabel)
                   XmNrightAttachment, XmATTACH_FORM,
                   XmNbottomAttachment, XmATTACH_WIDGET,
                   XmNbottomWidget, p->rc, NULL);
+    /* Registered first, so a panel's own callbacks see no selection
+     * when a separator row was clicked. */
+    XtAddCallback(p->list, XmNbrowseSelectionCallback, PanelSeparatorCB,
+                  (XtPointer) p);
+    XtAddCallback(p->list, XmNdefaultActionCallback, PanelSeparatorCB,
+                  (XtPointer) p);
     XtManageChild(p->list);
     XtManageChild(form);
     return p;
@@ -742,6 +892,13 @@ NetToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
 /* SysPanelsMore.c */
 static const char *PasswordsLabel(void);
 static void PasswordsChoose(void);
+static const char *BrandingLabel(void);
+static void BrandingChoose(void);
+static const char *LogoLabel(void);
+static void LogoChoose(void);
+/* PanelApps.c */
+static Boolean PaForget(const char *control);
+static Boolean PanelAppsUpdate(void);
 static void NetVpnCB(Widget w, XtPointer client_data, XtPointer call_data);
 static void NetAirplaneCB(Widget w, XtPointer client_data, XtPointer call_data);
 
@@ -1684,6 +1841,11 @@ static FpDel     fpDels[FP_MAX];
 static int       fpNDels;
 static char     *fpAppName[FP_APPS_MAX], *fpAppExec[FP_APPS_MAX],
                 *fpAppIcon[FP_APPS_MAX];
+/* ";Cat1;Cat2;" from Categories=, and whether the application suits a
+ * drawer found by itself (PanelApps.c): shown in this desktop, not in
+ * a terminal, and not one of CDE's own (cde-*.desktop). */
+static char     *fpAppCats[FP_APPS_MAX];
+static Boolean   fpAppPanelOk[FP_APPS_MAX];
 static int       fpNApps;
 static Boolean   fpChooseAdd;		/* the chooser adds to a drawer */
 static char      fpChooseFor[64];	/* ...of this button */
@@ -2139,16 +2301,42 @@ FpIconFile(const char *icon, char *out, size_t len)
     }
 }
 
+/* Whether a ";"-separated OnlyShowIn=/NotShowIn= list names this
+ * desktop (XDG_CURRENT_DESKTOP, also ":"-separated; CDE by default). */
+static Boolean
+FpShownIn(const char *list)
+{
+    const char *cur = getenv("XDG_CURRENT_DESKTOP");
+    char        mine[256], *t, *save = NULL;
+    size_t      n;
+
+    snprintf(mine, sizeof(mine), "%s", (cur && *cur) ? cur : "CDE");
+    for (t = strtok_r(mine, ":", &save); t; t = strtok_r(NULL, ":", &save))
+    {
+        const char *p = list;
+
+        n = strlen(t);
+        while ((p = strstr(p, t)) != NULL)
+        {
+            if ((p == list || p[-1] == ';') && (p[n] == ';' || !p[n]))
+                return True;
+            p += n;
+        }
+    }
+    return False;
+}
+
 static void
 FpAddAppsFrom(const char *dir)
 {
     DIR  *d = opendir(dir);
     struct dirent *e;
     char  path[1200], line[1024], name[128], exec[1024], icon[256], *v;
+    char  cats[512];
     FILE *fp;
     size_t len;
     int   i;
-    Boolean in, hide, app;
+    Boolean in, hide, app, ok;
 
     if (!d)
         return;
@@ -2161,7 +2349,9 @@ FpAddAppsFrom(const char *dir)
         if ((fp = fopen(path, "r")) == NULL)
             continue;
         name[0] = exec[0] = icon[0] = '\0';
+        snprintf(cats, sizeof(cats), ";");
         in = hide = app = False;
+        ok = strncmp(e->d_name, "cde-", 4) != 0;
         while (fgets(line, sizeof(line), fp))
         {
             line[strcspn(line, "\r\n")] = '\0';
@@ -2184,6 +2374,16 @@ FpAddAppsFrom(const char *dir)
             else if ((strcmp(line, "NoDisplay") == 0 ||
                       strcmp(line, "Hidden") == 0) && strcmp(v, "true") == 0)
                 hide = True;
+            else if (strcmp(line, "Categories") == 0)
+                snprintf(cats, sizeof(cats), ";%s%s", v,
+                         (*v && v[strlen(v) - 1] == ';') ? "" : ";");
+            else if (strcmp(line, "Terminal") == 0 && strcmp(v, "true") == 0)
+                ok = False;
+            else if (strcmp(line, "OnlyShowIn") == 0 &&
+                     !FpShownIn(v))
+                ok = False;
+            else if (strcmp(line, "NotShowIn") == 0 && FpShownIn(v))
+                ok = False;
         }
         fclose(fp);
         if (!app || hide || !name[0] || !exec[0] || strchr(name, '\t'))
@@ -2196,6 +2396,8 @@ FpAddAppsFrom(const char *dir)
         fpAppName[fpNApps] = XtNewString(name);
         fpAppExec[fpNApps] = XtNewString(exec);
         fpAppIcon[fpNApps] = XtNewString(icon);
+        fpAppCats[fpNApps] = XtNewString(cats);
+        fpAppPanelOk[fpNApps] = ok;
         fpNApps++;
     }
     closedir(d);
@@ -2221,6 +2423,7 @@ FpReadApps(void)
         XtFree(fpAppName[i]);
         XtFree(fpAppExec[i]);
         XtFree(fpAppIcon[i]);
+        XtFree(fpAppCats[i]);
     }
     fpNApps = 0;
     c = getenv("XDG_DATA_HOME");
@@ -2308,6 +2511,7 @@ FpApply(Panel *p)
                   style.shell);
         return;
     }
+    (void) PanelAppsUpdate();	/* the drawers' found items, the questions */
     _DtWmRestartNoConfirm(style.display, RootWindow(style.display, style.screenNum));
     FpRefresh(p);
 }
@@ -2604,9 +2808,12 @@ FpResetCB(Widget w, XtPointer client_data, XtPointer call_data)
         if (strcmp(fpChoices[i].control, key + 2) == 0)
         {
             fpChoices[i] = fpChoices[--fpNChoices];
+            (void) PaForget(key + 2);	/* ask again at its next use */
             FpApply(p);
             return;
         }
+    if (PaForget(key + 2))		/* answered CDE's own: ask again */
+        FpApply(p);
 }
 
 /* "Hide automatically": ~/.dt/frontpanel-autohide, read by dtwm when
@@ -2761,10 +2968,12 @@ static const SesOption sesOptions[] = {
 #define SES_ICONS (SES_NOPTIONS + 3)	/* CDE's icons for GTK and Qt */
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
 #define SES_PASSWORDS (SES_NOPTIONS + 5)	/* Chromium's saved logins */
+#define SES_BRANDING (SES_NOPTIONS + 6)	/* CLDE or classic CDE look */
+#define SES_LOGO (SES_NOPTIONS + 7)	/* the startup screen's logo */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
-static int sesRowId[SES_NOPTIONS + 8];
+static int sesRowId[SES_NOPTIONS + 12];
 static int sesRows;
 
 static Panel *sesPanel = NULL;
@@ -3281,14 +3490,13 @@ SesAddRow(Panel *p, const char *label, const char *key, int id)
         sesRowId[sesRows++] = id;
 }
 
-static int
-SesRowOf(int id)
+/* A line between groups of rows (id -1: nothing to change). */
+static void
+SesAddSeparator(Panel *p)
 {
-    int r;
-    for (r = 0; r < sesRows; r++)
-        if (sesRowId[r] == id)
-            return r;
-    return -1;
+    PanelAddSeparator(p);
+    if (sesRows < (int) XtNumber(sesRowId))
+        sesRowId[sesRows++] = -1;
 }
 
 static void
@@ -3308,6 +3516,7 @@ SesRefresh(Panel *p)
                  MSG(sesOptions[i].msg, (char *) sesOptions[i].label));
         SesAddRow(p, label, sesOptions[i].var, i);
     }
+    SesAddSeparator(p);
     snprintf(label, sizeof(label), "%s: %s",
              MSG(81, "Window manager"), SesWmLabel());
     SesAddRow(p, label, "DT_WINDOW_MANAGER", SES_WM);
@@ -3323,6 +3532,7 @@ SesRefresh(Panel *p)
              IconsCDE() ? MSG(140, "CDE's, in every application") :
                           MSG(141, "your icon theme's"));
     SesAddRow(p, label, "icon-theme", SES_ICONS);
+    SesAddSeparator(p);
     if (TermInstalled("gamescope"))
     {
         snprintf(label, sizeof(label), "%s: %s", MSG(131, "Games"),
@@ -3335,6 +3545,13 @@ SesRefresh(Panel *p)
              MSG(311, "Saved logins of browsers and Electron programs"),
              PasswordsLabel());
     SesAddRow(p, label, "password-store", SES_PASSWORDS);
+    snprintf(label, sizeof(label), "%s: %s", MSG(321, "Name and logo"),
+             BrandingLabel());
+    SesAddRow(p, label, "branding", SES_BRANDING);
+    snprintf(label, sizeof(label), "%s: %s", MSG(338, "Startup logo"),
+             LogoLabel());
+    SesAddRow(p, label, "startup-logo", SES_LOGO);
+    PanelSeparatorsDone(p);
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
         "Session options in ~/.dtprofile (used at the next login):"));
@@ -3358,9 +3575,21 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (pos < 0 || pos >= sesRows)
         return;
     row = sesRowId[pos];
+    if (row < 0)			/* a separator */
+        return;
     if (row == SES_PASSWORDS)
     {
         PasswordsChoose();
+        return;
+    }
+    if (row == SES_LOGO)
+    {
+        LogoChoose();
+        return;
+    }
+    if (row == SES_BRANDING)
+    {
+        BrandingChoose();
         return;
     }
     if (row == SES_TERM)
@@ -3448,7 +3677,7 @@ popup_sessionBB(Widget shell)
                                MSG(70, "Settings - Session"), NULL);
         sesPanel->refresh = SesRefresh;
         XtVaSetValues(sesPanel->list,
-                      XmNvisibleItemCount, SES_NOPTIONS + 5, NULL);
+                      XmNvisibleItemCount, SES_NOPTIONS + 11, NULL);
         PanelButton(sesPanel, MSG(87, "Change"), SesToggleCB);
         XtAddCallback(sesPanel->list, XmNdefaultActionCallback, SesToggleCB,
                       (XtPointer) sesPanel);
@@ -4124,3 +4353,4 @@ popup_shortcutsBB(Widget shell)
 /* Search, Displays, Sound, Controllers, Users, Region, Input, Removable
  * Media and Window Borders: they use the generic Panel above. */
 #include "SysPanelsMore.c"
+#include "PanelApps.c"

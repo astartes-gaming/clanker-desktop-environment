@@ -889,9 +889,20 @@ ExtThemeSetEnabled(Boolean enable, palette *p)
     if (enable) {
 	generate(p);
 	write_file(dir, "env", emit_env, NULL, NULL);
-    } else {
-	/* Leave the generated theme files; only stop selecting them. */
+	snprintf(path, sizeof(path), "%s/off", dir);
 	(void) unlink(path);
+    } else {
+	FILE *f;
+
+	/* Leave the generated theme files; only stop selecting them.
+	 * "off" remembers the choice: without it, 0070.dtmodern turns
+	 * the theming on at login, as for a new user. */
+	(void) unlink(path);
+	snprintf(path, sizeof(path), "%s/off", dir);
+	if ((f = fopen(path, "w")) != NULL) {
+	    fputs("GTK/Qt theming turned off in Settings > Color.\n", f);
+	    fclose(f);
+	}
     }
     ExtThemeLive();	/* starts or stops xsettingsd as needed */
 }

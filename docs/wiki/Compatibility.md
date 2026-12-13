@@ -23,7 +23,7 @@ packages or the test itself unless stated otherwise; see
 
 CDE installs a session entry, `/usr/share/xsessions/cde.desktop`
 (`DesktopNames=CDE`), so any display manager that reads X sessions offers
-"CDE". Tested on Debian 13 with real reboots: each display manager set to
+"CLDE". Tested on Debian 13 with real reboots: each display manager set to
 log `tester` in automatically, then checked from inside the session
 (dtsession and dtwm running, `XDG_CURRENT_DESKTOP=CDE`, an active logind
 session of type x11, the session D-Bus, `graphical-session.target`, the
@@ -33,7 +33,7 @@ locale kept), then the greeter shown with autologin off.
 |---|---|---|---|
 | dtlogin (CDE's own) | — (no autologin) | ✅ | The classic CDE login screen |
 | LightDM (GTK greeter) | ✅ 10/10 | ✅ | |
-| SDDM | ✅ 10/10 | ✅ "CDE" in the Session menu | |
+| SDDM | ✅ 10/10 | ✅ "CLDE" in the Session menu | |
 | GDM 3 (X11) | ✅ 10/10 | ✅ | GDM takes the session from AccountsService; Wayland must be off (CDE is X11) |
 | LXDM | ✅ 10/10 | ✅ | |
 | greetd + tuigreet | ✅ 9/10 | ✅ | Started through `startx`, so logind calls the session "tty", not "x11"; everything else works |

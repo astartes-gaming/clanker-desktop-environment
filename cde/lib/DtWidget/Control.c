@@ -49,6 +49,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <pwd.h>
+#include <unistd.h>
 #define X_INCLUDE_STRING_H
 #define X_INCLUDE_TIME_H
 #define XOS_USE_XT_LOCKING
@@ -844,6 +847,14 @@ Initialize(
 		  if ((str = getenv ("MAIL")) == NULL)
 		    {
 		      str = getenv ("LOGNAME");
+		      if (str == NULL || *str == '\0')
+			str = getenv ("USER");
+		      if (str == NULL || *str == '\0')
+			{
+			  struct passwd *pw = getpwuid (getuid ());
+
+			  str = (pw && pw->pw_name) ? pw->pw_name : "";
+			}
 		      G_FileName (new) = 
 			XtMalloc (strlen (MAIL_DIR) + strlen (str) + 1);
 		      strcpy (G_FileName (new), MAIL_DIR);

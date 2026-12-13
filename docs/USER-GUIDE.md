@@ -1,6 +1,6 @@
-# Clanker Desktop Environment — User Guide
+# CLDE (Clanker Desktop Environment) — User Guide
 
-Clanker is CDE, the classic UNIX desktop, with what a desktop needs
+CLDE, the Clanker Desktop Environment, is CDE, the classic UNIX desktop, with what a desktop needs
 today. This guide explains how to use it. For building and installing,
 see the [README](../README.md).
 
@@ -56,7 +56,18 @@ see the [README](../README.md).
 - **Adding an application to a drawer**: click **Install Icon** at the
   top of an open drawer and choose the application (Enter or a
   double-click), or drag one from the application menu or the
-  Application Manager onto **Install Icon**.
+  Application Manager onto **Install Icon**. The chooser opens on
+  **Recommended**: the installed applications of the drawer's kind
+  (mail programs, browsers and chat over Mail; calendars over the
+  calendar; file managers over the home folder; editors and terminals
+  over the text editor...). Application icons of any size are fitted
+  to the drawer (a copy is kept in `~/.dt/icons/scaled`).
+- **Which application a button opens**: the first time you click the
+  calendar, home folder, text editor or mail button while other
+  programs of that kind are installed, a list asks which one it should
+  open, CDE's own included; the answer is kept. Settings > Front Panel
+  changes it later (**Reset** there asks again). `off` on a line of
+  its own in `~/.dt/panel-apps` turns the question off.
 - **Screenshots**: **Print** saves the whole screen, **Alt+Print** the
   active window, as a PNG in your Pictures folder (with scrot, maim,
   ImageMagick or xwd, whichever is installed).
@@ -85,14 +96,45 @@ see the [README](../README.md).
 
 To install, use a package from the project's releases page (`.deb`
 for Debian and Ubuntu, `.rpm` for Fedora, or a tarball), or build it
-yourself; the README explains both.  Afterwards, choose "CDE" on your
-login screen.
+yourself; the README explains both.  Afterwards, choose "CLDE" on your
+login screen (it was called "CDE" before).
 
-While the desktop starts, a splash screen shows the CDE logo, the
+While the desktop starts, a splash screen shows the C(L)DE logo, the
 desktop's name and a moving bar on a night-sky background, with the
 copyright notice below; it disappears when the window manager takes
 over. Displays with 256 colors or fewer, and `DT_HELLO_CLASSIC=1` in
 `~/.dtprofile`, keep the classic blue screen.
+
+### The original CDE name and logo
+
+To get back the original "Common Desktop Environment" name and CDE
+logo, open Settings > Session, double-click **Name and logo**, and
+choose *Classic CDE*. The startup screen uses it from your next login.
+Settings then asks for the administrator password to change the login
+screen too: its logo, and the session's name in other login screens'
+lists ("CDE" instead of "CLDE"), which also becomes the default for
+every user without a choice of their own. If you cancel, only your
+own startup screen changes. Choose *CLDE* to go back.
+
+The same from a terminal:
+
+- `dtbranding`: show the choice in effect.
+- `dtbranding cde` or `dtbranding clde`: your own choice.
+- `dtbranding --default`: drop your choice, so the system's applies.
+- `sudo dtbranding --system cde` (or `clde`): the login screen, the
+  session list, and the default for everyone. Reinstalling keeps it.
+
+Only the name and logo change; programs, folders and settings stay
+the same either way.
+
+### Your own startup logo
+
+Settings > Session > **Startup logo** > *Your own image...* puts a
+picture of yours on the startup screen (PNG, XPM or JPEG, up to 256 by
+256 pixels). Settings keeps a copy as `~/.dt/startup-logo.png` (or
+`.xpm`, `.jpg`), so the original can move. *The desktop's* goes back
+to the CLDE or CDE logo. It is yours only: the login screen and other
+users keep theirs.
 
 ## The Front Panel
 
@@ -325,7 +367,10 @@ AccessX features) and are applied again at every login.
 - Settings > Color sets the palette. CDE's applications, the Front
   Panel and the window frames use it.
 - **Apply colors to GTK and Qt applications** (same window) makes
-  LibreOffice, GTK and Qt applications use the palette too:
+  LibreOffice, GTK and Qt applications use the palette too. It is on
+  from a new user's first login; untick it to keep their own look
+  (the choice is remembered). Homes that already used CDE keep what
+  they had:
   - **Qt and KDE applications** (Konsole, Dolphin, Kate, Konqueror,
     VLC…): install **qt5ct and qt6ct** (`apt install qt5ct qt6ct`) and
     Qt 5 and Qt 6 applications both take the palette, with Motif-style
@@ -398,7 +443,8 @@ The Terminal button and every action that opens a terminal run
 **Konsole**, then the classic **dtterm**, whichever is installed
 (dtterm on machines with less than 768 MB of memory, where the others
 are too heavy; choosing one in Settings still uses it). kitty and
-Ghostty get the current CDE palette: the text-area color as background, the
+Ghostty get the current CDE palette: a black background with white
+text (bright colors to match), the
 active-window color for the cursor, selection and current tab, flat
 Motif-style tabs, and the window manager's Motif frame instead of
 their own title bar. The colors follow the palette each time a
@@ -410,6 +456,10 @@ made from the palette.
 - **Choose the terminal:** Settings > Session > *Terminal* (Change
   cycles through Automatic and the installed ones of kitty, Ghostty,
   Konsole and dtterm), or write the name to `~/.dt/terminal`.
+- **Another background:** write `palette` (the palette's text-area
+  color, as dtterm used to show it) or a color such as `#203040` to
+  `~/.dt/terminal-background`, or set `DT_TERMINAL_BACKGROUND` in
+  `~/.dtprofile`. dtterm follows it too.
 - **Their own colors instead:** `DT_TERMINAL_THEME=no` in
   `~/.dtprofile`.
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)

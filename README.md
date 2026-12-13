@@ -1,6 +1,6 @@
-# Clanker Desktop Environment
+# CLDE — Clanker Desktop Environment
 
-Clanker is a fork of the [Common Desktop Environment](https://sourceforge.net/projects/cdesktopenv/)
+CLDE, the Clanker Desktop Environment, is a fork of the [Common Desktop Environment](https://sourceforge.net/projects/cdesktopenv/)
 (CDE), the classic Motif desktop of commercial UNIX. It keeps CDE's look,
 its programs and the systems it runs on, and adds what a desktop needs
 today: modern logins and sessions, laptops and touchpads, picture
@@ -142,13 +142,15 @@ has packages that install in `/usr/dt`:
 
 - Debian, Ubuntu and derivatives (amd64, arm64, i386, armhf, armel,
   ppc64el, s390x, riscv64):
-  `sudo apt install ./cde-desktop_VERSION-1_ARCH.deb`
+  `sudo apt install ./clde_VERSION-1_ARCH.deb`
+  (it replaces an installed `cde-desktop`)
 - Fedora and other RPM systems (x86_64, aarch64):
-  `sudo dnf install ./clanker-cde-VERSION-1.fc43.ARCH.rpm`
-- Other Linux systems: `sudo tar -C / -xzf clanker-cde-VERSION-linux-ARCH.tar.gz`
+  `sudo dnf install ./clde-VERSION-1.fc43.ARCH.rpm`
+  (it replaces `clanker-cde`, the package's earlier name)
+- Other Linux systems: `sudo tar -C / -xzf clde-VERSION-linux-ARCH.tar.gz`
   (install Motif, ksh, rpcbind and the X libraries yourself)
 
-Then choose "CDE" on your login screen.  Check downloads against
+Then choose "CLDE" on your login screen.  Check downloads against
 `SHA256SUMS`.  To build from source instead, read on.
 
 ### Dependencies (Debian/Ubuntu)
@@ -202,7 +204,7 @@ to configure.
 - **With your current login screen** (SDDM, GDM, LightDM, greetd,
   LXDM...): `make install` puts the session entry in
   `/usr/share/xsessions` (`--with-xsessions-dir` changes it), so pick
-  **CDE** at the login screen.
+  **CLDE** at the login screen.
 
 ## Use
 

@@ -84,6 +84,7 @@
 #include "MainWin.h"
 #include "ColorMain.h"
 #include "ExtTheme.h"
+#include "SysPanels.h"
 #include "ColorFile.h"
 #include "Resource.h"
 #include "Protocol.h"
@@ -457,6 +458,9 @@ putDialog(
  */
 static char *openPanelName = NULL;
 static Boolean themeAtLogin = False;
+static char   *panelAsk = NULL;		/* -panelask BUTTON */
+static char  **panelAskArgs = NULL;
+static int     panelAskNArgs = 0;
 
 static Boolean
 HandOffToRunning(Display *dpy, const char *name)
@@ -555,6 +559,40 @@ malloc_trace(0);
             }
     }
 
+    /* "-panelapps": Xsession at login, before the Workspace Manager:
+     * the Front Panel drawers' installed applications (PanelApps.c).
+     * No display needed. */
+    {
+        int i;
+
+        for (i = 1; i < argc; i++)
+            if (strcmp(argv[i], "-panelapps") == 0)
+            {
+                const char *h = getenv("HOME");
+
+                if (!h || !*h)
+                    exit(1);
+                style.home = XtNewString(h);
+                exit(PanelAppsAtLogin());
+            }
+    }
+
+    /* "-panelask BUTTON [FILE...]": a Front Panel button's first use;
+     * what follows is the button's, not the toolkit's. */
+    {
+        int i;
+
+        for (i = 1; i + 1 < argc; i++)
+            if (strcmp(argv[i], "-panelask") == 0)
+            {
+                panelAsk = argv[i + 1];
+                panelAskArgs = &argv[i + 2];
+                panelAskNArgs = argc - i - 2;
+                argc = i;
+                break;
+            }
+    }
+
     /* "-open NAME": open that panel (Accessibility, Updates...) */
     {
         int i;
@@ -614,6 +652,13 @@ malloc_trace(0);
     
     if (progName = DtStrrchr(argv[0], '/')) progName++;
     else progName = argv[0];
+
+    /* No lock either: Settings may be open. */
+    if (panelAsk)
+    {
+        GetApplicationResources();
+        exit(PanelAsk(panelAsk, panelAskArgs, panelAskNArgs));
+    }
 
     /* No window, no lock: Settings may be open already. */
     if (themeAtLogin)

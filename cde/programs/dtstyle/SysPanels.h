@@ -57,6 +57,9 @@ extern void popup_frontPanelBB(Widget shell);
 extern void popup_sessionBB(Widget shell);
 extern void popup_accessBB(Widget shell);
 extern void popup_behaviorBB(Widget shell);
+/* PanelApps.c */
+extern int PanelAppsAtLogin(void);
+extern int PanelAsk(const char *control, char **args, int nargs);
 /* SysPanelsMore.c */
 extern void popup_searchBB(Widget shell);
 extern void popup_displaysBB(Widget shell);
