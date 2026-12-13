@@ -57,7 +57,6 @@ static int     paNState;
 static Boolean paOff;
 
 /* -panelask */
-static Boolean paAsking;
 static char    paAskControl[64];
 static char  **paAskArgs;
 static int     paAskNArgs;
@@ -637,7 +636,6 @@ PanelAsk(const char *control, char **args, int nargs)
     char prompt[600], own[300];
     Arg  a[3];
 
-    paAsking = True;
     snprintf(paAskControl, sizeof(paAskControl), "%s", control);
     paAskArgs = args;
     paAskNArgs = nargs;

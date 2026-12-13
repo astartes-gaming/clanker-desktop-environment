@@ -4277,9 +4277,10 @@ IconIsImageFile (const char *path)
            strcmp (e, ".jpg") == 0 || strcmp (e, ".jpeg") == 0);
 }
 
-/* ".../NxN/..." with px instead of N, if that file exists. */
+/* ".../NxN/..." with px instead of N, if that file exists.  *same is
+ * set when the path is of that size already. */
 static String
-IconSibling (const char *path, int px)
+IconSibling (const char *path, int px, Boolean *same)
 {
    const char *p, *q;
    char        buf[1100];
@@ -4298,7 +4299,9 @@ IconSibling (const char *path, int px)
          continue;
       snprintf (buf, sizeof (buf), "%.*s/%dx%d%s", (int) (p - path), path,
                 px, px, q);
-      if (strcmp (buf, path) != 0 && access (buf, R_OK) == 0)
+      if (strcmp (buf, path) == 0)
+         *same = True;
+      else if (access (buf, R_OK) == 0)
          return XtNewString (buf);
       return NULL;
    }
@@ -4331,11 +4334,29 @@ IconRGB (Screen *scr, Visual *v, unsigned long pix)
    }
    else
    {
+      /* a colormap (8 bits or fewer): ask the server once per pixel
+       * value, not once per image pixel */
+      static unsigned long known[256];
+      static char          have[256];
+      static Colormap      cmap = None;
       XColor xc;
 
+      if (cmap != DefaultColormapOfScreen (scr))
+      {
+         memset (have, 0, sizeof (have));
+         cmap = DefaultColormapOfScreen (scr);
+      }
+      if (pix < 256 && have[pix])
+         return known[pix];
       xc.pixel = pix;
-      XQueryColor (DisplayOfScreen (scr), DefaultColormapOfScreen (scr), &xc);
-      return ((xc.red >> 8) << 16) | ((xc.green >> 8) << 8) | (xc.blue >> 8);
+      XQueryColor (DisplayOfScreen (scr), cmap, &xc);
+      xc.pixel = ((xc.red >> 8) << 16) | ((xc.green >> 8) << 8) | (xc.blue >> 8);
+      if (pix < 256)
+      {
+         known[pix] = xc.pixel;
+         have[pix] = 1;
+      }
+      return xc.pixel;
    }
 }
 
@@ -4527,13 +4548,16 @@ done:
 static String
 IconFitted (Screen *scr, const char *path, unsigned int icon_size)
 {
-   int    px = IconPixels (icon_size);
-   String s;
+   int     px = IconPixels (icon_size);
+   Boolean same = False;
+   String  s;
 
    if (!path || !IconIsImageFile (path))
       return NULL;
-   if ((s = IconSibling (path, px)) != NULL)
+   if ((s = IconSibling (path, px, &same)) != NULL)
       return s;
+   if (same)				/* ".../32x32/..." for 32: fits */
+      return NULL;
    return IconScaled (scr, path, px);
 }
 

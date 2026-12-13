@@ -3499,16 +3499,6 @@ SesAddSeparator(Panel *p)
         sesRowId[sesRows++] = -1;
 }
 
-static int
-SesRowOf(int id)
-{
-    int r;
-    for (r = 0; r < sesRows; r++)
-        if (sesRowId[r] == id)
-            return r;
-    return -1;
-}
-
 static void
 SesRefresh(Panel *p)
 {

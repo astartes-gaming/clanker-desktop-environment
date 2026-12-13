@@ -33,6 +33,11 @@
 ##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
 #####################################################################
 
+# Run as root for someone else (pkexec from Settings): the standard
+# folders only, whatever the environment says.
+if [ -n "${PKEXEC_UID:-}" ]; then
+    unset DT_CONFIG_TOP DTBRANDING_SESSION_DIRS
+fi
 CONFIG=${DT_CONFIG_TOP:-/etc/dt}/config
 SYSFILE=$CONFIG/branding
 USERFILE=$HOME/.dt/branding
