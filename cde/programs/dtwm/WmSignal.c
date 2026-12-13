@@ -37,6 +37,8 @@
 #include "WmGlobal.h" /* This should be the first include */
 #include <signal.h>
 #include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
 
 
 /*
@@ -228,7 +230,17 @@ void SetupWmSignalHandlers (int dummy)
  *
  *************************************<->***********************************/
 
-void QuitWmSignalHandler (int dummy)
+/*
+ * The quit work (a confirmation box, or closing down) uses Xlib and Motif,
+ * which must not run inside a signal handler: a signal that arrives while
+ * dtwm is in the middle of an Xlib call would corrupt or deadlock its
+ * connection.  So the handler only writes a byte to a pipe; Xt watches the
+ * pipe and runs QuitWm from the event loop, and the write also wakes a
+ * dtwm sleeping in select/poll.
+ */
+static int quitPipe[2] = { -1, -1 };
+
+static void QuitWm (void)
 {
     /* A panel-only dtwm is not the window manager: it cannot run its
      * own confirmation box (its input goes unhandled), so it just quits. */
@@ -240,6 +252,54 @@ void QuitWmSignalHandler (int dummy)
     else
     {
 	Do_Quit_Mwm(False);
+    }
+}
+
+static void QuitPipeInput (XtPointer data, int *fd, XtInputId *id)
+{
+    char buf[16];
+
+    while (read (*fd, buf, sizeof(buf)) > 0)
+	;			/* several signals: one quit */
+    QuitWm ();
+}
+
+/*
+ * Called once the application context exists.  Without the pipe (pipe()
+ * failed) the handler falls back to the old direct call.
+ */
+void EnableWmQuitPipe (void)
+{
+    int i;
+
+    if (quitPipe[0] >= 0 || pipe (quitPipe) != 0)
+	return;
+    for (i = 0; i < 2; i++)
+    {
+	(void) fcntl (quitPipe[i], F_SETFD, FD_CLOEXEC);  /* not in f.exec children */
+	(void) fcntl (quitPipe[i], F_SETFL,
+		      fcntl (quitPipe[i], F_GETFL) | O_NONBLOCK);
+    }
+    XtAppAddInput (wmGD.mwmAppContext, quitPipe[0],
+		   (XtPointer) XtInputReadMask, QuitPipeInput, NULL);
+}
+
+void QuitWmSignalHandler (int dummy)
+{
+    if (quitPipe[1] >= 0)
+    {
+	int saved = errno;
+
+	(void) write (quitPipe[1], "q", 1);	/* async-signal-safe */
+	errno = saved;
+    }
+    else if (DISPLAY == NULL)
+    {
+	_exit (0);		/* still starting: nothing to clean up */
+    }
+    else
+    {
+	QuitWm ();
     }
 
 } /* END OF FUNCTION QuitWmSignalHandler */
