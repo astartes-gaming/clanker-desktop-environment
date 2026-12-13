@@ -89,7 +89,7 @@ dtsession_SOURCES = SmMain.c SmHelp.c SmGlobals.c SmCommun.c		\
 	SmMigResources.h SmSave.h SmXrm.h
 
 
-dtsession_LDADD = $(DTCLIENTLIBS) $(XTOOLLIB) $(DTPAMSVCLIB)
+dtsession_LDADD = $(top_builddir)/lib/DtSvc/libDtSvcSys.la $(DTCLIENTLIBS) $(XTOOLLIB) $(DTPAMSVCLIB)
 
 # org.freedesktop.ScreenSaver on the session bus (optional)
 if HAVE_DBUS
