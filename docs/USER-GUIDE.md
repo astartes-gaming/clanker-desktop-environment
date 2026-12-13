@@ -434,7 +434,8 @@ The Terminal button and every action that opens a terminal run
 **Konsole**, then the classic **dtterm**, whichever is installed
 (dtterm on machines with less than 768 MB of memory, where the others
 are too heavy; choosing one in Settings still uses it). kitty and
-Ghostty get the current CDE palette: the text-area color as background, the
+Ghostty get the current CDE palette: a black background with white
+text (bright colors to match), the
 active-window color for the cursor, selection and current tab, flat
 Motif-style tabs, and the window manager's Motif frame instead of
 their own title bar. The colors follow the palette each time a
@@ -446,6 +447,10 @@ made from the palette.
 - **Choose the terminal:** Settings > Session > *Terminal* (Change
   cycles through Automatic and the installed ones of kitty, Ghostty,
   Konsole and dtterm), or write the name to `~/.dt/terminal`.
+- **Another background:** write `palette` (the palette's text-area
+  color, as dtterm used to show it) or a color such as `#203040` to
+  `~/.dt/terminal-background`, or set `DT_TERMINAL_BACKGROUND` in
+  `~/.dtprofile`. dtterm follows it too.
 - **Their own colors instead:** `DT_TERMINAL_THEME=no` in
   `~/.dtprofile`.
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)
