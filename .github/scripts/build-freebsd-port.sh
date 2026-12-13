@@ -44,6 +44,14 @@ grep -q 'graphics/png' Makefile ||
     sed -i '' 's|^\.include <bsd\.port\.mk>|LIB_DEPENDS+=\tlibpng16.so:graphics/png\
 &|' Makefile
 grep -q 'graphics/png' Makefile
+# dtbrowsertheme is a Python script: configure writes the python it finds
+# into its first line, and stage-qa rejects the unversioned python3 link.
+# Declared the way a port does it, configure gets the versioned one.
+grep -q 'PYTHON3=' Makefile ||
+    sed -i '' 's|^\.include <bsd\.port\.mk>|USES+=\tpython:run\
+CONFIGURE_ENV+=\tPYTHON3=${PYTHON_CMD}\
+&|' Makefile
+grep -q 'PYTHON3=' Makefile
 {
     printf 'FreeBSD ports commit: %s\n' "$(git rev-parse HEAD)"
     for var in PKGORIGIN PKGNAME GH_TAGNAME WRKSRC_SUBDIR CONFIGURE_ARGS MAKE_JOBS_UNSAFE; do
