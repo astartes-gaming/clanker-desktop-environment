@@ -12,6 +12,12 @@
 ##         dtbranding --system --reapply (as root) put the session
 ##                                       list in line with the
 ##                                       system choice again
+##         dtbranding --picture logo|clock         the lock screen's
+##                                       picture, for yourself
+##         dtbranding --system-picture logo|clock  (as root) the
+##                                       login screen's, and every
+##                                       user's lock screen without a
+##                                       choice of their own
 ##
 ##  clde: "CLDE", the Clanker Desktop Environment, with the C(L)DE
 ##  logo.  cde: "CDE", the Common Desktop Environment, with the
@@ -27,7 +33,12 @@
 ##  folders in DTBRANDING_SESSION_DIRS).  "make install" runs
 ##  --reapply, since it installs the session files anew.
 ##
-##  Settings > Session > "Name and logo" runs this.
+##  The picture: the logo, or a square analog clock like the Front
+##  Panel's.  Yours is ~/.dt/login-picture, the system's
+##  /etc/dt/config/login-picture.
+##
+##  Settings > Session > "Name and logo" and "Login and lock
+##  picture" run this.
 ##
 ##  Bourne shell, no $(...).
 ##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
@@ -41,6 +52,8 @@ fi
 CONFIG=${DT_CONFIG_TOP:-/etc/dt}/config
 SYSFILE=$CONFIG/branding
 USERFILE=$HOME/.dt/branding
+SYSPICTURE=$CONFIG/login-picture
+USERPICTURE=$HOME/.dt/login-picture
 
 die() { echo "dtbranding: $*" >&2; exit 1; }
 
@@ -56,6 +69,19 @@ valid() {
         clde|cde) ;;
         *) die "choose clde or cde (try --help)" ;;
     esac
+}
+
+valid_picture() {
+    case $1 in
+        logo|clock) ;;
+        *) die "choose logo or clock (try --help)" ;;
+    esac
+}
+
+# Write one word to a file, replacing it in one step.
+write_word() {
+    echo "$2" > "$1.$$" && chmod 644 "$1.$$" && mv -f "$1.$$" "$1" ||
+        { rm -f "$1.$$"; die "cannot write $1"; }
 }
 
 # Rename the session in one installed session file.
@@ -126,6 +152,17 @@ case $1 in
         rm -f "$USERFILE" ;;
     --system)
         system "$2" ;;
+    --picture)
+        valid_picture "$2"
+        mkdir -p "$HOME/.dt" || die "cannot make $HOME/.dt"
+        write_word "$USERPICTURE" "$2" ;;
+    --system-picture)
+        valid_picture "$2"
+        [ "`id -u`" = 0 ] ||
+            die "--system-picture needs root (sudo dtbranding --system-picture $2)"
+        mkdir -p "$CONFIG" || die "cannot make $CONFIG"
+        write_word "$SYSPICTURE" "$2"
+        echo "dtbranding: the login screen shows the $2" ;;
     *)
         valid "$1"
         mkdir -p "$HOME/.dt" || die "cannot make $HOME/.dt"

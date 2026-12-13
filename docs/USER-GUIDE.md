@@ -136,6 +136,17 @@ picture of yours on the startup screen (PNG, XPM or JPEG, up to 256 by
 to the CLDE or CDE logo. It is yours only: the login screen and other
 users keep theirs.
 
+### A clock on the login and lock screens
+
+Settings > Session > **Login and lock screen picture** > *A square
+analog clock* shows the time, on a face like the Front Panel clock's,
+where the logo was: on your lock screen at once, and on the login
+screen once Settings has asked for the administrator password (or
+after `sudo dtbranding --system-picture clock`). *The logo* puts the
+logo back. From a terminal: `dtbranding --picture clock` (or `logo`)
+for your lock screen. The clock redraws once a minute and only while
+it is on screen.
+
 ## The Front Panel
 
 | Part | What it does |

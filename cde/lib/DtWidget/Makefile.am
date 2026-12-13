@@ -29,7 +29,7 @@ libDtWidget_la_SOURCES = ComboBox.c      Control.c       DialogBox.c \
 			 EditCalls.c     Editor.c        Icon.c \
 			 MenuButton.c    NewCvt.c        SearchCalls.c \
 			 SearchDlg.c     SpinBox.c       TitleBox.c \
-			 View.c          Picture.c
+			 View.c          Picture.c       ClockFace.c
 
 # cpp this...
 BUILT_SOURCES = UNIXbindings

@@ -896,6 +896,8 @@ static const char *BrandingLabel(void);
 static void BrandingChoose(void);
 static const char *LogoLabel(void);
 static void LogoChoose(void);
+static const char *PictureLabel(void);
+static void PictureChoose(void);
 /* PanelApps.c */
 static Boolean PaForget(const char *control);
 static Boolean PanelAppsUpdate(void);
@@ -2970,10 +2972,11 @@ static const SesOption sesOptions[] = {
 #define SES_PASSWORDS (SES_NOPTIONS + 5)	/* Chromium's saved logins */
 #define SES_BRANDING (SES_NOPTIONS + 6)	/* CLDE or classic CDE look */
 #define SES_LOGO (SES_NOPTIONS + 7)	/* the startup screen's logo */
+#define SES_PICTURE (SES_NOPTIONS + 8)	/* login and lock: logo or clock */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
-static int sesRowId[SES_NOPTIONS + 12];
+static int sesRowId[SES_NOPTIONS + 16];
 static int sesRows;
 
 static Panel *sesPanel = NULL;
@@ -3551,6 +3554,9 @@ SesRefresh(Panel *p)
     snprintf(label, sizeof(label), "%s: %s", MSG(338, "Startup logo"),
              LogoLabel());
     SesAddRow(p, label, "startup-logo", SES_LOGO);
+    snprintf(label, sizeof(label), "%s: %s",
+             MSG(340, "Login and lock screen picture"), PictureLabel());
+    SesAddRow(p, label, "login-picture", SES_PICTURE);
     PanelSeparatorsDone(p);
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
@@ -3585,6 +3591,11 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (row == SES_LOGO)
     {
         LogoChoose();
+        return;
+    }
+    if (row == SES_PICTURE)
+    {
+        PictureChoose();
         return;
     }
     if (row == SES_BRANDING)
