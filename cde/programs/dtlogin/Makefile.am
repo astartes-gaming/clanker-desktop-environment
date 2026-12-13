@@ -57,7 +57,7 @@ dtgreet_SOURCES = vgcallback.c vglogo.c vgmain.c vgutil.c vglang.c
 dtchooser_SOURCES = chooser.c dtchooser.c vglogo.c vgutil.c vgcallback.c \
 		    vglang.c
 
-dtlogin_LDADD = libresource.a $(DTCLIENTLIBS) $(XDMCPLIB) \
+dtlogin_LDADD = libresource.a $(top_builddir)/lib/DtSvc/libDtSvcSys.la $(DTCLIENTLIBS) $(XDMCPLIB) \
 	$(XTOOLLIB) $(TIRPCLIB)
 
 dtgreet_LDADD = $(DTCLIENTLIBS) $(XTOOLLIB)

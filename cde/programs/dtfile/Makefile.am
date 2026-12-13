@@ -18,6 +18,7 @@ dtfile_CPPFLAGS = -I./dtcopy -DSHAPE -D_ILS_MACROS -DSUN_PERF \
 
 dtfile_LDADD = dtcopy/sharedFuncs.o \
 	dtcopy/fsrtns.o \
+	$(top_builddir)/lib/DtSvc/libDtSvcSys.la \
 	$(DTCLIENTLIBS) $(TIRPCLIB) $(XTOOLLIB) 
 
 if OPENBSD
