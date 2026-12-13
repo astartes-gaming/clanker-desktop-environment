@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Winterm
+Comment=Terminal of the MaXX Desktop
+Exec=dtmaxx winterm
+TryExec=/opt/MaXX/bin/winterm
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/app-winterm.png
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;console;terminal;MaXX;IRIX;
+OnlyShowIn=CDE;

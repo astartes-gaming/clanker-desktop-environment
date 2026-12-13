@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=XNEdit
+Comment=Text editor of the MaXX Desktop
+Exec=dtmaxx xnedit %F
+TryExec=/opt/MaXX/bin/xnedit
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/nedit.png
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=text;editor;nedit;MaXX;
+OnlyShowIn=CDE;

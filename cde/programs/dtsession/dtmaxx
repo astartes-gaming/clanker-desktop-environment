@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# dtmaxx PROGRAM [ARGUMENTS...]
+#
+# Runs a program of the MaXX Interactive Desktop (installed in
+# /opt/MaXX, or $MAXX_HOME) from a CDE session, with the environment
+# MaXX's own session gives its programs (etc/system.runtime): MAXX_HOME,
+# MAXX_BIN, its bin folder first in PATH and its bundled libraries in
+# LD_LIBRARY_PATH.  That environment is set for this program only, so
+# the rest of the session keeps the system's libraries.
+#
+# MaXX's programs read their fonts and colors from ~/.maxxdesktop.  When
+# that folder is missing it is copied from MaXX's template; MaXX's
+# first-login script is not run, since it also moves the user's
+# .Xdefaults, .xinitrc and other files aside.
+#
+# The .desktop entries in /usr/dt/share/applications (maxx-*.desktop)
+# run MaXX's programs through this script, and only show when MaXX is
+# installed.
+
+prog=$1
+case $prog in
+"" | -* | */* | .*)
+    echo "usage: dtmaxx PROGRAM [ARGUMENTS...]  (a program of the MaXX Desktop)" >&2
+    exit 2 ;;
+esac
+shift
+
+MAXX_HOME=${MAXX_HOME:-/opt/MaXX}
+# as in MaXX's system.runtime: bin64 on x86_64, bin32 elsewhere; plain
+# bin (a link to one of them) when that folder is missing
+case `uname -m` in
+x86_64 | amd64) BITS=64 ;;
+*) BITS=32 ;;
+esac
+MAXX_BIN=$MAXX_HOME/bin$BITS
+MAXX_LIBS=$MAXX_HOME/lib$BITS
+[ -d "$MAXX_BIN" ] || MAXX_BIN=$MAXX_HOME/bin
+[ -d "$MAXX_LIBS" ] || MAXX_LIBS=$MAXX_HOME/lib
+
+if [ ! -f "$MAXX_BIN/$prog" ] || [ ! -x "$MAXX_BIN/$prog" ]; then
+    echo "dtmaxx: $prog is not a program of the MaXX Desktop ($MAXX_BIN)" >&2
+    exit 127
+fi
+
+MAXX_LIBRARY_PATH=$MAXX_LIBS:$MAXX_LIBS/imlib2/loaders:$MAXX_LIBS/imlib2/filters
+PATH=$MAXX_BIN:$MAXX_BIN/demos:$PATH
+LD_LIBRARY_PATH=$MAXX_LIBRARY_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+XDG_DATA_DIRS=$MAXX_HOME/share:$HOME/.maxxdesktop:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+MAXX_INCLUDES=$MAXX_HOME/include
+MAXX_VIEWKIT=$MAXX_HOME/ViewKit
+MAXX_SETTINGS=$MAXX_HOME/share/msettings
+export BITS MAXX_HOME MAXX_BIN MAXX_LIBS MAXX_LIBRARY_PATH PATH \
+       LD_LIBRARY_PATH XDG_DATA_DIRS MAXX_INCLUDES MAXX_VIEWKIT MAXX_SETTINGS
+
+# MaXX's scripts use USERNAME (bash sets it only in some setups)
+: ${USERNAME:=${USER:-${LOGNAME:-`id -un`}}}
+export USERNAME
+
+template=$MAXX_HOME/share/misc/HOME/dot.maxxdesktop
+if [ -n "$HOME" ] && [ ! -e "$HOME/.maxxdesktop" ] && [ -d "$template" ]; then
+    # copied under a temporary name, then renamed: a copy cut short
+    # never looks like a finished one
+    if cp -R "$template" "$HOME/.maxxdesktop.tmp$$" 2>/dev/null; then
+        mv "$HOME/.maxxdesktop.tmp$$" "$HOME/.maxxdesktop" 2>/dev/null ||
+            rm -rf "$HOME/.maxxdesktop.tmp$$"
+    else
+        rm -rf "$HOME/.maxxdesktop.tmp$$"
+    fi
+fi
+
+exec "$MAXX_BIN/$prog" "$@"

@@ -508,6 +508,35 @@ the menu and autostart still follow CDE's own entries:
 
 `DT_NO_KDE=1` in `~/.dtprofile` turns this off.
 
+### MaXX Desktop applications
+
+When the MaXX Interactive Desktop is installed (in `/opt/MaXX`), its
+programs show up in CDE's application menu and in the Front Panel's
+Install Icon, with their own icons. The Recommended list offers them
+for the matching button too:
+
+| Program | Kind |
+|---|---|
+| Winterm | terminal |
+| XNEdit | text editor |
+| ROX-Filer | file manager |
+| Image Viewer (MaXX) | picture viewer |
+| SceneViewer | Open Inventor 3D viewer |
+| IconSmith | icon editor |
+| Gr_osview, Gmemusage, Xsensors | system monitors |
+
+They run through `dtmaxx`, which gives each one the environment MaXX's
+own session would: its `bin` folder and bundled libraries. That
+environment is set for that program alone, so the rest of the session
+keeps the system's libraries. Any other MaXX program runs the same way
+from a terminal: `dtmaxx PROGRAM [arguments]`, for example
+`dtmaxx toolchest`.
+
+MaXX's programs read their fonts and colors from `~/.maxxdesktop`. If
+that folder is missing, it is copied from MaXX's template the first
+time. CDE does not run MaXX's own first-login script, since that one
+also moves your `.Xdefaults`, `.xinitrc` and other files aside.
+
 ## Laptops
 
 - **Touchpad**: Settings > Mouse > *Touchpad*: tap to click, natural

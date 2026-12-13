@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=IconSmith
+Comment=Icon editor of the MaXX Desktop
+Exec=dtmaxx iconSmith
+TryExec=/opt/MaXX/bin/iconSmith
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/IconSmith.png
+Terminal=false
+Categories=Graphics;2DGraphics;
+Keywords=icon;fti;editor;MaXX;
+OnlyShowIn=CDE;
