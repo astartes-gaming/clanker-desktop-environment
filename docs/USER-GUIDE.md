@@ -347,7 +347,10 @@ AccessX features) and are applied again at every login.
 - Settings > Color sets the palette. CDE's applications, the Front
   Panel and the window frames use it.
 - **Apply colors to GTK and Qt applications** (same window) makes
-  LibreOffice, GTK and Qt applications use the palette too:
+  LibreOffice, GTK and Qt applications use the palette too. It is on
+  from a new user's first login; untick it to keep their own look
+  (the choice is remembered). Homes that already used CDE keep what
+  they had:
   - **Qt and KDE applications** (Konsole, Dolphin, Kate, Konqueror,
     VLC…): install **qt5ct and qt6ct** (`apt install qt5ct qt6ct`) and
     Qt 5 and Qt 6 applications both take the palette, with Motif-style
