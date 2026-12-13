@@ -17,6 +17,8 @@
 #include <grp.h>
 #include <dirent.h>
 #include <Xm/SelectioB.h>
+#include <Xm/FileSB.h>
+#include <fcntl.h>
 #include "search.h"
 
 /* ------------------------------------------------------------------ */
@@ -753,6 +755,371 @@ PasswordsChoose(void)
     Choose(MSG(312, "Saved logins"),
            MSG(315, "Where browsers and Electron programs keep saved logins:"),
            items, PW_N, PasswordsChosen, NULL);
+}
+
+/* Name and logo: CLDE's (the C(L)DE logo) or the original CDE ones.
+ * Yours is ~/.dt/branding (the startup screen); the system's,
+ * CDE_CONFIGURATION_TOP/config/branding, also sets dtlogin's logo and
+ * the session's name in login screens.  dtbranding writes that one,
+ * run through pkexec. */
+#define BR_N 2
+static const char *brValues[BR_N] = { "clde", "cde" };
+static char brItem[BR_N][160];
+static int  brPending = -1;	/* choice being applied system-wide */
+
+#ifndef CDE_INSTALLATION_TOP
+#define CDE_INSTALLATION_TOP "/usr/dt"
+#endif
+#ifndef CDE_CONFIGURATION_TOP
+#define CDE_CONFIGURATION_TOP "/etc/dt"
+#endif
+
+static const char *
+BrandingName(int i)
+{
+    return i == 1 ? MSG(317, "Classic CDE (Common Desktop Environment, "
+                             "the original logo)")
+                  : MSG(316, "CLDE (Clanker Desktop Environment, "
+                             "the C(L)DE logo)");
+}
+
+/* 0 clde, 1 cde, -1 no (valid) file. */
+static int
+BrandingFile(const char *path)
+{
+    char  line[40];
+    FILE *fp;
+    int   i, r = -1;
+
+    if ((fp = fopen(path, "r")) == NULL)
+        return -1;
+    if (fgets(line, sizeof(line), fp))
+    {
+        line[strcspn(line, " \t\r\n")] = '\0';
+        for (i = 0; i < BR_N; i++)
+            if (strcmp(line, brValues[i]) == 0)
+                r = i;
+    }
+    fclose(fp);
+    return r;
+}
+
+static int
+BrandingRead(void)
+{
+    char path[1100];
+    int  r;
+
+    snprintf(path, sizeof(path), "%s/.dt/branding", style.home);
+    if ((r = BrandingFile(path)) < 0)
+        r = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
+    return r < 0 ? 0 : r;
+}
+
+static const char *
+BrandingLabel(void)
+{
+    return BrandingRead() == 1 ? MSG(318, "Classic CDE") : "CLDE";
+}
+
+static void
+BrandingSystemDone(int rc, char *output, XtPointer data)
+{
+    int i = brPending;
+
+    brPending = -1;
+    if (rc == 0)
+    {
+        InfoDialog(MSG(319, "Used from your next login, and by the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    /* Cancelled or refused: say how to do it by hand. */
+    {
+        char msg[600];
+
+        snprintf(msg, sizeof(msg), "%s\n\n    sudo %s/bin/dtbranding "
+                 "--system %s",
+                 MSG(320, "Used from your next login.  The login screen "
+                          "keeps its look; to change it as well, run:"),
+                 CDE_INSTALLATION_TOP, brValues[i < 0 ? 0 : i]);
+        InfoDialog(msg, style.shell, False);
+    }
+}
+
+static void
+BrandingChosen(const char *choice, XtPointer data)
+{
+    char  path[1100];
+    FILE *fp;
+    int   i, sys;
+
+    for (i = 0; i < BR_N; i++)
+        if (strcmp(choice, brItem[i]) == 0)
+            break;
+    if (i == BR_N || brPending >= 0)
+        return;
+    snprintf(path, sizeof(path), "%s/.dt", style.home);
+    (void) mkdir(path, 0755);
+    snprintf(path, sizeof(path), "%s/.dt/branding", style.home);
+    if ((fp = fopen(path, "w")) == NULL ||
+        fprintf(fp, "%s\n", brValues[i]) < 0 || fclose(fp) != 0)
+    {
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+        return;
+    }
+    if (sesPanel)
+        SesRefresh(sesPanel);
+
+    /* The login screen follows the system's choice (none: CLDE);
+     * change it as root when it differs. */
+    sys = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
+    if ((sys < 0 ? 0 : sys) == i)
+    {
+        InfoDialog(MSG(319, "Used from your next login, and by the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    brPending = i;
+    if (SysCmdHave("pkexec"))
+    {
+        char *argv[5];
+
+        argv[0] = "pkexec";
+        argv[1] = CDE_INSTALLATION_TOP "/bin/dtbranding";
+        argv[2] = "--system";
+        argv[3] = (char *) brValues[i];
+        argv[4] = NULL;
+        if (SysCmdRun(argv, NULL, 300, BrandingSystemDone, NULL))
+            return;
+    }
+    BrandingSystemDone(1, NULL, NULL);
+}
+
+static void
+BrandingChoose(void)
+{
+    char *items[BR_N];
+    int   i;
+
+    for (i = 0; i < BR_N; i++)
+    {
+        snprintf(brItem[i], sizeof(brItem[i]), "%s", BrandingName(i));
+        items[i] = brItem[i];
+    }
+    Choose(MSG(321, "Name and logo"),
+           MSG(322, "The desktop's name and logo at login and startup:"),
+           items, BR_N, BrandingChosen, NULL);
+}
+
+/* ---- Session > Startup logo --------------------------------------- */
+
+/* The startup screen's logo: the desktop's (Name and logo), or an image
+ * of the user's own, copied to ~/.dt/startup-logo.<png|xpm|jpg> so that
+ * it stays when the original moves.  dthello shows it. */
+#define LOGO_MAX_BYTES	(8 * 1024 * 1024)
+#define LOGO_MAX_SIDE	256
+static const char *const logoExts[] = { "png", "xpm", "jpg", NULL };
+static Widget logoFsb = NULL;
+
+static Boolean
+LogoPath(char *buf, size_t len)
+{
+    struct stat st;
+    int i;
+
+    for (i = 0; logoExts[i]; i++)
+    {
+        snprintf(buf, len, "%s/.dt/startup-logo.%s", style.home, logoExts[i]);
+        if (lstat(buf, &st) == 0 && S_ISREG(st.st_mode))
+            return True;
+    }
+    return False;
+}
+
+static const char *
+LogoLabel(void)
+{
+    char path[1100];
+
+    return LogoPath(path, sizeof(path)) ? MSG(330, "your own image")
+                                        : MSG(331, "the desktop's");
+}
+
+static void
+LogoRemove(void)
+{
+    char path[1100];
+    int  i;
+
+    for (i = 0; logoExts[i]; i++)
+    {
+        snprintf(path, sizeof(path), "%s/.dt/startup-logo.%s", style.home,
+                 logoExts[i]);
+        (void) unlink(path);
+    }
+}
+
+/* Copy an image to ~/.dt/startup-logo.EXT (EXT from its name). */
+static Boolean
+LogoInstall(const char *src, const char **why)
+{
+    const char *dot = strrchr(src, '.'), *ext = NULL;
+    char        dst[1100], tmp[1120], buf[8192];
+    struct stat st;
+    Pixmap      pm;
+    int         in, out, i;
+    ssize_t     n;
+    off_t       total = 0;
+
+    *why = MSG(332, "Choose a PNG, XPM or JPEG image.");
+    for (i = 0; dot && logoExts[i]; i++)
+        if (strcasecmp(dot + 1, logoExts[i]) == 0)
+            ext = logoExts[i];
+    if (dot && strcasecmp(dot + 1, "jpeg") == 0)
+        ext = "jpg";
+    if (!ext || stat(src, &st) != 0 || !S_ISREG(st.st_mode) ||
+        st.st_size <= 0 || st.st_size > LOGO_MAX_BYTES)
+        return False;
+
+    /* one the startup screen can show: Motif reads it, and not too big */
+    pm = XmGetPixmap(style.screen, (char *) src, BlackPixelOfScreen(style.screen),
+                     WhitePixelOfScreen(style.screen));
+    if (pm == XmUNSPECIFIED_PIXMAP)
+        return False;
+    {
+        Window r;
+        int x, y;
+        unsigned int w, h, bw, d;
+        Boolean ok = XGetGeometry(style.display, pm, &r, &x, &y, &w, &h,
+                                  &bw, &d) &&
+                     w <= LOGO_MAX_SIDE && h <= LOGO_MAX_SIDE;
+
+        XmDestroyPixmap(style.screen, pm);
+        if (!ok)
+        {
+            *why = MSG(333, "The image is too big: up to 256 by 256 pixels.");
+            return False;
+        }
+    }
+
+    *why = MSG(134, "The setting could not be changed.");
+    snprintf(dst, sizeof(dst), "%s/.dt", style.home);
+    (void) mkdir(dst, 0755);
+    snprintf(dst, sizeof(dst), "%s/.dt/startup-logo.%s", style.home, ext);
+    snprintf(tmp, sizeof(tmp), "%s.XXXXXX", dst);
+    if ((in = open(src, O_RDONLY)) < 0)
+        return False;
+    if ((out = mkstemp(tmp)) < 0)
+    {
+        close(in);
+        return False;
+    }
+    while ((n = read(in, buf, sizeof(buf))) > 0 && total <= LOGO_MAX_BYTES)
+    {
+        if (write(out, buf, n) != n)
+        {
+            n = -1;
+            break;
+        }
+        total += n;
+    }
+    close(in);
+    fchmod(out, 0644);
+    if (close(out) != 0 || n < 0 || total > LOGO_MAX_BYTES)
+    {
+        unlink(tmp);
+        return False;
+    }
+    LogoRemove();			/* one logo only, whatever its type */
+    if (rename(tmp, dst) != 0)
+    {
+        unlink(tmp);
+        return False;
+    }
+    return True;
+}
+
+static void
+LogoFsbCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    XmFileSelectionBoxCallbackStruct *cb =
+        (XmFileSelectionBoxCallbackStruct *) call_data;
+    char       *file = NULL;
+    const char *why;
+
+    XtUnmanageChild(w);
+    if (cb->reason != XmCR_OK || !cb->value)
+        return;
+    file = (char *) XmStringUnparse(cb->value, NULL, XmCHARSET_TEXT,
+                                    XmCHARSET_TEXT, NULL, 0, XmOUTPUT_ALL);
+    if (file && *file && LogoInstall(file, &why))
+        InfoDialog(MSG(334, "Shown at startup from your next login."),
+                   style.shell, False);
+    else
+        ErrDialog((char *) why, style.shell);
+    XtFree(file);
+    if (sesPanel)
+        SesRefresh(sesPanel);
+}
+
+static void
+LogoChooseFile(void)
+{
+    XmString t;
+    char     dir[1100];
+    const char *pics = getenv("XDG_PICTURES_DIR");
+
+    if (!logoFsb)
+    {
+        logoFsb = XmCreateFileSelectionDialog(style.shell, "logoFile",
+                                              NULL, 0);
+        XtAddCallback(logoFsb, XmNokCallback, LogoFsbCB, NULL);
+        XtAddCallback(logoFsb, XmNcancelCallback, LogoFsbCB, NULL);
+        XtUnmanageChild(XmFileSelectionBoxGetChild(logoFsb,
+                                                   XmDIALOG_HELP_BUTTON));
+        XtVaSetValues(XtParent(logoFsb), XmNtitle,
+                      MSG(335, "Settings - Startup Logo"), NULL);
+        snprintf(dir, sizeof(dir), "%s/Pictures", style.home);
+        if (pics && *pics)
+            snprintf(dir, sizeof(dir), "%s", pics);
+        if (access(dir, R_OK) != 0)
+            snprintf(dir, sizeof(dir), "%s", style.home);
+        t = XmStringCreateLocalized(dir);
+        XtVaSetValues(logoFsb, XmNdirectory, t, NULL);
+        XmStringFree(t);
+    }
+    XtManageChild(logoFsb);
+}
+
+static void
+LogoChosen(const char *choice, XtPointer data)
+{
+    if (strcmp(choice, MSG(336, "Your own image...")) == 0)
+    {
+        LogoChooseFile();
+        return;
+    }
+    LogoRemove();
+    if (sesPanel)
+        SesRefresh(sesPanel);
+}
+
+static void
+LogoChoose(void)
+{
+    static char own[160], desk[160];
+    char *items[2];
+
+    snprintf(desk, sizeof(desk), "%s", MSG(337, "The desktop's (see Name "
+                                               "and logo)"));
+    snprintf(own, sizeof(own), "%s", MSG(336, "Your own image..."));
+    items[0] = desk;
+    items[1] = own;
+    Choose(MSG(338, "Startup logo"),
+           MSG(339, "The logo on the startup screen (PNG, XPM or JPEG, up "
+                    "to 256 by 256 pixels):"),
+           items, 2, LogoChosen, NULL);
 }
 
 static Panel *

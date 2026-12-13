@@ -604,7 +604,9 @@ main (int argc, char **argv)
      */
     if (!bgArgGiven && !fgArgGiven)
 	(void) ModernSplashInit (appcontext,
-	    (char *) GETMESSAGE (4, 20, "Clanker Desktop Environment"),
+	    ClassicBranding() ?
+		(char *) GETMESSAGE (4, 22, "Common Desktop Environment") :
+		(char *) GETMESSAGE (4, 20, "Clanker Desktop Environment"),
 	    (char *) GETMESSAGE (4, 21, "Starting the desktop..."));
 
     welcome = XCreateSimpleWindow (dpy, DefaultRootWindow (dpy), 0, 0,

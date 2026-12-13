@@ -1,12 +1,12 @@
-# The Clanker Desktop Environment (a CDE fork), installed in /usr/dt as
+# CLDE, the Clanker Desktop Environment (a CDE fork), installed in /usr/dt as
 # CDE always was.  Built by .github/release/build-rpm.sh.
 %global debug_package %{nil}
 %global __brp_mangle_shebangs %{nil}
 
-Name:           clanker-cde
+Name:           clde
 Version:        %{version}
 Release:        1%{?dist}
-Summary:        Clanker Desktop Environment, a modernized CDE
+Summary:        CLDE, the Clanker Desktop Environment, a modernized CDE
 License:        LGPL-2.0-or-later
 URL:            https://github.com/astartes-gaming/clanker-desktop-environment
 Source0:        %{name}-%{version}.tar.gz
@@ -14,6 +14,9 @@ Requires:       ksh, rpcbind, xorg-x11-xinit
 Recommends:     policycoreutils-python-utils
 Recommends:     xprop, dbus-tools
 Provides:       cde
+# The package was called clanker-cde before.
+Provides:       clanker-cde = %{version}-%{release}
+Obsoletes:      clanker-cde < %{version}-%{release}
 
 %description
 The Common Desktop Environment with a modern session: application menu
