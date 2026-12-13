@@ -16,14 +16,22 @@ dtsuperkey_SOURCES = dtsuperkey.c
 dtsuperkey_LDADD = -lXi $(XTOOLLIB)
 endif
 
-bin_SCRIPTS = dtsession_res
+bin_SCRIPTS = dtsession_res dtbrowsertheme
+
+# Named by the python3 configure found; "/usr/bin/env python3" without one.
+EXTRA_DIST = dtbrowsertheme.in
+dtbrowsertheme: dtbrowsertheme.in Makefile
+	if test -n "$(PYTHON3)"; then \
+	    sed '1s|^#!/usr/bin/env python3$$|#!$(PYTHON3)|' $(srcdir)/dtbrowsertheme.in > $@.tmp; \
+	else cp $(srcdir)/dtbrowsertheme.in $@.tmp; fi
+	mv -f $@.tmp $@
 
 # Laptop keys and lock-before-sleep (see Xsession.d/0070.dtmodern)
 dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtwayland \
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
-		   dtnotify dtclipboard dtmedia dtbrowsertheme \
-		   dtnightlight dtupdate dtbranding dtmaxx
+		   dtnotify dtclipboard dtmedia \
+		   dtnightlight dtupdate dtbranding dtnested dtmaxx
 
 # freedesktop.org entries for CDE's own applications, so the
 # application menu (dtappfind) files them in the usual categories.
@@ -41,6 +49,7 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 	applications/cde-dthelpview.desktop \
 	applications/cde-dticon.desktop \
 	applications/cde-dtmail.desktop \
+	applications/cde-dtnested.desktop \
 	applications/cde-dtpad.desktop \
 	applications/cde-dtprintinfo.desktop \
 	applications/cde-dtscreenshot.desktop \
@@ -158,7 +167,8 @@ endif
 
 BUILT_SOURCES = Dtsession dtloadresources dtsession.msg sys.font	\
 	sys.resources sys.resources.ive sys.session sys.session.ive
-CLEANFILES = $(BUILT_SOURCES) dtloadresources.tmp dtloadresources.out
+CLEANFILES = $(BUILT_SOURCES) dtloadresources.tmp dtloadresources.out \
+	dtbrowsertheme
 
 Dtsession: Dtsession.src
 	$(RM) $@

@@ -54,8 +54,16 @@ dtterm.ti: terminfoChecklist terminfoCreate $(TRADCPP)
 	CPP="$(GENCPP)" $(SHELL) "$(srcdir)/terminfoCreate" < "$<" > "$@"
 
 .PHONY: install-terminfo
+# Ports run this after "make install" (OpenBSD's with
+# TERMINFO=$(terminfodir)); that database is the one install-data-hook
+# below has already filled, so there is nothing left to do for it.
 install-terminfo: dtterm.ti
-	$(SHELL) "$(srcdir)/install-terminfo.sh" "$(TIC)" "$(DESTDIR)" "$(TERMINFO)" "$<"
+	@if test "$(TERMINFO)" = "$(terminfodir)" && \
+	    test -d "$(DESTDIR)$(terminfodir)"; then \
+	    echo "install-terminfo: dtterm is already in $(terminfodir) (make install)"; \
+	else \
+	    $(SHELL) "$(srcdir)/install-terminfo.sh" "$(TIC)" "$(DESTDIR)" "$(TERMINFO)" "$<"; \
+	fi
 
 # The compiled terminfo entry (dtterm points TERMINFO_DIRS at it), for
 # systems whose terminfo database has no "dtterm".
