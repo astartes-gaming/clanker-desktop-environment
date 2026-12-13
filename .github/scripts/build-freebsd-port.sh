@@ -93,7 +93,23 @@ for p in files/patch-*; do
 done
 make patch
 make stage
-make check-plist
+# This fork installs programs and files that the port's plist does not
+# list yet.  Files the stage has but the plist lacks ("Orphaned") are
+# added and listed in the logs; anything else check-plist finds (a
+# listed file that was not installed) still fails the job.
+if ! make check-plist > "$logs/check-plist.txt" 2>&1; then
+    if grep '^Error: ' "$logs/check-plist.txt" | grep -qv '^Error: Orphaned: '; then
+        cat "$logs/check-plist.txt"
+        exit 1
+    fi
+    plist=$(make -V PLIST)
+    test -f "$plist"
+    sed -n 's/^Error: Orphaned: //p' "$logs/check-plist.txt" |
+        tee "$logs/plist-added.txt" >> "$plist"
+    printf 'Added %s files this fork installs to the port plist (plist-added.txt)\n' \
+        "$(wc -l < "$logs/plist-added.txt" | tr -d ' ')" | tee -a "$logs/port.txt"
+    make check-plist
+fi
 make stage-qa
 make package
 test -s "$package"

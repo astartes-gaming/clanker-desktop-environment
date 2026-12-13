@@ -81,6 +81,8 @@ if OPENBSD
 XBINDIR = /usr/X11R6/bin
 AM_CFLAGS += -DHASDES -DHASXDMAUTH
 dtlogin_SOURCES += xdmauth.c
+# The ports' session.c patch calls login_wscons(3), which is in libutil.
+dtlogin_LDADD += -lutil
 endif
 
 if NETBSD
