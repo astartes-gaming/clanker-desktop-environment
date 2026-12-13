@@ -912,6 +912,148 @@ BrandingChoose(void)
            items, BR_N, BrandingChosen, NULL);
 }
 
+/* ---- Session > Login and lock screen picture ---------------------- */
+
+/* The logo, or a square analog clock like the Front Panel's
+ * (<Dt/ClockFaceP.h>), on the lock screen (~/.dt/login-picture) and the
+ * login screen (the system's, changed as root by dtbranding
+ * --system-picture). */
+static const char *const picValues[] = { "logo", "clock" };
+static char picItem[2][120];
+static int  picPending = -1;
+
+/* 0 logo, 1 clock, -1 no (valid) file */
+static int
+PictureFile(const char *path)
+{
+    char  word[16];
+    FILE *fp = fopen(path, "r");
+    int   r = -1;
+
+    if (!fp)
+        return -1;
+    if (fscanf(fp, "%15s", word) == 1)
+        r = strcmp(word, "clock") == 0 ? 1 : strcmp(word, "logo") == 0 ? 0
+                                                                     : -1;
+    fclose(fp);
+    return r;
+}
+
+static int
+PictureRead(void)
+{
+    char path[1100];
+    int  r;
+
+    snprintf(path, sizeof(path), "%s/.dt/login-picture", style.home);
+    if ((r = PictureFile(path)) < 0)
+        r = PictureFile(CDE_CONFIGURATION_TOP "/config/login-picture");
+    return r < 0 ? 0 : r;
+}
+
+static const char *
+PictureName(int i)
+{
+    return i == 1 ? MSG(341, "a clock") : MSG(342, "the logo");
+}
+
+static const char *
+PictureLabel(void)
+{
+    return PictureName(PictureRead());
+}
+
+static void
+PictureSystemDone(int rc, char *output, XtPointer data)
+{
+    int i = picPending < 0 ? 0 : picPending;
+
+    picPending = -1;
+    if (rc == 0)
+    {
+        InfoDialog(MSG(343, "Shown on the lock screen, and on the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    {
+        char msg[600];
+
+        snprintf(msg, sizeof(msg), "%s\n\n    sudo %s/bin/dtbranding "
+                 "--system-picture %s",
+                 MSG(344, "Shown on the lock screen.  The login screen "
+                          "keeps its picture; to change it as well, run:"),
+                 CDE_INSTALLATION_TOP, picValues[i]);
+        InfoDialog(msg, style.shell, False);
+    }
+}
+
+static void
+PictureChosen(const char *choice, XtPointer data)
+{
+    char  path[1100];
+    FILE *fp;
+    int   i, sys;
+
+    for (i = 0; i < 2; i++)
+        if (strcmp(choice, picItem[i]) == 0)
+            break;
+    if (i == 2 || picPending >= 0)
+        return;
+    snprintf(path, sizeof(path), "%s/.dt", style.home);
+    (void) mkdir(path, 0755);
+    snprintf(path, sizeof(path), "%s/.dt/login-picture", style.home);
+    if ((fp = fopen(path, "w")) == NULL ||
+        fprintf(fp, "%s\n", picValues[i]) < 0 || fclose(fp) != 0)
+    {
+        ErrDialog(MSG(134, "The setting could not be changed."), style.shell);
+        return;
+    }
+    if (sesPanel)
+        SesRefresh(sesPanel);
+
+    /* the login screen: the system's choice, changed as root */
+    sys = PictureFile(CDE_CONFIGURATION_TOP "/config/login-picture");
+    if ((sys < 0 ? 0 : sys) == i)
+    {
+        InfoDialog(MSG(343, "Shown on the lock screen, and on the login "
+                            "screen."), style.shell, False);
+        return;
+    }
+    picPending = i;
+    if (SysCmdHave("pkexec"))
+    {
+        char *argv[5];
+
+        argv[0] = "pkexec";
+        argv[1] = CDE_INSTALLATION_TOP "/bin/dtbranding";
+        argv[2] = "--system-picture";
+        argv[3] = (char *) picValues[i];
+        argv[4] = NULL;
+        if (SysCmdRun(argv, NULL, 300, PictureSystemDone, NULL))
+            return;
+    }
+    PictureSystemDone(1, NULL, NULL);
+}
+
+static void
+PictureChoose(void)
+{
+    char *items[2];
+    int   i;
+
+    for (i = 0; i < 2; i++)
+    {
+        snprintf(picItem[i], sizeof(picItem[i]), "%s",
+                 i == 1 ? MSG(345, "A square analog clock")
+                        : MSG(346, "The logo"));
+        items[i] = picItem[i];
+    }
+    Choose(MSG(340, "Login and lock screen picture"),
+           MSG(347, "The picture beside the password on the login and "
+                    "lock screens:"),
+           items, 2, PictureChosen, NULL);
+}
+
 /* ---- Session > Startup logo --------------------------------------- */
 
 /* The startup screen's logo: the desktop's (Name and logo), or an image

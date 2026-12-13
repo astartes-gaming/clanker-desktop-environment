@@ -62,6 +62,7 @@
 #include	<Xm/Label.h>
 #include    <Dt/IconFile.h>
 #include    <Dt/Icon.h>
+#include    <Dt/ClockFaceP.h>
 
 #include	"vg.h"
 #include	"vglogo.h"	/* pixmap and bitmap for default Login logo   */
@@ -108,6 +109,8 @@ static	XtResource logoResources[] = {
  *
  *  Widgets: logo, logo_pixmap
  ***************************************************************************/
+
+Boolean logo_is_clock = False;	/* logo_pixmap is the clock */
 
 void 
 MakeLogo( void )
@@ -211,6 +214,27 @@ MakeLogo( void )
 	logoFile = NULL;
     }
 
+
+    /*
+     *  The square analog clock instead, when the system chose it
+     *  (Settings > Session > "Login and lock picture", or
+     *  "dtbranding --system-picture clock").
+     */
+
+    if (_DtClockFaceChosen(CDE_CONFIGURATION_TOP "/config/login-picture"))
+    {
+        i = 0;
+        XtSetArg(argt[i], XmNwidth, 225); i++;
+        XtSetArg(argt[i], XmNheight, 225); i++;
+        XtSetArg(argt[i], XmNtraversalOn, False); i++;
+        logo_pixmap = _DtCreateClockFace(logo1, "logo_pixmap", argt, i);
+        logo_is_clock = True;
+        XtManageChild(logo_pixmap);
+        XtSetArg(argt[0], XmNheight,  245);
+        XtSetArg(argt[1], XmNwidth,   245);
+        XtSetValues(logo1, argt, 2);
+        return;
+    }
 
     /*
      *  create the logo control...

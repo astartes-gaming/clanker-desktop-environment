@@ -78,6 +78,9 @@
 #include <Dt/DtP.h>
 #include <Dt/SessionM.h>
 #include <Dt/Icon.h>
+#include <Dt/ClockFaceP.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <Dt/MsgLog.h>
 #include <Dt/Lock.h>
 #include <Tt/tttk.h>
@@ -147,6 +150,36 @@ static Boolean saveTimeout;
 
 
 
+/*
+ * The lock screen's picture: the logo, or the square analog clock when
+ * chosen in Settings > Session ("Login and lock picture": the user's
+ * ~/.dt/login-picture, else the system's, as on the login screen).
+ */
+static Widget
+LockPicture(Widget parent, ArgList logoArgs, Cardinal nLogoArgs)
+{
+    char   *home = getenv("HOME");
+    char    file[1024];
+    Boolean clock;
+    Arg     a[3];
+
+    file[0] = '\0';
+    if (home && *home)
+        snprintf(file, sizeof(file), "%s/.dt/login-picture", home);
+    if (file[0] && access(file, R_OK) == 0)
+        clock = _DtClockFaceChosen(file);
+    else
+        clock = _DtClockFaceChosen(CDE_CONFIGURATION_TOP
+                                   "/config/login-picture");
+    if (!clock)
+        return _DtCreateIcon(parent, "lockLabelPixmap", logoArgs, nLogoArgs);
+
+    XtSetArg(a[0], XmNwidth, 239);	/* the size of Dtlogo */
+    XtSetArg(a[1], XmNheight, 239);
+    XtSetArg(a[2], XmNtraversalOn, False);
+    return _DtCreateClockFace(parent, "lockLabelPixmap", a, 3);
+}
+
 /*************************************<->*************************************
  *
  *  CreateLockDialog ()
@@ -228,7 +261,7 @@ CreateLockDialog( void )
 	XtSetArg(uiArgs[i], XmNstring, NULL); i++;
 	XtSetArg(uiArgs[i], XmNshadowThickness, 0); i++;
 	XtSetArg(uiArgs[i], XmNtraversalOn, False); i++;
-	loginPic = _DtCreateIcon(picFrame, "lockLabelPixmap", uiArgs, i);
+	loginPic = LockPicture(picFrame, uiArgs, i);
 
     i = 0;
     XtSetArg(uiArgs[i], XmNshadowType, XmSHADOW_OUT); i++;
@@ -857,7 +890,7 @@ CreateLockDialogWithCover(
     XtSetArg(uiArgs[i], XmNstring, NULL); i++;
     XtSetArg(uiArgs[i], XmNshadowThickness, 0); i++;
     XtSetArg(uiArgs[i], XmNtraversalOn, False); i++;
-    loginPic = _DtCreateIcon(picFrame, "lockLabelPixmap", uiArgs, i);
+    loginPic = LockPicture(picFrame, uiArgs, i);
 
     i = 0;
     XtSetArg(uiArgs[i], XmNshadowType, XmSHADOW_OUT); i++;
