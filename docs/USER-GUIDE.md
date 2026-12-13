@@ -127,6 +127,15 @@ The same from a terminal:
 Only the name and logo change; programs, folders and settings stay
 the same either way.
 
+### Your own startup logo
+
+Settings > Session > **Startup logo** > *Your own image...* puts a
+picture of yours on the startup screen (PNG, XPM or JPEG, up to 256 by
+256 pixels). Settings keeps a copy as `~/.dt/startup-logo.png` (or
+`.xpm`, `.jpg`), so the original can move. *The desktop's* goes back
+to the CLDE or CDE logo. It is yours only: the login screen and other
+users keep theirs.
+
 ## The Front Panel
 
 | Part | What it does |

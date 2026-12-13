@@ -894,6 +894,8 @@ static const char *PasswordsLabel(void);
 static void PasswordsChoose(void);
 static const char *BrandingLabel(void);
 static void BrandingChoose(void);
+static const char *LogoLabel(void);
+static void LogoChoose(void);
 /* PanelApps.c */
 static Boolean PaForget(const char *control);
 static Boolean PanelAppsUpdate(void);
@@ -2967,6 +2969,7 @@ static const SesOption sesOptions[] = {
 #define SES_GAMES (SES_NOPTIONS + 4)	/* games in gamescope, if installed */
 #define SES_PASSWORDS (SES_NOPTIONS + 5)	/* Chromium's saved logins */
 #define SES_BRANDING (SES_NOPTIONS + 6)	/* CLDE or classic CDE look */
+#define SES_LOGO (SES_NOPTIONS + 7)	/* the startup screen's logo */
 
 /* The list shows some rows only sometimes (laptop options, games), so
  * each row remembers which setting it is. */
@@ -3555,6 +3558,9 @@ SesRefresh(Panel *p)
     snprintf(label, sizeof(label), "%s: %s", MSG(321, "Name and logo"),
              BrandingLabel());
     SesAddRow(p, label, "branding", SES_BRANDING);
+    snprintf(label, sizeof(label), "%s: %s", MSG(338, "Startup logo"),
+             LogoLabel());
+    SesAddRow(p, label, "startup-logo", SES_LOGO);
     PanelSeparatorsDone(p);
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(85,
@@ -3584,6 +3590,11 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     if (row == SES_PASSWORDS)
     {
         PasswordsChoose();
+        return;
+    }
+    if (row == SES_LOGO)
+    {
+        LogoChoose();
         return;
     }
     if (row == SES_BRANDING)
@@ -3676,7 +3687,7 @@ popup_sessionBB(Widget shell)
                                MSG(70, "Settings - Session"), NULL);
         sesPanel->refresh = SesRefresh;
         XtVaSetValues(sesPanel->list,
-                      XmNvisibleItemCount, SES_NOPTIONS + 5, NULL);
+                      XmNvisibleItemCount, SES_NOPTIONS + 11, NULL);
         PanelButton(sesPanel, MSG(87, "Change"), SesToggleCB);
         XtAddCallback(sesPanel->list, XmNdefaultActionCallback, SesToggleCB,
                       (XtPointer) sesPanel);

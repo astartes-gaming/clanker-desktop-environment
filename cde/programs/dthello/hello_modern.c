@@ -17,6 +17,7 @@
  */
 
 #include <stdio.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 #include <X11/Xlib.h>
@@ -70,6 +71,28 @@ ClassicBranding(void)
     if (classic == -1)
         classic = BrandingFile(CDE_CONFIGURATION_TOP "/config/branding");
     return classic == 1;
+}
+
+/* ~/.dt/startup-logo.png (.xpm, .jpg), if there is one: a copy that
+ * Settings > Session > Startup logo makes of the image chosen. */
+static char *
+UserLogo(void)
+{
+    static const char *const exts[] = { "png", "xpm", "jpg", NULL };
+    const char *home = getenv("HOME");
+    char  path[1024];
+    struct stat st;
+    int   i;
+
+    if (!home || !*home)
+        return NULL;
+    for (i = 0; exts[i]; i++)
+    {
+        snprintf(path, sizeof(path), "%s/.dt/startup-logo.%s", home, exts[i]);
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0)
+            return XtNewString(path);
+    }
+    return NULL;
 }
 
 extern Display       *dpy;
@@ -280,11 +303,15 @@ ModernSplashInit(XtAppContext appContext, const char *titleText,
     if (!smallFont)
         smallFont = fontset;
 
-    /* The login screen's logo, if the display is tall enough for it. */
+    /* The user's own logo (Settings > Session > Startup logo), else
+     * the login screen's, if the display is tall enough for it. */
     if (displayHeight >= 600)
     {
-        char *name = _DtGetIconFileName(scr,
-            ClassicBranding() ? "DtlogoCDE" : "Dtlogo", NULL, NULL, 0);
+        char *name = UserLogo();
+
+        if (!name)
+            name = _DtGetIconFileName(scr,
+                ClassicBranding() ? "DtlogoCDE" : "Dtlogo", NULL, NULL, 0);
 
         if (name)
         {
