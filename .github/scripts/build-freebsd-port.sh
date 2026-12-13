@@ -38,6 +38,12 @@ test "$archive_commit" = "$1"
 git clone --quiet --depth 1 --single-branch --branch main \
     https://git.FreeBSD.org/ports.git /usr/ports
 cd /usr/ports/x11/cde-devel
+# This fork's DtWidget reads PNG icons with libpng; the stock port does
+# not declare it yet, so stage-qa would reject the package.
+grep -q 'graphics/png' Makefile ||
+    sed -i '' 's|^\.include <bsd\.port\.mk>|LIB_DEPENDS+=\tlibpng16.so:graphics/png\
+&|' Makefile
+grep -q 'graphics/png' Makefile
 {
     printf 'FreeBSD ports commit: %s\n' "$(git rev-parse HEAD)"
     for var in PKGORIGIN PKGNAME GH_TAGNAME WRKSRC_SUBDIR CONFIGURE_ARGS MAKE_JOBS_UNSAFE; do

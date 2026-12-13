@@ -74,7 +74,20 @@ dist_configs_DATA = Xaccess Xconfig Xservers
 dist_configs_SCRIPTS = sys.dtprofile Xfailsafe Xreset Xsetup Xstartup
 
 xsessdir=$(CDE_DATA_TOP)/config/Xsession.d
-dist_xsess_SCRIPTS = 0060.dtsysenv 0065.dtscale 0070.dtmodern
+dist_xsess_SCRIPTS = 0060.dtsysenv
+xsess_SCRIPTS = 0065.dtscale 0070.dtmodern
+EXTRA_DIST = 0065.dtscale.in 0070.dtmodern.in
+CLEANFILES += 0065.dtscale 0070.dtmodern
+
+# Xsession sources these, but they name the ksh configure found (FreeBSD
+# and the other BSDs have no /bin/ksh), for anyone who runs one directly.
+0065.dtscale: 0065.dtscale.in Makefile
+	sed '1s|^#!/bin/ksh$$|#!$(KSH)|' $(srcdir)/0065.dtscale.in > $@.tmp
+	mv -f $@.tmp $@
+
+0070.dtmodern: 0070.dtmodern.in Makefile
+	sed '1s|^#!/bin/ksh$$|#!$(KSH)|' $(srcdir)/0070.dtmodern.in > $@.tmp
+	mv -f $@.tmp $@
 
 dist_bin_SCRIPTS = Xsession
 
