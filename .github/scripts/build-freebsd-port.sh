@@ -108,6 +108,9 @@ if ! make check-plist > "$logs/check-plist.txt" 2>&1; then
         tee "$logs/plist-added.txt" >> "$plist"
     printf 'Added %s files this fork installs to the port plist (plist-added.txt)\n' \
         "$(wc -l < "$logs/plist-added.txt" | tr -d ' ')" | tee -a "$logs/port.txt"
+    # check-plist reads the packing list generated during stage (TMPPLIST);
+    # generate it again from the extended plist.
+    make generate-plist
     make check-plist
 fi
 make stage-qa
