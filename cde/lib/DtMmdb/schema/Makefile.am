@@ -22,6 +22,13 @@ sheet.C: sheet.yy
 token.C: token.ll
 	$(LEX) $(AM_LFLAGS) -P schema -o $@ $<
 
+# token.ll includes sheet.tab.h, which bison writes beside sheet.C:
+# build it first so that make -jN never compiles the scanner too early.
+BUILT_SOURCES = sheet.tab.h
+
+sheet.tab.h: sheet.C
+	@test -f $@ || { rm -f sheet.C; $(MAKE) $(AM_MAKEFLAGS) sheet.C; }
+
 EXTRA_DIST = \
     sheet.yy \
     token.ll
