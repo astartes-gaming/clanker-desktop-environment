@@ -90,11 +90,9 @@ are `driver.sh smoke` and CI's per-OS package builds in `.github/workflows/`.
 
 ## Gotchas
 
-- **dtterm garbles its output under UTF-8 locales** (`C.UTF-8`,
-  `en_US.UTF-8`) in a fresh home: every character of program output is
-  followed by three blank boxes, while typed input echoes normally. The
-  installed build does it too. The driver therefore defaults to `LANG=C`;
-  set `CLDE_LANG=C.UTF-8` to reproduce the bug.
+- The driver defaults to `LANG=C`; set `CLDE_LANG=C.UTF-8` to test a
+  UTF-8 locale. With dtterm's default 8-bit font, characters outside
+  Latin-1 show as `?` there.
 - Motif programs set no `_NET_WM_PID`, so find windows by WM_CLASS
   (`Dtterm`, `Dtpad`, `Dtfile`, `Dtcalc`, `Dtstyle`, `Dticon`, `Dtcm`,
   `Dthelpview`), not by pid.

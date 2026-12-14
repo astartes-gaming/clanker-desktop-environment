@@ -27,11 +27,39 @@
  * (c) Copyright 1993, 1994 Novell, Inc.                                *
  */
 
+#include <limits.h>
+#include <stdlib.h>
+#include <wchar.h>
 #include "TermHeader.h"
 #include "TermPrimP.h"
 #include "TermPrimDebug.h"
 #include "TermPrimRenderP.h"
 #include "TermPrimRenderFont.h"
+
+/* The font's code for each wide character: its Unicode value when
+ * wchar_t holds Unicode and the font covers it (an iso10646-1 font, or
+ * an 8-bit one for U+0000..U+00FF); otherwise the locale's single-byte
+ * code, or '?'.
+ */
+static void
+WcToChar2b(XFontStruct *fs, const wchar_t *wcs, int len, XChar2b *out)
+{
+    int i;
+    unsigned long top = fs->max_byte1 ? 0xffffUL : 0xffUL;
+
+    for (i = 0; i < len; i++) {
+	unsigned long code = (unsigned long) wcs[i];
+#ifndef __STDC_ISO_10646__
+	char mb[MB_LEN_MAX];
+
+	code = (wctomb(mb, wcs[i]) == 1) ? (unsigned char) mb[0] : '?';
+#endif
+	if (code > top)
+	    code = '?';
+	out[i].byte1 = (unsigned char) (code >> 8);
+	out[i].byte2 = (unsigned char) (code & 0xff);
+    }
+}
 
 static void
 FontRenderFunction(
@@ -108,6 +136,26 @@ FontRenderFunction(
 	(void) shortSleep(100000);
     }
 			
+    if (tpd->mbCurMax > 1) {
+	/* In a multibyte locale the buffer holds wchar_t, not bytes
+	 * (see _DtTermPrimInsertText): draw it with the 16-bit calls,
+	 * which take 8-bit fonts (byte1 0) and ISO 10646 fonts alike.
+	 * Drawn as bytes, each character came out followed by three
+	 * empty cells.
+	 */
+	XChar2b local[128];
+	XChar2b *c2b = len <= 128 ? local :
+		(XChar2b *) XtMalloc(len * sizeof(XChar2b));
+
+	WcToChar2b(fontStruct, (wchar_t *) string, len, c2b);
+	(void) XDrawImageString16(XtDisplay(w), XtWindow(w),
+		tpd->renderGC.gc, x, y + fontStruct->ascent, c2b, len);
+	if (TermIS_OVERSTRIKE(flags))
+	    (void) XDrawString16(XtDisplay(w), XtWindow(w),
+		    tpd->renderGC.gc, x + 1, y + fontStruct->ascent, c2b, len);
+	if (c2b != local)
+	    XtFree((char *) c2b);
+    } else {
     (void) XDrawImageString(XtDisplay(w),	/* Display		*/
 	    XtWindow(w),			/* Drawable		*/
 	    tpd->renderGC.gc,			/* GC			*/
@@ -125,6 +173,8 @@ FontRenderFunction(
 		y + fontStruct->ascent,		/* y			*/
 		(char *) string,		/* string		*/
 		len);				/* length		*/
+    }
+
     }
 
     /* handle the underline enhancement... */
