@@ -280,6 +280,7 @@ _tt_service_rpc(svc_req *rqstp, SVCXPRT *transp)
 				       &req_auth_gidlen,
 				       req_auth_gids)) {
 			svcerr_auth(transp, AUTH_BADCRED);
+			return;		// Clanker: was missing
 		}
 #else 		
 		Hack_getucred hack_getucred_p;
@@ -291,6 +292,7 @@ _tt_service_rpc(svc_req *rqstp, SVCXPRT *transp)
 					 &req_auth_gidlen,
 					 req_auth_gids)) {
 			svcerr_auth(transp, AUTH_BADCRED);
+			return;		// Clanker: was missing
 		}
 #endif			/* OPT_BUG_SUNOS_5 */
 			
@@ -300,8 +302,12 @@ _tt_service_rpc(svc_req *rqstp, SVCXPRT *transp)
 		if (req_auth_uid == geteuid() &&
 		    req_auth_gid == getegid()) {
 						
-			break;	// else fall through to svcerr_weakauth
+			break;
 		}
+		// Clanker: the wrong user; don't fall into the
+		// default (cookie) case and serve the request
+		svcerr_weakauth(transp);
+		return;
 #endif				/* OPT_SECURE_RPC */
 	    default:
 		if (session_auth == _TT_AUTH_ICEAUTH) {

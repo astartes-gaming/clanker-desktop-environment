@@ -229,33 +229,49 @@ xdr(XDR *xdrs)
 }
 
 
+// Clanker: largest string accepted from the wire (16 MB)
+#define TT_XDR_STRING_MAX (1 << 24)
+
 bool_t _Tt_string_buf::
 xdr_1(XDR *xdrs)
 {
 	char	*sp;
 	u_int	u_length;
+	int	nlength = length;	// Clanker: decode into a local
 
-	if (xdr_int(xdrs, &length)) {
-		if (length > 0) {
+	if (xdr_int(xdrs, &nlength)) {
+		if (xdrs->x_op == XDR_DECODE &&
+		    (nlength < 0 || nlength > TT_XDR_STRING_MAX))
+			return 0;	// from the peer; don't trust it
+		if (nlength > 0) {
 			if (xdrs->x_op == XDR_DECODE) {
-				sp =  (char *)malloc(length + 1);
+				sp =  (char *)malloc(nlength + 1);
+				if (sp == (char *)0)
+					return 0;
+				u_length = nlength;
 			} else {
 				sp = content;
-				u_length = length;
+				u_length = nlength;
 			}
-			if (xdr_bytes(xdrs, &sp, &u_length, length)) {
+			if (xdr_bytes(xdrs, &sp, &u_length, nlength) &&
+			    (xdrs->x_op != XDR_DECODE ||
+			     u_length <= (u_int)nlength)) {
 				if (xdrs->x_op == XDR_DECODE) {
 					if (content != (char *)0) {
 						(void)free((MALLOCTYPE *)content);
 					}
 					content = sp;
-					content[length] = '\0';
+					content[u_length] = '\0';
+					length = u_length;
 				}
 			} else {
 				// couldn't xdr content field
+				if (xdrs->x_op == XDR_DECODE)
+					free((MALLOCTYPE *)sp);
 				return 0;
 			}
-		}
+		} else if (xdrs->x_op == XDR_DECODE)
+			length = nlength;
 		return 1;
 	} else {
 		// couldn't xdr length field
@@ -274,9 +290,14 @@ xdr_2(XDR *xdrs)
 
 	if (xdr_int(xdrs, &len)) {
 		// if a regular string...
+		if (xdrs->x_op == XDR_DECODE &&
+		    (len < -1 || len > TT_XDR_STRING_MAX))
+			return 0;	// Clanker: from the peer; don't trust it
 		if (len > 0) {
 			if (xdrs->x_op == XDR_DECODE) {
 				sp = (char *)malloc(len + 1);
+				if (sp == (char *)0)
+					return 0;
 			} else {
 				sp = content;
 			}
@@ -292,6 +313,8 @@ xdr_2(XDR *xdrs)
 				}
 			} else {
 				// couldn't xdr content field
+				if (xdrs->x_op == XDR_DECODE)
+					free((MALLOCTYPE *)sp);
 				return 0;
 			}
 		}
@@ -492,7 +515,12 @@ _Tt_string _Tt_string::
 mid(int o, int l) const
 {
 	ASSERT(o>=0 && l>=0,"Invalid argument");
-	if (o+l>len()) {
+	// Clanker: clamp at run time too (callers pass offsets parsed from
+	// network file names), without o+l overflowing
+	if (o < 0) o = 0;
+	if (o > len()) o = len();
+	if (l < 0) l = 0;
+	if (l > len() - o) {
 		l = len() - o;
 	}
 
