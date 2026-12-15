@@ -97,8 +97,16 @@ arpaPhrase(const char * name)
     biggest = biggest < distance ? distance : biggest;
     biggest += 2; /* Just in case. */
 
+    /* Clanker: every blank also starts a new slot below (and the list
+       is NULL-terminated), not just every comma: "a@x, b@y" wrote past
+       the end of this array.  Count both. */
+    for (comma = name; *comma; comma++) {
+	if (*comma == ' ' || *comma == '\t' || *comma == '\n')
+	    n_addrs += 1;
+    }
+
     cur_addr = 0;
-    addrs = (char **)malloc((n_addrs + 1) * sizeof(char *));
+    addrs = (char **)malloc((n_addrs + 2) * sizeof(char *));
 
     cp2 = (char *)malloc(biggest);
     addrs[cur_addr++] = cp2;
@@ -225,7 +233,8 @@ formatMessage(char ** addrs, const char * subject, const char * body)
     int		line;
     char **	to;
     int isAllASCII;
-    char hdr_buf[1024];
+    char *hdr_buf;
+    size_t hdr_size;
     _DtXlateDb db = NULL;
     char plat[_DtPLATFORM_MAX_LEN];
     int execver;
@@ -257,7 +266,20 @@ formatMessage(char ** addrs, const char * subject, const char * body)
        */
     size += 1024;
 
+    /* Clanker: the headers were built in a fixed 1024-byte buffer; an
+       RFC 1522 encoded subject can be ~4x the subject (more with
+       folding), so size them from it.  The headers are also copied
+       into msg. */
+    hdr_size = strlen(subject) * 12 + 2048;
+    size += hdr_size;
+
     msg = (char *)malloc(size);
+    hdr_buf = (char *)malloc(hdr_size);
+    if (msg == NULL || hdr_buf == NULL) {
+	free(msg);
+	free(hdr_buf);
+	return NULL;
+    }
 
     strcpy(msg, "To: ");
     line = 4;
@@ -303,6 +325,16 @@ formatMessage(char ** addrs, const char * subject, const char * body)
 		rfc1522cpy(hdr_buf,subject);	
 		strcat(hdr_buf,"Mime-Version: 1.0\n");
 		isAllASCII= CvtStr((char *)NULL,(void *)body,(unsigned long)body_len,(void**)&NewBuf, &_len, CURRENT_TO_INTERNET);
+		/* the converted body can be longer than the original */
+		if (NewBuf != NULL && _len > (unsigned long) body_len) {
+			char *m = (char *)realloc(msg, size + (_len - body_len) + 1);
+			if (m == NULL) {
+				free(msg);
+				free(hdr_buf);
+				return NULL;
+			}
+			msg = m;
+		}
 
 		enc = getEncodingType(body,body_len,FALSE);
        /*
@@ -350,6 +382,7 @@ formatMessage(char ** addrs, const char * subject, const char * body)
     free(ret_codeset);
     free(ret_lang);
     free(ret_locale);
+    free(hdr_buf);
 
     return(msg);
 }
@@ -369,12 +402,28 @@ deliver(char ** addrs, char * msg)
     }
 
     argv = (char **)malloc((n_addrs + 2) * sizeof(char *));
+    if (argv == NULL)
+	return -1;
     argv[0] = "/usr/lib/sendmail";
 
+    /* Clanker: a recipient starting with '-' would be read by sendmail
+       as an option (e.g. -C file, -O ...); such addresses are dropped.
+       Works with every sendmail (no reliance on "--"). */
+    n_addrs = 0;
     for (cp = 0; addrs[cp]; cp++) {
-	argv[cp + 1] = addrs[cp];
+	const char *a = addrs[cp];
+
+	while (*a == ' ' || *a == '\t')
+	    a++;
+	if (*a == '\0' || *a == '-')
+	    continue;
+	argv[++n_addrs] = (char *)a;
     }
-    argv[cp + 1] = NULL;
+    argv[n_addrs + 1] = NULL;
+    if (n_addrs == 0) {
+	free(argv);
+	return -1;
+    }
 
     if(-1 == pipe(fd)) {
 	fprintf(stderr, "pipe() failed %d '%s'\n", errno, strerror(errno));
@@ -383,25 +432,31 @@ deliver(char ** addrs, char * msg)
 
     c_pid = fork();
     if (c_pid < 0) {
+	close(fd[0]);
+	close(fd[1]);
+	free(argv);
 	return(c_pid);
     }
 
     if (c_pid == 0) { /* The child. */
 	dup2(fd[0], STDIN_FILENO);
+	close(fd[0]);
+	close(fd[1]);	/* else sendmail never sees end of input */
 
 	execvp("/usr/lib/sendmail", (char *const *)argv);
 	_exit(1); /* This had better never happen! */
     }
     else { /* The parent. */
+	close(fd[0]);
 	if(-1 == write(fd[1], msg, strlen(msg))) {
 	    fprintf(stderr, "write() failed %d '%s'\n", errno, strerror(errno));
 	    exit(EXIT_FAILURE);    
 	}
-	close(fd[0]);
 	close(fd[1]);
 
 	waitpid(c_pid, &status, 0);
     }
+    free(argv);
 
     return(status);
 }
@@ -424,7 +479,7 @@ submit_mail(const char * to,
 
     msg = formatMessage(addrs, subject, body);
 
-    status = deliver(addrs, msg);
+    status = msg ? deliver(addrs, msg) : -1;
 
     for (ad = addrs; *ad; ad++) {
 	free(*ad);
