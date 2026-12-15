@@ -106,6 +106,7 @@
  * Global timer value
  */
 static XtIntervalId		timerId, lockTimeId, lockDelayId, cycleId, flash_id;
+static XtPointer		blinkLabel;	/* Clanker: what BlinkCaret blinks */
 
 /*
  * Global grab widget
@@ -1214,6 +1215,7 @@ UnlockDisplay(
     if(flash_id != (XtIntervalId)0)
     {
         XtRemoveTimeOut(flash_id);
+        flash_id = (XtIntervalId)0;
     }
 
     if(pointerGrabbed == True)
@@ -1356,6 +1358,12 @@ TakeDownLogin(
     CheckString(NULL, 0);
     lockDlgVisible = False;
 
+    /* Clanker: no caret to blink while the dialog is hidden */
+    if (flash_id != (XtIntervalId)0) {
+      XtRemoveTimeOut(flash_id);
+      flash_id = (XtIntervalId)0;
+    }
+
     XSync(smGD.display, 0);
   }
 }
@@ -1404,6 +1412,8 @@ PutUpLogin(
       }
     }
     lockDlgVisible = True;
+    if (flash_id == (XtIntervalId)0 && blinkLabel != NULL)
+      flash_id = XtAppAddTimeOut(smGD.appCon, 1000, BlinkCaret, blinkLabel);
   }
 
   if (timeout == True)
@@ -1520,28 +1530,22 @@ BlinkCaret(XtPointer    ptr,
                   XtIntervalId  *invId)
 {
 static int flag = 1;
-XmString tmpString;
+static XmString caretOff, caretOn;	/* Clanker: built once */
 int i;
  
  /*
   * Blink cursor to show the focus ..
   */
-  if(flag){
-     tmpString = XmStringCreateLocalized (" " );
-     i = 0;
-     XtSetArg(uiArgs[i], XmNlabelString,     tmpString); i++;
-     XtSetValues(ptr, uiArgs, i);
-     flag = 0;
+  if (caretOff == NULL) {
+     caretOff = XmStringCreateLocalized (" ");
+     caretOn = XmStringCreateLocalized ("|");
   }
-  else{
-     tmpString = XmStringCreateLocalized ("|");
-     i = 0;
-     XtSetArg(uiArgs[i], XmNlabelString,     tmpString); i++;
-     XtSetValues(ptr, uiArgs, i);
-     flag = 1;
-  }
- 
-  XmStringFree(tmpString);
+  blinkLabel = ptr;
+  i = 0;
+  XtSetArg(uiArgs[i], XmNlabelString, flag ? caretOff : caretOn); i++;
+  XtSetValues(ptr, uiArgs, i);
+  flag = !flag;
+
   flash_id = XtAppAddTimeOut(smGD.appCon, 1000,
                             BlinkCaret, ptr);
 }
@@ -1605,6 +1609,28 @@ CycleSaver(XtPointer	ptr,
  *  --------
  * 
  *************************************<->***********************************/
+#if !defined(HAS_PAM_LIBRARY) && !defined(SIA)
+#if !defined(__linux__)
+extern char *crypt();
+#endif
+/*
+ * Clanker: crypt() returns NULL for a hash it can't handle (and on some
+ * systems for '!' or '*' locked entries); strcmp on that crashed the
+ * session.  Locked and empty hashes never match.
+ */
+static int
+pw_match(const char *pw, const char *hash)
+{
+    char *c;
+
+    if (pw == NULL || hash == NULL || *hash == '\0' ||
+        *hash == '!' || *hash == '*')
+        return 0;
+    c = crypt(pw, hash);
+    return c != NULL && strcmp(c, hash) == 0;
+}
+#endif
+
 static Boolean 
 localAuthenticate(
         char *name,
@@ -1759,13 +1785,13 @@ localAuthenticate(
       * Check password.
       */
 
-      if (sp != NULL && !strcmp(sp->sp_pwdp, crypt(passwd,sp->sp_pwdp)))
+      if (sp != NULL && pw_match(passwd, sp->sp_pwdp))
 	{			/* a shadow match */
 	  rc = True;
 	  done = True;
 	}
       else if (pwent != NULL && 
-	       !strcmp(pwent->pw_passwd, crypt(passwd, pwent->pw_passwd)))
+	       pw_match(passwd, pwent->pw_passwd))
 	{			/* passwd match */
 	  rc = True;
           done = True;
@@ -1886,9 +1912,9 @@ localAuthenticate(
       * Check password.
       */
 #ifdef SVR4
-      if (strcmp(crypt(passwd,sp->sp_pwdp),sp->sp_pwdp) != 0)
+      if (!pw_match(passwd, sp->sp_pwdp))
 #else
-      if (strcmp(pwent->pw_passwd, crypt(passwd, pwent->pw_passwd)) != 0)
+      if (!pw_match(passwd, pwent->pw_passwd))
 #endif
       {
        /*

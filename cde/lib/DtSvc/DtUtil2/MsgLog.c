@@ -143,14 +143,22 @@ static char * get_file_name (
 {
 	char		*file;
 	va_list		args;
+	int		n;
 
 	file = malloc(MAXPATHLEN+1);
 	if (! file) return NULL;
 
 	Va_start (args, format);
 
-	(void) vsprintf (file, format, args);
+	/* Clanker: $HOME can be any length.  Old libcs return -1 on
+	 * truncation, so both cases mean "no file". */
+	n = vsnprintf (file, MAXPATHLEN+1, format, args);
 	va_end (args);
+	if (n < 0 || n > MAXPATHLEN) {
+	    free(file);
+	    *fp = NULL;
+	    return (NULL);
+	}
 
 	if ((*fp = fopen (file, type)) == NULL)
         {
@@ -194,7 +202,9 @@ static char * check_possible_files (
 	_Xgetpwparams	pwd_buf;
 	struct passwd	* pwd_ret;
 
-	if ((file = get_file_name (type,
+	*fp = NULL;
+	if (getenv("HOME") != NULL &&
+	    (file = get_file_name (type,
 				   fp,
 				   "%s/%s/%s",
 				   getenv("HOME"),
