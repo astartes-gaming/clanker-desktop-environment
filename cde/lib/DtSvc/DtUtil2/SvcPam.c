@@ -131,6 +131,16 @@ int _DtSvcPamAuthenticate(const char *service_name, const char *user,
 }
 
 /*
+ * Clanker: account management (expired or locked accounts, pam_access,
+ * pam_nologin...) for the handle _DtSvcPamAuthenticate set up.  Login
+ * only: the screen lock does not call it.
+ */
+int _DtSvcPamAcctMgmt(void)
+{
+    return pamh ? pam_acct_mgmt(pamh, 0) : PAM_SYSTEM_ERR;
+}
+
+/*
  * Screen locking does not need to retain a PAM session or credentials.
  * Start and end a separate transaction for every password attempt.
  */

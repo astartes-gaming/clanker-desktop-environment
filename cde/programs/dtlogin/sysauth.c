@@ -219,6 +219,17 @@ Authenticate( struct display *d, char *name, char *passwd, char **msg )
 #else
     status = _DtSvcPamAuthenticate(progName, name, d->name, passwd);
 #endif
+    /* Clanker: a right password is not enough; the account must be
+     * allowed to log in now (expiry, pam_access, pam_nologin...) */
+    if (status == PAM_SUCCESS) {
+#ifdef PAM
+        status = PamAcctMgmt();
+#else
+        status = _DtSvcPamAcctMgmt();
+#endif
+        if (status != PAM_SUCCESS && status != PAM_NEW_AUTHTOK_REQD)
+            return(VF_INVALID);
+    }
 
     switch(status) {
         case PAM_SUCCESS:
