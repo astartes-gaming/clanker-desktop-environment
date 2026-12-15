@@ -40,6 +40,10 @@ _dtm_have() { type "$1" >/dev/null 2>&1; }
 # 1. Identify the desktop, as freedesktop.org specs and portals expect.
 #
 : ${XDG_CURRENT_DESKTOP:=CDE}
+# the desktop's own name, for CDE's application menu (step 1a'' may
+# add KDE to XDG_CURRENT_DESKTOP for other programs)
+: ${DT_DESKTOP:=$XDG_CURRENT_DESKTOP}
+export DT_DESKTOP
 : ${XDG_SESSION_DESKTOP:=CDE}
 : ${DESKTOP_SESSION:=cde}
 : ${XDG_SESSION_TYPE:=x11}
@@ -95,13 +99,9 @@ fi
 #     - Konsole, Dolphin, Kate... use KDE's settings, file dialogs and
 #       theme plugin, and "Open with" finds the installed applications
 #       (the plasma- menu, and the KDE service cache rebuilt for it);
-#     - Chromium and Electron programs (browsers, Claude, VS Code...)
-#       keep their saved logins in KWallet as they do in Plasma, not in
-#       a fixed-key file that Plasma cannot read (signing in again on
-#       every change of desktop);
 #     - xdg-open opens files with kde-open.
-#     XDG_CURRENT_DESKTOP stays CDE, so the application menu and XDG
-#     autostart still follow OnlyShowIn=CDE.  DT_NO_KDE=1 turns it off.
+#     The application menu and XDG autostart still follow OnlyShowIn=CDE.
+#     (Chromium's saved logins: step 1a''.)  DT_NO_KDE=1 turns it off.
 #
 if [ -z "$DT_NO_KDE" ] && [ -z "$KDE_FULL_SESSION" ]; then
   _dtm_kde=
@@ -135,6 +135,50 @@ if [ -z "$DT_NO_KDE" ] && [ -z "$KDE_FULL_SESSION" ]; then
   fi
   unset _dtm_kde _dtm_d _dtm_b
 fi
+
+#
+# 1a''. Saved logins of Chromium and Electron programs (browsers,
+#     Claude, VS Code, Discord...), Settings > Session > Passwords
+#     (~/.dt/password-store: kwallet, gnome; none is Automatic: KWallet
+#     when KDE's is installed, else GNOME Keyring).  They choose the
+#     store from the desktop's name alone (KDE_FULL_SESSION gives the
+#     KDE 4 wallet, which KDE 5 and 6 no longer run), and without one
+#     they keep logins with a fixed key in a file the other desktops
+#     cannot read: signed out on every change of desktop.
+#     - KWallet: "KDE" after "CDE" in XDG_CURRENT_DESKTOP, with
+#       KDE_SESSION_VERSION, as in Plasma.  CDE's autostart and menu
+#       go by CDE alone (dtsession, DT_DESKTOP), and the portals by
+#       CDE-portals.conf, the first name.
+#     - GNOME Keyring: GNOME_DESKTOP_SESSION_ID, which Chromium reads
+#       before KDE_FULL_SESSION.
+#
+_dtm_ps=`head -n 1 "$HOME/.dt/password-store" 2>/dev/null | tr -cd 'a-z'`
+case $_dtm_ps in
+  kwallet|gnome) ;;
+  *) if _dtm_have kwalletd6 || _dtm_have kwalletd5; then _dtm_ps=kwallet
+     elif _dtm_have gnome-keyring-daemon; then _dtm_ps=gnome
+     else _dtm_ps=
+     fi ;;
+esac
+case $_dtm_ps in
+  kwallet)
+    _dtm_v=
+    if _dtm_have kwalletd6; then _dtm_v=6
+    elif _dtm_have kwalletd5; then _dtm_v=5
+    fi
+    if [ -n "$_dtm_v" ]; then
+      case ":$XDG_CURRENT_DESKTOP:" in
+        *:KDE:*) ;;
+        *) XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP:KDE" ;;
+      esac
+      : ${KDE_SESSION_VERSION:=$_dtm_v}
+      export XDG_CURRENT_DESKTOP KDE_SESSION_VERSION
+    fi ;;
+  gnome)
+    : ${GNOME_DESKTOP_SESSION_ID:=this-is-deprecated}
+    export GNOME_DESKTOP_SESSION_ID ;;
+esac
+unset _dtm_ps _dtm_v
 
 #
 # 1a'. Settings > Session > Applications chosen with an older version:
@@ -187,6 +231,35 @@ esac
 # 2. GTK/Qt theming written by Style Manager > Color
 #    ("Apply colors to GTK and Qt applications").
 #
+# On unless chosen off: a home that never chose (no env, no "off"
+# written by Settings, and no CDE theme from an earlier choice) starts
+# with it on.  dtstyle -theme, run by dtsession, then writes the theme
+# files in the session's palette and this file again in full.
+if [ ! -f "$HOME/.dt/theming/env" ] && [ ! -f "$HOME/.dt/theming/off" ] &&
+   [ ! -d "$HOME/.themes/CDE" ] && mkdir -p "$HOME/.dt/theming" 2>/dev/null
+then
+  cat > "$HOME/.dt/theming/env.$$" <<'_DTM_ENV_'
+# Written at the first login (0070.dtmodern); dtstyle rewrites it.
+# To turn this off, untick "Apply colors to GTK and Qt applications"
+# in Settings > Color.
+if ! "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null; then
+  GTK_THEME=CDE; export GTK_THEME
+fi
+GTK2_RC_FILES="$HOME/.themes/CDE/gtk-2.0/gtkrc"
+GTK_OVERLAY_SCROLLING=0
+export GTK2_RC_FILES GTK_OVERLAY_SCROLLING
+if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
+  if type qt5ct >/dev/null 2>&1; then
+    QT_QPA_PLATFORMTHEME=qt5ct; export QT_QPA_PLATFORMTHEME
+  elif type qt6ct >/dev/null 2>&1; then
+    QT_QPA_PLATFORMTHEME=qt6ct; export QT_QPA_PLATFORMTHEME
+  else
+    QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
+  fi
+fi
+_DTM_ENV_
+  mv -f "$HOME/.dt/theming/env.$$" "$HOME/.dt/theming/env" 2>/dev/null
+fi
 if [ -r "$HOME/.dt/theming/env" ]; then
   . "$HOME/.dt/theming/env"
   # env files from before Qt followed the GTK theme: Qt without
@@ -194,11 +267,23 @@ if [ -r "$HOME/.dt/theming/env" ]; then
   if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
     QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
   fi
-elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ]; } &&
+elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
+       [ -n "$DT_SCALE" ]; } &&
      [ -x "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" ]; then
-  "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null  # Xfce apps
+  # Xfce apps, CDE's icons, GTK's font DPI at the display scale
+  "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null
 fi
 
+
+#
+# 2b. The Front Panel buttons that ask, at their first use, which
+#     installed application they open (dtstyle -panelapps, before the
+#     Workspace Manager reads the panel).  "off" in ~/.dt/panel-apps
+#     turns this off.
+#
+if [ -x "${DT_BINPATH:-/usr/dt/bin}/dtstyle" ]; then
+  "${DT_BINPATH:-/usr/dt/bin}/dtstyle" -panelapps >/dev/null 2>&1
+fi
 #
 # 3. D-Bus session bus.  Prefer the per-user bus that logind/systemd
 #    provides; otherwise start a private one that ends with the X session.
@@ -250,6 +335,25 @@ if [ -n "$DBUS_SESSION_BUS_ADDRESS" ] &&
   [ -n "$XDG_CONFIG_DIRS" ] && _dtm_vars="$_dtm_vars XDG_CONFIG_DIRS"
   if _dtm_have systemctl && systemctl --user show-environment >/dev/null 2>&1
   then
+    # systemd --user outlives this session (and is shared with other
+    # desktops): remember what these were, so that "dtxsettings leave"
+    # at logout puts them back and the next desktop looks as before.
+    # Kept if already there (a CDE session that did not end normally).
+    _dtm_b="$HOME/.dt/theming/activation-before"
+    if [ ! -f "$_dtm_b" ] && mkdir -p "$HOME/.dt/theming" 2>/dev/null; then
+      systemctl --user show-environment 2>/dev/null |
+        awk -v vars="$_dtm_vars" '
+          BEGIN { n = split(vars, v, " ") }
+          { i = index($0, "="); if (i) val[substr($0, 1, i - 1)] = substr($0, i + 1) }
+          END {
+            for (k = 1; k <= n; k++) {
+              if (!(v[k] in val)) print "-" v[k]
+              # values systemd prints quoted ($'"'"'...'"'"') are left as they are
+              else if (substr(val[v[k]], 1, 2) != "$" "'"'"'") print v[k] "=" val[v[k]]
+            }
+          }' > "$_dtm_b.$$" && mv "$_dtm_b.$$" "$_dtm_b"
+    fi
+    unset _dtm_b
     dbus-update-activation-environment --systemd $_dtm_vars >/dev/null 2>&1
   else
     dbus-update-activation-environment $_dtm_vars >/dev/null 2>&1
@@ -276,7 +380,8 @@ fi
 #
 #    Only one polkit authentication agent is started: several of them
 #    (lxpolkit, mate-polkit...) list CDE, and every one after the first
-#    fails with "An authentication agent already exists".
+#    fails with "An authentication agent already exists".  A test
+#    session started by dtnested (DT_NESTED=1) starts none.
 #
 # Print the autostart files to start for CDE, user files overriding
 # system ones of the same name.
@@ -306,7 +411,9 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
   if _dtm_have dex; then
     _dtm_autostart="_dtm_dex_autostart"
     _dtm_dex_autostart() {
-      _dtm_agent=""
+      # A test session in a window (dtnested) shares the logind session
+      # of the desktop around it, which has its agent already.
+      _dtm_agent="$DT_NESTED"
       _dtm_autostart_files | while read _dtm_f; do
         if grep -i -E '^Exec=.*(polkit|authentication-agent)' "$_dtm_f" \
              >/dev/null; then

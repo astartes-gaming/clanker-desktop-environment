@@ -6,8 +6,8 @@
 ##
 ##  Purpose:     Make the desktop larger on high-resolution (HiDPI)
 ##               screens, at the scale of Settings > Displays > Scale
-##               (~/.dt/scale; "auto", the default, goes by the
-##               monitor's size and resolution).
+##               (~/.dt/scale; 1 unless chosen there, "auto" goes by
+##               the monitor's size and resolution).
 ##
 ##               dtscale gives CDE's fonts at the scaled size and writes
 ##               ~/.dt/scale.resources (loaded by dtsession with

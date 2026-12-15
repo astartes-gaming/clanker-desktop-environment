@@ -45,7 +45,7 @@ bool_t
 xdr_cmcb_cal_attr_data(XDR *xdrs, cmcb_cal_attr_data *objp)
 {
 	if (!xdr_array(xdrs, (char **)&objp->names, (u_int *) &objp->num_names,
-	    ~0, sizeof (cms_name), (xdrproc_t) xdr_cms_name))
+	    1024 /* Clanker: was unlimited */, sizeof (cms_name), (xdrproc_t) xdr_cms_name))
 		return (FALSE);
 	return (TRUE);
 }

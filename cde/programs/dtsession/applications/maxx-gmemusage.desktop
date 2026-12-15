@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gmemusage
+Comment=Memory use by program (MaXX Desktop)
+Exec=dtmaxx gmemusage
+TryExec=/opt/MaXX/bin/gmemusage
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/app-gmemusage.png
+Terminal=false
+Categories=System;Monitor;
+Keywords=memory;ram;MaXX;IRIX;
+OnlyShowIn=CDE;

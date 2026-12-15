@@ -114,7 +114,7 @@ static MrPropVal serverprotocol_values[] =
     },
 };
 
-#define MrGENPROPKEY(pk, fld, key) DTMAS_CONCAT_MAILRC_KEY(pk, fld, key)
+#define MrGENPROPKEY(pk, fld, key) DTMAS_CONCAT_MAILRC_KEY(pk, MAXPATHLEN, fld, key)
 
 MailRetrievalOptions::MailRetrievalOptions (
 				Widget		parent,

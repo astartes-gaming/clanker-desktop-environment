@@ -20,10 +20,10 @@ dtsr_DATA = \
 
 noinst_PROGRAMS = mkdbd
 
-dtsearch = ../../../lib/DtSearch
+dtsearch = $(top_srcdir)/lib/DtSearch
 
-mkdbd_CPPFLAGS = -DBASE_FILE_NAME=\"dtsearch\"
-mkdbd_CFLAGS = $(DT_INCDIR) -I$(dtsearch)/raima
+mkdbd_CPPFLAGS = -DBASE_FILE_NAME=\"dtsearch\" \
+	-I$(top_srcdir)/include/Dt -I$(dtsearch)/raima
 
 CLEANFILES = dtsearch.dbd mkdbd.c
 

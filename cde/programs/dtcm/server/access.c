@@ -137,9 +137,12 @@ _DtCmsV5LoadAndCheckAccess(
 		return (_GetV5AccessRights(*cal, target, *sender, access));
 }
 
+extern int _DtCmsCallerIsLocal(SVCXPRT *);
+
 extern CSA_return_code
 _DtCmsGetClientInfo(struct svc_req *svcrq, char **source)
 {
+	char *host;
 	char *name;
 	char *uname;
 	struct authunix_parms *unix_cred;
@@ -156,11 +159,17 @@ _DtCmsGetClientInfo(struct svc_req *svcrq, char **source)
 			return (CSA_E_NO_AUTHORITY);
 		if ((name = get_uname (unix_cred->aup_uid)) == NULL)
 			return (CSA_E_INSUFFICIENT_MEMORY);
+		/* Clanker: a local caller is on this host whatever
+		 * machine name it claims */
+		host = unix_cred->aup_machname;
+		if (_DtCmsCallerIsLocal(svcrq->rq_xprt) &&
+		    _DtCmGetLocalHost() != NULL)
+			host = _DtCmGetLocalHost();
 		if ((uname = malloc(strlen(name) +
-		    strlen(unix_cred->aup_machname) + 2)) == NULL)
+		    strlen(host) + 2)) == NULL)
 			return (CSA_E_INSUFFICIENT_MEMORY);
 		else {
-			sprintf(uname, "%s@%s", name, unix_cred->aup_machname);
+			sprintf(uname, "%s@%s", name, host);
 			*source = uname;
 			return (CSA_SUCCESS);
 		}

@@ -22,7 +22,7 @@ dtstyle_SOURCES = Main.c MainWin.c Font.c Audio.c Startup.c Mouse.c	\
 		  SaveRestore.h ExtTheme.c ExtTheme.h Touchpad.c Touchpad.h Access.c Access.h \
 		  SysCmd.c SysCmd.h SysPanels.c SysPanels.h search.c search.h
 
-EXTRA_DIST = SysPanelsMore.c
+EXTRA_DIST = SysPanelsMore.c PanelApps.c
 
 # Applies the touchpad settings at login (Xsession.d/0070.dtmodern).
 dttouchpad_SOURCES = dttouchpad.c Touchpad.c Touchpad.h

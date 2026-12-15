@@ -16,17 +16,27 @@ dtsuperkey_SOURCES = dtsuperkey.c
 dtsuperkey_LDADD = -lXi $(XTOOLLIB)
 endif
 
-bin_SCRIPTS = dtsession_res
+bin_SCRIPTS = dtsession_res dtbrowsertheme
+
+# Named by the python3 configure found; "/usr/bin/env python3" without one.
+EXTRA_DIST = dtbrowsertheme.in
+dtbrowsertheme: dtbrowsertheme.in Makefile
+	if test -n "$(PYTHON3)"; then \
+	    sed '1s|^#!/usr/bin/env python3$$|#!$(PYTHON3)|' $(srcdir)/dtbrowsertheme.in > $@.tmp; \
+	else cp $(srcdir)/dtbrowsertheme.in $@.tmp; fi
+	mv -f $@.tmp $@
 
 # Laptop keys and lock-before-sleep (see Xsession.d/0070.dtmodern)
 dist_bin_SCRIPTS = dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtwayland \
 		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
 		   dtdisplays dtgamescope \
-		   dtnotify dtclipboard dtmedia dtbrowsertheme \
-		   dtnightlight dtupdate
+		   dtnotify dtclipboard dtmedia \
+		   dtnightlight dtupdate dtbranding dtnested dtmaxx
 
 # freedesktop.org entries for CDE's own applications, so the
 # application menu (dtappfind) files them in the usual categories.
+# maxx-*.desktop: programs of the MaXX Interactive Desktop, run through
+# dtmaxx; their TryExec hides them when /opt/MaXX is not installed.
 # Xsession.d/0070.dtmodern adds this share folder to XDG_DATA_DIRS in
 # CDE sessions only (OnlyShowIn=CDE as well).
 cdeappsdir = $(CDE_INSTALLATION_TOP)/share/applications
@@ -39,12 +49,22 @@ dist_cdeapps_DATA = applications/cde-dtappmgr.desktop \
 	applications/cde-dthelpview.desktop \
 	applications/cde-dticon.desktop \
 	applications/cde-dtmail.desktop \
+	applications/cde-dtnested.desktop \
 	applications/cde-dtpad.desktop \
 	applications/cde-dtprintinfo.desktop \
 	applications/cde-dtscreenshot.desktop \
 	applications/cde-dtstyle.desktop \
 	applications/cde-dttaskmgr.desktop \
-	applications/cde-dtterminal.desktop
+	applications/cde-dtterminal.desktop \
+	applications/maxx-winterm.desktop \
+	applications/maxx-xnedit.desktop \
+	applications/maxx-fm.desktop \
+	applications/maxx-imgviewer.desktop \
+	applications/maxx-sceneviewer.desktop \
+	applications/maxx-iconsmith.desktop \
+	applications/maxx-gr_osview2.desktop \
+	applications/maxx-gmemusage.desktop \
+	applications/maxx-xsensors.desktop
 
 # xdg-desktop-portal back-ends for CDE sessions; found through
 # XDG_DATA_DIRS like the entries above.
@@ -78,7 +98,7 @@ dtsession_SOURCES = SmMain.c SmHelp.c SmGlobals.c SmCommun.c		\
 	SmMigResources.h SmSave.h SmXrm.h
 
 
-dtsession_LDADD = $(DTCLIENTLIBS) $(XTOOLLIB) $(DTPAMSVCLIB)
+dtsession_LDADD = $(top_builddir)/lib/DtSvc/libDtSvcSys.la $(DTCLIENTLIBS) $(XTOOLLIB) $(DTPAMSVCLIB)
 
 # org.freedesktop.ScreenSaver on the session bus (optional)
 if HAVE_DBUS
@@ -101,6 +121,9 @@ dtsession_CFLAGS += -DUSE_X11SSEXT
 dtsession_LDADD +=  -lXss
 endif
 
+# Honor the same X11 client directory as dtlogin and dtimsstart.
+XRDB = $(if $(XBINDIR),$(XBINDIR)/xrdb,@XRDB@)
+
 DTSM_CMD1 = $(CDE_INSTALLATION_TOP)/bin/dtaction OpenHomeDir
 DTSM_CMD2 = $(CDE_INSTALLATION_TOP)/bin/dtfile -dir ~ -geometry +700+0
 DTSM_CMD4 = $(CDE_INSTALLATION_TOP)/bin/dthelpview -helpVolume Intromgr
@@ -109,7 +132,6 @@ DTSM_CMD5 = $(CDE_INSTALLATION_TOP)/bin/dtaction Dthelpgen_delay
 LOCAL_CPP_DEFINES = -DCDE_CONFIGURATION_TOP=$(CDE_CONFIGURATION_TOP) \
 		    -DCDE_INSTALLATION_TOP=$(CDE_INSTALLATION_TOP) \
 		    -DCDE_DATA_TOP=$(CDE_DATA_TOP) \
-		    -DXRDB=$(XRDB) \
 		    -DKORNSHELL=$(KSH) \
 		    -DDTSM_CMD1="\"$(DTSM_CMD1)\"" \
 		    -DDTSM_CMD2="\"$(DTSM_CMD2)\"" \
@@ -145,7 +167,8 @@ endif
 
 BUILT_SOURCES = Dtsession dtloadresources dtsession.msg sys.font	\
 	sys.resources sys.resources.ive sys.session sys.session.ive
-CLEANFILES = $(BUILT_SOURCES)
+CLEANFILES = $(BUILT_SOURCES) dtloadresources.tmp dtloadresources.out \
+	dtbrowsertheme
 
 Dtsession: Dtsession.src
 	$(RM) $@
@@ -155,10 +178,16 @@ dtsession_res: dtloadresources
 	$(RM) $@
 	$(LN_S) $< $@
 
+# Substitute the executable after preprocessing: directory components
+# such as "linux" must not be expanded as preprocessor macros.
+xrdb_replacement = $(subst |,\|,$(subst &,\&,$(XRDB)))
+
 dtloadresources: dtloadresources.src
-	$(RM) $@
-	$(GENCPP) -P -DXCOMM=# $(LOCAL_CPP_DEFINES) $< > $@
-	chmod 755 $@
+	$(GENCPP) -P -DXCOMM=# $(LOCAL_CPP_DEFINES) $< > $@.tmp
+	$(SED) -e 's|CDE_XRDB_PROGRAM|$(xrdb_replacement)|g' $@.tmp > $@.out
+	chmod 755 $@.out
+	mv $@.out $@
+	$(RM) $@.tmp
 
 dtsession.msg: dtsession.msg.src
 	$(RM) $@
@@ -185,11 +214,13 @@ sys.session.ive: sys.session.src
 	$(GENCPP) -P -DXCOMM=# $(LOCAL_CPP_DEFINES) -DIVE $< > $@
 
 
-# systems without a PAM library need dtsession to be SUID root
-
+if INSTALL_DTSESSION_SETUID
 install-exec-hook:
-if !HAS_PAM_LIBRARY
-	-chown root $(DESTDIR)$(bindir)/dtsession
-	-chmod 4755 $(DESTDIR)$(bindir)/dtsession
+if REQUIRE_DTSESSION_SETUID
+	chown root "$(DESTDIR)$(bindir)/dtsession" && \
+	    chmod 4755 "$(DESTDIR)$(bindir)/dtsession"
+else
+	-chown root "$(DESTDIR)$(bindir)/dtsession" && \
+	    chmod 4755 "$(DESTDIR)$(bindir)/dtsession"
 endif
-
+endif

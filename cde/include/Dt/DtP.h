@@ -151,6 +151,13 @@ extern void _DtLivePaletteEvent(XEvent *event);
  * applications recolor. */
 extern void _DtLivePaletteSetHook(void (*hook)(const char *palette));
 
+/*
+ * The mouse wheel scrolls any scrolled area, not only Motif's text,
+ * lists and scroll bars (WheelScroll.c).  DtInitialize() and Help
+ * windows call it; once per process.
+ */
+extern void _DtWheelScrollInitialize(Widget w);
+
 #ifdef __cplusplus
 }
 #endif

@@ -321,6 +321,7 @@ extern Widget dt_label;		/* Desktop label set in options menu       */
 
 extern Widget logo1;		/* frame around the Corporate logo	   */
 extern Widget logo_pixmap;	/* Corporate logo			   */
+extern Boolean logo_is_clock;	/* logo_pixmap is the clock (vglogo.c) */
 extern Widget logo_shadow;	/* drop shadow under the Corporate logo	   */
 
 extern Widget login_matte;	/* bulletin board for login/password	   */

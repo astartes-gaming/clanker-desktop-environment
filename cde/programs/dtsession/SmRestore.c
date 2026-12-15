@@ -2462,9 +2462,34 @@ StartEtc( Boolean exiting )
     char *execArray[3];
 
     if (exiting) {
+        /*
+         * Put back what the CDE theme changed for programs other
+         * desktops run too (Firefox and Chrome settings, the D-Bus and
+         * systemd environment), so the next desktop looks as it did.
+         */
+        static char *leaveArray[] = {
+            CDE_INSTALLATION_TOP "/bin/dtxsettings", "leave", NULL };
+
+        if (stat(leaveArray[0], &buf) != -1)
+            StartClient(leaveArray[0], leaveArray, NULL, NULL, NULL,
+                        False, False, -1);
+
         execArray[0] = smGD.exitPath;
         execArray[1] = smExitFile;
     } else {
+        /*
+         * The GTK/Qt theme files in the session's palette, if the CDE
+         * theme is in use and they are missing or older than dtstyle
+         * (after an upgrade): written now, not at the next palette
+         * change.  Nothing happens otherwise.
+         */
+        static char *themeArray[] = {
+            CDE_INSTALLATION_TOP "/bin/dtstyle", "-theme", NULL };
+
+        if (stat(themeArray[0], &buf) != -1)
+            StartClient(themeArray[0], themeArray, NULL, NULL, NULL,
+                        False, False, -1);
+
         execArray[0] = smGD.etcPath;
         execArray[1] = smEtcFile;
     }

@@ -575,10 +575,10 @@ _DtCmdCreateTerminalCommand(
    char *pGeom = NULL;
    char *pName = NULL;
    char *pTitle = NULL;
-   char options[MAX_BUF_SIZE];
+   /* Clanker: used in place; a 1024-byte copy overflowed on long TERM_OPTS */
+   const char *options = _DtActNULL_GUARD(execParms);
    char *defaultTerminal;
 
-   strcpy(options,execParms);
    
    /*
     * Get the name of the terminal emulator to use.

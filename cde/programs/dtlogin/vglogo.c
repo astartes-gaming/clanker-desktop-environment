@@ -53,6 +53,7 @@
  ***************************************************************************/
 
 #include	<stdio.h>
+#include	<string.h>
 #include 	<X11/Intrinsic.h>
 #include 	<X11/StringDefs.h>
 #include 	<Xm/Xm.h>
@@ -61,6 +62,7 @@
 #include	<Xm/Label.h>
 #include    <Dt/IconFile.h>
 #include    <Dt/Icon.h>
+#include    <Dt/ClockFaceP.h>
 
 #include	"vg.h"
 #include	"vglogo.h"	/* pixmap and bitmap for default Login logo   */
@@ -108,6 +110,8 @@ static	XtResource logoResources[] = {
  *  Widgets: logo, logo_pixmap
  ***************************************************************************/
 
+Boolean logo_is_clock = False;	/* logo_pixmap is the clock */
+
 void 
 MakeLogo( void )
 {
@@ -137,6 +141,24 @@ MakeLogo( void )
      
     XtGetSubresources(table, &logoInfo, "logo", "Logo",
 	logoResources, XtNumber(logoResources), NULL, 0);
+
+    /*
+     *  The original CDE logo when the system's branding is "cde"
+     *  (dtbranding --system cde, or Settings > Session), unless
+     *  Xresources names a logo of its own.
+     */
+    if (logoInfo.bitmapFile && strcmp(logoInfo.bitmapFile, "Dtlogo") == 0)
+    {
+	FILE *bf = fopen(CDE_CONFIGURATION_TOP "/config/branding", "r");
+	char  word[16];
+
+	if (bf)
+	{
+	    if (fscanf(bf, "%15s", word) == 1 && strcmp(word, "cde") == 0)
+		logoInfo.bitmapFile = "DtlogoCDE";
+	    fclose(bf);
+	}
+    }
 
     /*
      *  create the logo frame...
@@ -192,6 +214,27 @@ MakeLogo( void )
 	logoFile = NULL;
     }
 
+
+    /*
+     *  The square analog clock instead, when the system chose it
+     *  (Settings > Session > "Login and lock picture", or
+     *  "dtbranding --system-picture clock").
+     */
+
+    if (_DtClockFaceChosen(CDE_CONFIGURATION_TOP "/config/login-picture"))
+    {
+        i = 0;
+        XtSetArg(argt[i], XmNwidth, 225); i++;
+        XtSetArg(argt[i], XmNheight, 225); i++;
+        XtSetArg(argt[i], XmNtraversalOn, False); i++;
+        logo_pixmap = _DtCreateClockFace(logo1, "logo_pixmap", argt, i);
+        logo_is_clock = True;
+        XtManageChild(logo_pixmap);
+        XtSetArg(argt[0], XmNheight,  245);
+        XtSetArg(argt[1], XmNwidth,   245);
+        XtSetValues(logo1, argt, 2);
+        return;
+    }
 
     /*
      *  create the logo control...

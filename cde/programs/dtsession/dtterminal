@@ -17,6 +17,11 @@
 ##  color and font options are dropped.  Any other dtterm option (-C, -xrm,
 ##  -sb ...) runs dtterm as before, so old actions keep working.
 ##
+##  The text area is black, with white text, unless
+##  $DT_TERMINAL_BACKGROUND, else the first word of
+##  ~/.dt/terminal-background, is "palette" (the CDE palette's text
+##  color, as dtterm showed it) or a color (#rrggbb).
+##
 ##  The colors are written on each start to ~/.dt/terminal-theme/
 ##  from the session's palette and loaded after the terminal's own
 ##  configuration (colors only: fonts, keys and the rest stay
@@ -55,8 +60,30 @@ if [ "$choice" = auto ]; then
     elif have konsole; then choice=konsole
     else choice=dtterm; fi
 fi
+# --- the text area's color ------------------------------------------
+bg=${DT_TERMINAL_BACKGROUND:-}
+if [ -z "$bg" ] && [ -r "$HOME/.dt/terminal-background" ]; then
+    bg=`head -1 "$HOME/.dt/terminal-background" | sed 's/[^A-Za-z0-9#].*//'`
+fi
+case "$bg" in
+    palette) ;;
+    \#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]) ;;
+    *) bg='#000000' ;;
+esac
+
 case "$choice" in
-    dtterm) exec "$DTTERM" "$@" ;;
+    dtterm)
+        # first, so that the caller's own color options still win
+        [ "$bg" = palette ] && exec "$DTTERM" "$@"
+        [ "$bg" = '#000000' ] && fg='#ffffff' || fg=
+        [ -z "$fg" ] && fg=`echo "$bg" | awk '{
+            h = "0123456789abcdef"; s = tolower(substr($1, 2)); t = 0
+            split("299 587 114", w, " ")
+            for (i = 0; i < 3; i++)
+                t += ((index(h, substr(s, 2*i+1, 1)) - 1) * 16 + index(h, substr(s, 2*i+2, 1)) - 1) * w[i+1]
+            print (t / 1000 > 128) ? "#000000" : "#ffffff" }'`
+        exec "$DTTERM" -xrm "*term.background: $bg" \
+            -xrm "*term.foreground: $fg" "$@" ;;
     xterm)  exec xterm "$@" ;;
 esac
 
@@ -112,6 +139,7 @@ act=`line 1`; ina=`line 2`; text=`line 5`
 # A 4-color palette (low color): its 4th set holds the text areas.
 [ -z "$text" ] && text=`line 4`
 : ${act:=#EDA870} ${ina:=#999999} ${text:=#C6B2A8}
+[ "$bg" = palette ] || text=$bg
 
 # Black or white text by luminance; a lighter/darker shade (Motif
 # top/bottom shadows).

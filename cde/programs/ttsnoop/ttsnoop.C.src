@@ -390,7 +390,7 @@ main(int argc, char **argv)
     toplevel = XtVaAppInitialize(&app, "Ttsnoop",
         optionDescList, XtNumber(optionDescList),
         &argc, argv, (String *)NULL,
-        (ArgList) NULL, 0);
+        (void *)NULL);		/* end of the (empty) resource list */
 
     /*
      * Get display and verify initialization was successful.

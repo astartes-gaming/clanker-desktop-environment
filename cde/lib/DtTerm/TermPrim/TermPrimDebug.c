@@ -163,11 +163,16 @@ setDebugFlags(char *c1)
 	    }
 
 	    if (isValid) {
-		while (startChar <= endChar) {
+		/* bounded: the string comes from the environment, and
+		 * "a-z,a-z,..." expands to far more than it is long */
+		while (startChar <= endChar &&
+			c2 < charArray + sizeof(charArray) - 1) {
 		    *c2++ = startChar++;
 		}
 		/* null term... */
 		*c2 = '\0';
+		if (c2 >= charArray + sizeof(charArray) - 1)
+		    break;
 	    } else {
 		break;
 	    }

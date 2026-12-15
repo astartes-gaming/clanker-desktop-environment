@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Xsensors
+Comment=Temperatures and fans (MaXX Desktop)
+Exec=dtmaxx xsensors
+TryExec=/opt/MaXX/bin/xsensors
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/sysmon.png
+Terminal=false
+Categories=System;Monitor;
+Keywords=sensors;temperature;fan;MaXX;
+OnlyShowIn=CDE;

@@ -33,6 +33,10 @@
  */
 
 #include <bms/sbport.h> /* NOTE: sbport.h must be the first include. */
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
 #include <ctype.h>
 #include <errno.h>
 #include <signal.h>
@@ -165,9 +169,19 @@ SPC_Connection_Ptr SPC_Channel_Terminator_Connection(SPC_Channel_Ptr channel)
 void SPC_Close_Unused(void)
 /*----------------------------------------------------------------------+*/
 {
-  /* Close any and all unused file descriptors */
+  /* Close any and all unused file descriptors.  With a high open-files
+   * limit the loop is up to a million close() calls in every child, so
+   * use one call where the system has it. */
   int fd;
- 
+
+#if defined(__linux__) && defined(SYS_close_range)
+  if (syscall(SYS_close_range, STDERR + 1, ~0U, 0) == 0)
+    return;			/* else an older kernel: the loop */
+#elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || \
+      defined(__DragonFly__) || defined(__sun)
+  closefrom(STDERR + 1);
+  return;
+#endif
   for (fd = STDERR + 1; fd < max_fds; fd++) spc_close(fd);
 }
 

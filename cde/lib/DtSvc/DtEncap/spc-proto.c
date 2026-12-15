@@ -1235,12 +1235,25 @@ char **SPC_Get_Multi_Packet(SPC_Connection_Ptr connection,
   int num_vars, i, len;
   XeString bufptr;
   protocol_request_ptr localprot = NULL;
+  int allocated = 0;
 
   print_protocol_request(name, prot);
-  READ_ENVIRON_RESET(prot->dataptr, num_vars);
-  bufptr=strchr(PDRP(prot->dataptr), Space)+1;
-  if(out == NULL)
+  /* the count comes from the peer: each value takes at least one
+   * packet byte, so a few thousand packets' worth is the most a real
+   * environment needs */
+  if (READ_ENVIRON_RESET(prot->dataptr, num_vars) != 1 ||
+      num_vars < 0 || num_vars > SPC_BUFSIZ * 64)
+    return(SPC_ERROR);
+  bufptr=strchr(PDRP(prot->dataptr), Space);
+  if (!bufptr)
+    return(SPC_ERROR);
+  bufptr++;
+  if(out == NULL) {
     out = (char **)malloc((num_vars+1) * sizeof(char **));
+    if (!out)
+      return(SPC_ERROR);
+    allocated = 1;
+  }
   
   for(i=0; i<num_vars; i++) {
     len=strlen(bufptr);
@@ -1249,7 +1262,10 @@ char **SPC_Get_Multi_Packet(SPC_Connection_Ptr connection,
 	SPC_Free_Protocol_Ptr(localprot);
       prot=SPC_Filter_Connection(connection, NULL, request, TRUE);
       if(prot==SPC_ERROR) {
-        free(out);
+        while (i-- > 0)
+          free(out[i]);
+        if (allocated)		/* not the caller's own array */
+          free(out);
         return(SPC_ERROR);
       }
       print_protocol_request(name, prot);
@@ -1380,7 +1396,11 @@ XeString *sscan_counted_string(XeString buf,
   len=strlen(buf)+1;
   bufptr=buf+len;
   
-  tmpptr=(XeString*)XeMalloc((numstrings+1) * sizeof(XeString *));
+  /* at least 8 slots, all NULL past the strings read: the callers
+   * index fixed fields, which a short (or hostile) request may not have */
+  i = (numstrings < 8 ? 8 : numstrings) + 1;
+  tmpptr=(XeString*)XeMalloc(i * sizeof(XeString *));
+  memset(tmpptr, 0, i * sizeof(XeString *));
   tmpidx=tmpptr;
   
   for(i=0; i<numstrings; (i++, tmpidx++)){
@@ -1543,6 +1563,11 @@ sscan_device_data(XeString buf,
 
   if(args==SPC_ERROR)
     return(SPC_ERROR);
+  if (!args[0] || !args[1] || !args[2] || !args[3] || !args[4] || !args[5]) {
+    { XeString *a; for (a = args; *a; a++) XeFree(*a); }
+    XeFree((char *)args);
+    return(SPC_ERROR);
+  }
   
   *m0=args[0];
   *s0=args[1];
@@ -1591,6 +1616,11 @@ sscan_logfile_data(XeString buf,
 
   if(args==SPC_ERROR)
     return(SPC_ERROR);
+  if (!args[0]) {
+    { XeString *a; for (a = args; *a; a++) XeFree(*a); }
+    XeFree((char *)args);
+    return(SPC_ERROR);
+  }
   
   *logfile=args[0];
   /* args[1] and args[2] will only be around for protocol revision 2 or later */
@@ -1599,7 +1629,7 @@ sscan_logfile_data(XeString buf,
 
   if (args[1]) { 
       *proto_ver = args[1];
-      *hostinfo  = args[2];
+      *hostinfo  = args[2] ? args[2] : strdup(SPC_UNKNOWN_HOSTINFO_STR);
   }
   else
       *hostinfo = strdup(SPC_UNKNOWN_HOSTINFO_STR);	
@@ -1647,6 +1677,11 @@ sscan_register_data(XeString buf,
 
   if(args==SPC_ERROR)
     return(SPC_ERROR);
+  if (!args[0] || !args[1]) {
+    { XeString *a; for (a = args; *a; a++) XeFree(*a); }
+    XeFree((char *)args);
+    return(SPC_ERROR);
+  }
   
   *username=args[0];
   *passwd=args[1];
@@ -1657,7 +1692,7 @@ sscan_register_data(XeString buf,
 
   if (args[2]) { 
       *proto_ver = args[2];
-      *hostinfo  = args[3];
+      *hostinfo  = args[3] ? args[3] : strdup(SPC_UNKNOWN_HOSTINFO_STR);
   }
   else
       *hostinfo = strdup(SPC_UNKNOWN_HOSTINFO_STR);	
@@ -1841,7 +1876,22 @@ SPC_Validate_User(XeString hostname,
     return(SPC_ERROR);
   }
 
-  open_status=open(path, O_CREAT, S_ISUID);
+  /* The name comes from the daemon, which may be remote: create only a
+   * new ".SPC_" file of our own (never open, chmod or later unlink an
+   * existing file, or one reached through a symlink). */
+  {
+    const char *base = strrchr(path, '/');
+
+    base = base ? base + 1 : path;
+    if (strncmp(base, ".SPC_", 5) != 0)
+      open_status = ERROR;
+    else
+      open_status = open(path, O_CREAT | O_EXCL | O_WRONLY
+#ifdef O_NOFOLLOW
+			 | O_NOFOLLOW
+#endif
+			 , S_ISUID | S_IRUSR | S_IWUSR);
+  }
   if(open_status==ERROR) {
     SPC_Write_Protocol_Request(connection, NULL, ABORT);
     SPC_Error(SPC_Register_Open,
@@ -1857,12 +1907,13 @@ SPC_Validate_User(XeString hostname,
      where the open call does not properly set the UID bit.  We
      let chmod set the bit. */
 
-  chmod_status=chmod(path, S_ISUID);
+  chmod_status=fchmod(open_status, S_ISUID);
   if(chmod_status==ERROR) {
     SPC_Write_Protocol_Request(connection, NULL, ABORT);
     SPC_Error(SPC_Register_Open,
 	      path,
 	      connection_hostname);
+    unlink(path);		/* ours: created above */
     tt_free (path);
     XeFree(connection_hostname);
     if (logfile) XeFree(logfile);

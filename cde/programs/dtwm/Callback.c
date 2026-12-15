@@ -2334,12 +2334,22 @@ InstallClickCB (Widget    w,
                 XtPointer call_data)
 {
    DtControlCallbackStruct *cb = (DtControlCallbackStruct *) call_data;
-   InstallPick *p;
-   int          fds[2];
-   pid_t        pid;
+   InstallPick  *p;
+   SubpanelData *subpanel_data = NULL;
+   char          control[64];
+   int           fds[2];
+   pid_t         pid;
 
    if (cb != NULL && cb->reason != XmCR_ACTIVATE)
       return;
+
+   /* the drawer's button, so that the chooser recommends its kind */
+   control[0] = '\0';
+   XtVaGetValues (w, XmNuserData, &subpanel_data, NULL);
+   if (subpanel_data && subpanel_data->parent_control_data &&
+       subpanel_data->parent_control_data->element_values[CONTROL_NAME].parsed_value)
+      snprintf (control, sizeof (control), "%s", (char *)
+                subpanel_data->parent_control_data->element_values[CONTROL_NAME].parsed_value);
    if (pipe (fds) != 0)
       return;
    if ((pid = fork ()) < 0)
@@ -2354,8 +2364,9 @@ InstallClickCB (Widget    w,
       close (fds[0]);
       close (fds[1]);
       execl (CDE_INSTALLATION_TOP "/bin/dtappfind", "dtappfind", "-pick",
-             (char *) NULL);
-      execlp ("dtappfind", "dtappfind", "-pick", (char *) NULL);
+             "-for", control, (char *) NULL);
+      execlp ("dtappfind", "dtappfind", "-pick", "-for", control,
+              (char *) NULL);
       _exit (127);
    }
    close (fds[1]);

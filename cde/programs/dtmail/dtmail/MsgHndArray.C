@@ -42,6 +42,29 @@
 
 #include "MsgHndArray.hh"
 #include "MemUtils.hh"
+#include <stdlib.h>
+#include <string.h>
+
+// Clanker: grow by 25% (at least one), keep the old block if realloc
+// fails, and clear only the new slots.  The old code cleared _size
+// entries past the old end (a heap overflow) and couldn't grow a
+// size under 4.
+static void
+grow_contents(MsgStruct ***contents, int *size)
+{
+    int		grow = *size >> 2;
+    MsgStruct	**tmp;
+
+    if (grow < 1)
+	grow = 1;
+    tmp = (MsgStruct **) realloc(*contents,
+				 (*size + grow) * sizeof(MsgStruct *));
+    if (tmp == NULL)
+	abort();		// out of memory; don't write past the end
+    memset(tmp + *size, 0, sizeof(MsgStruct *) * grow);
+    *contents = tmp;
+    *size += grow;
+}
 
 MsgStruct*
 MsgHndArray::at(int indx)
@@ -131,7 +154,7 @@ MsgHndArray::insert(
     MsgStruct *a_msg_struct
 )
 {
-    int i, j, orig_size, return_val;
+    int i, j, return_val;
     int sess_num;
     Boolean found;
     FORCE_SEGV_DECL(MsgStruct, tmpMS1);
@@ -156,11 +179,7 @@ MsgHndArray::insert(
     // Zero out the added portion.
 
 	if (_length == _size) {
-	    orig_size = _size;
-	    _size += (_size >> 2);
-	    _contents = (MsgStruct **)realloc(_contents, 
-					      _size * sizeof(MsgStruct *));
-	    memset(_contents+orig_size, 0, sizeof(MsgStruct *)*_size);
+	    grow_contents(&_contents, &_size);
 	}
 
 	for (j = i + 1; j < _length; j++) {
@@ -190,11 +209,8 @@ MsgHndArray::append(
 
     // If we hit size, then grow by 25% to allow more entries.
 
-    if (_length == _size) {
-	_size += (_size >> 2);
-	_contents = (MsgStruct **)realloc(_contents, 
-					 _size * sizeof(MsgStruct *));
-    }
+    if (_length == _size)
+	grow_contents(&_contents, &_size);
 
 }
 

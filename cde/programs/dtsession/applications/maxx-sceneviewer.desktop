@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SceneViewer
+Comment=Open Inventor 3D scene viewer of the MaXX Desktop
+Exec=dtmaxx SceneViewer %f
+TryExec=/opt/MaXX/bin/SceneViewer
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/inventor-closed.png
+Terminal=false
+Categories=Graphics;3DGraphics;Viewer;
+Keywords=inventor;3d;iv;MaXX;IRIX;
+OnlyShowIn=CDE;

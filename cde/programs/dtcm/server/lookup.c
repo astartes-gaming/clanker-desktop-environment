@@ -67,7 +67,8 @@
  * forward declaration of static functions used within the file
  ******************************************************************************/
 static CSA_return_code _AddToLinkedEntries(cms_entry *eptr, cms_entry **head,
-					cms_entry **tail, boolean_t sort, boolean_t time_only);
+					cms_entry **tail, boolean_t sort, boolean_t time_only,
+					cms_entry **cursor);
 static CSA_return_code _EnumerateSequence(char *sender, uint access,
 					List_node *lnode, time_t start1,
 					time_t start2,
@@ -151,7 +152,7 @@ _DtCmsLookupEntriesById(
 			if (_DtCmsMatchAttributes(eptr, num_attrs, attrs, ops)
 			    && ( ((stat2 = _DtCmsCheckViewAccess(sender, access, eptr)) == CSA_SUCCESS) || (stat2 == CSA_E_TIME_ONLY) ) ) {
 				stat = _AddToLinkedEntries(eptr, &head, &tail,
-					B_FALSE, B_FALSE);
+					B_FALSE, B_FALSE, NULL);
 			}
 			*entries = head;
 			return (stat);
@@ -212,7 +213,7 @@ _DtCmsLookupEntries(
 			 * we don't want to sort it again
 			 */
 			if ((stat = _AddToLinkedEntries(eptr, &head, &tail,
-			    B_FALSE, B_FALSE)) != CSA_SUCCESS)
+			    B_FALSE, B_FALSE, NULL)) != CSA_SUCCESS)
 				break;
 		}
 
@@ -442,7 +443,8 @@ _AddToLinkedEntries(
 	cms_entry	**head,
 	cms_entry	**tail,
 	boolean_t	sort,
-	boolean_t	time_only)
+	boolean_t	time_only,
+	cms_entry	**cursor)	/* Clanker: where the last instance went */
 {
 	CSA_return_code	stat;
 	cms_entry	*newptr, *prev, *ptr;
@@ -460,8 +462,12 @@ _AddToLinkedEntries(
 
 		*tail = newptr;
 	} else {
-		/* add item in ascending order */
-		for (prev = NULL, ptr = *head; ptr != NULL;
+		/* add item in ascending order.  Clanker: instances of one
+		 * sequence come in ascending order, so start after the
+		 * node before the previous one (everything up to it is
+		 * earlier) instead of from the head every time. */
+		prev = (cursor && *cursor) ? *cursor : NULL;
+		for (ptr = prev ? prev->next : *head; ptr != NULL;
 		    prev = ptr, ptr = ptr->next) {
 			if (eptr->key.time <= ptr->key.time)
 				break;
@@ -475,6 +481,8 @@ _AddToLinkedEntries(
 
 		if ((*tail) == prev)
 			*tail = newptr;
+		if (cursor)
+			*cursor = prev;
 	}
 
 	return (CSA_SUCCESS);
@@ -501,6 +509,7 @@ _EnumerateSequence(
 	cms_entry	*eptr;
 	time_t		fsttick, tick;
 	RepeatEventState *restate = NULL;
+	cms_entry	*cursor = NULL;
 
 	eptr = (cms_entry *)lnode->data;
 	fsttick = eptr->key.time;
@@ -555,7 +564,8 @@ _EnumerateSequence(
 				item.date_time_value = ebuf;
 		}
 
-		stat = _AddToLinkedEntries(eptr, head, tail, B_TRUE,B_FALSE);
+		stat = _AddToLinkedEntries(eptr, head, tail, B_TRUE,B_FALSE,
+		    &cursor);
 
 		eptr->key.time = fsttick;
 		eptr->attrs[CSA_ENTRY_ATTR_START_DATE_I].value->\

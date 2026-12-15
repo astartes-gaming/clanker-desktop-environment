@@ -1,6 +1,6 @@
-# Clanker Desktop Environment — User Guide
+# CLDE (Clanker Desktop Environment) — User Guide
 
-Clanker is CDE, the classic UNIX desktop, with what a desktop needs
+CLDE, the Clanker Desktop Environment, is CDE, the classic UNIX desktop, with what a desktop needs
 today. This guide explains how to use it. For building and installing,
 see the [README](../README.md).
 
@@ -56,7 +56,18 @@ see the [README](../README.md).
 - **Adding an application to a drawer**: click **Install Icon** at the
   top of an open drawer and choose the application (Enter or a
   double-click), or drag one from the application menu or the
-  Application Manager onto **Install Icon**.
+  Application Manager onto **Install Icon**. The chooser opens on
+  **Recommended**: the installed applications of the drawer's kind
+  (mail programs, browsers and chat over Mail; calendars over the
+  calendar; file managers over the home folder; editors and terminals
+  over the text editor...). Application icons of any size are fitted
+  to the drawer (a copy is kept in `~/.dt/icons/scaled`).
+- **Which application a button opens**: the first time you click the
+  calendar, home folder, text editor or mail button while other
+  programs of that kind are installed, a list asks which one it should
+  open, CDE's own included; the answer is kept. Settings > Front Panel
+  changes it later (**Reset** there asks again). `off` on a line of
+  its own in `~/.dt/panel-apps` turns the question off.
 - **Screenshots**: **Print** saves the whole screen, **Alt+Print** the
   active window, as a PNG in your Pictures folder (with scrot, maim,
   ImageMagick or xwd, whichever is installed).
@@ -85,14 +96,74 @@ see the [README](../README.md).
 
 To install, use a package from the project's releases page (`.deb`
 for Debian and Ubuntu, `.rpm` for Fedora, or a tarball), or build it
-yourself; the README explains both.  Afterwards, choose "CDE" on your
-login screen.
+yourself; the README explains both.  Afterwards, choose "CLDE" on your
+login screen (it was called "CDE" before).
 
-While the desktop starts, a splash screen shows the CDE logo, the
+While the desktop starts, a splash screen shows the C(L)DE logo, the
 desktop's name and a moving bar on a night-sky background, with the
 copyright notice below; it disappears when the window manager takes
 over. Displays with 256 colors or fewer, and `DT_HELLO_CLASSIC=1` in
 `~/.dtprofile`, keep the classic blue screen.
+
+### The original CDE name and logo
+
+To get back the original "Common Desktop Environment" name and CDE
+logo, open Settings > Session, double-click **Name and logo**, and
+choose *Classic CDE*. The startup screen uses it from your next login.
+Settings then asks for the administrator password to change the login
+screen too: its logo, and the session's name in other login screens'
+lists ("CDE" instead of "CLDE"), which also becomes the default for
+every user without a choice of their own. If you cancel, only your
+own startup screen changes. Choose *CLDE* to go back.
+
+The same from a terminal:
+
+- `dtbranding`: show the choice in effect.
+- `dtbranding cde` or `dtbranding clde`: your own choice.
+- `dtbranding --default`: drop your choice, so the system's applies.
+- `sudo dtbranding --system cde` (or `clde`): the login screen, the
+  session list, and the default for everyone. Reinstalling keeps it.
+
+Only the name and logo change; programs, folders and settings stay
+the same either way.
+
+### Your own startup logo
+
+Settings > Session > **Startup logo** > *Your own image...* puts a
+picture of yours on the startup screen (PNG, XPM or JPEG, up to 256 by
+256 pixels). Settings keeps a copy as `~/.dt/startup-logo.png` (or
+`.xpm`, `.jpg`), so the original can move. *The desktop's* goes back
+to the CLDE or CDE logo. It is yours only: the login screen and other
+users keep theirs.
+
+### A clock on the login and lock screens
+
+Settings > Session > **Login and lock screen picture** > *A square
+analog clock* shows the time, on a face like the Front Panel clock's,
+where the logo was: on your lock screen at once, and on the login
+screen once Settings has asked for the administrator password (or
+after `sudo dtbranding --system-picture clock`). *The logo* puts the
+logo back. From a terminal: `dtbranding --picture clock` (or `logo`)
+for your lock screen. The clock redraws once a minute and only while
+it is on screen.
+### Trying a new version without logging out
+
+After installing a new version, **Test Session** (in the application
+menu under System, or `dtnested` in a terminal) opens the installed
+desktop in a window, as a login screen would start it.  It needs
+Xephyr (`sudo apt install xserver-xephyr` on Debian and Ubuntu,
+`xorg-x11-server-Xephyr` on Fedora, `xorg-server-xephyr` on Arch).
+
+- The test session has its own home folder,
+  `~/.cache/dtnested/home`, kept between runs; `dtnested --fresh`
+  starts from an empty one that is removed afterwards.  Your own files
+  and settings are not touched.
+- It has its own message bus and does not register with your
+  session's systemd user manager; sound plays through your session.
+- `dtnested -s 1600x900` picks the window size (default: three
+  quarters of your screen); the window can be resized.
+- Ctrl+Shift inside the window grabs or releases the keyboard and
+  mouse.  Log out inside it, or close the window, to end it.
 
 ## The Front Panel
 
@@ -144,6 +215,13 @@ monitor, or qps. Without one, it shows `htop` or `top` in a terminal.
 tray (XEMBED). If another tray program is already running, it keeps the
 icons. `DT_NO_SYSTRAY=1` turns the tray off.
 
+**Mouse wheel**: scrolls whatever is under the pointer in CDE
+applications: Help windows, File Manager, and dialogs and panels with a
+scroll bar, not only text boxes and lists. Shift with the wheel moves a
+page; tilting the wheel (or a sideways touchpad swipe) scrolls sideways.
+`DT_NO_WHEEL_SCROLL=1` in `~/.dtprofile` goes back to Motif's own
+behaviour (only text, lists and scroll bars).
+
 ## Settings
 
 | Button | What you set there |
@@ -156,13 +234,13 @@ icons. `DT_NO_SYSTRAY=1` turns the tray off.
 | Window | Focus behaviour, and the optional compositor |
 | Startup, Autostart | What the session restores, and applications started at login |
 | Front Panel | What each button opens, and the drawers (see above) |
-| Session | Options in `~/.dtprofile` (below), Xfce or KDE applications, the terminal, and games in Gamescope (when installed) |
+| Session | Options in `~/.dtprofile` (below), Xfce or KDE applications, the terminal, games in Gamescope (when installed), and where browsers and Electron programs keep saved logins (KWallet or GNOME Keyring, to match your other desktop) |
 | Accessibility | Sticky, slow and bounce keys, mouse keys, large pointer, on-screen keyboard at login |
 | Shortcuts | Your own keyboard shortcuts: **Add...**, press the keys (with Ctrl, Alt or Super, or a function key), type the command. They work in every application, also with xfwm4. The desktop's own shortcuts are listed below yours; one of yours with the same keys replaces it (e.g. your own Windows+E). Kept in `~/.dt/shortcuts.dtwmrc`. |
 | Input | Keyboard layouts (add, remove; **Windows+Space**, Alt+Shift or Ctrl+Shift switches between them), Caps Lock as Ctrl or Escape, a Compose key for accents |
 | Controllers | Game controllers that are connected (with their battery when reported): **Test...** (jstest-gtk), **Buttons and Mouse...** (AntiMicroX: use a controller as a mouse and keyboard, remap buttons), **Pair...** (Bluetooth) |
 | Sound | Output and input devices: pick the one in use, volume, mute, the mixer (PipeWire or PulseAudio) |
-| Displays | Monitors: extend, mirror, only one, primary, **Arrange...** (resolution, rotation, position); remembered per set of monitors. **Night light**: warmer colors in the evening, easier on the eyes; **Night Hours...** and **Warmth...** set when and how warm (with gammastep or redshift if installed, else the monitors' gamma) |
+| Displays | Monitors: extend, mirror, only one, primary, **Arrange...** (resolution, rotation, position); remembered per set of monitors. **Night light**: warmer colors in the evening, easier on the eyes; **Night Hours...** and **Warmth...** set when and how warm (with gammastep or redshift if installed, else the monitors' gamma). **Scale...**: larger text, icons and controls for high-resolution screens; 100% unless you choose another size or *Automatic* (from the monitor's size). GTK and Qt programs scale to match at the next login |
 | Borders | Window frames: which title bar buttons (minimize, maximize, close), border width (thicker is easier to grab) |
 | Search | What the Front Panel's **Search** finds (below) |
 | Users | Your account: password, full name, picture (`~/.face`, shown by login screens); **Other Users...** opens the system's user tool |
@@ -318,18 +396,34 @@ AccessX features) and are applied again at every login.
 - Settings > Color sets the palette. CDE's applications, the Front
   Panel and the window frames use it.
 - **Apply colors to GTK and Qt applications** (same window) makes
-  LibreOffice, GTK and Qt applications use the palette too:
+  LibreOffice, GTK and Qt applications use the palette too. It is on
+  from a new user's first login; untick it to keep their own look
+  (the choice is remembered). Homes that already used CDE keep what
+  they had:
   - **Qt and KDE applications** (Konsole, Dolphin, Kate, Konqueror,
-    VLC…) follow the CDE GTK theme through Qt's GTK platform theme, or
-    use qt5ct/qt6ct with the CDE palette when those are installed. A
-    `QT_QPA_PLATFORMTHEME` of your own in `~/.dtprofile` wins. A "CDE"
-    color scheme is also written for KDE, so Plasma's Colors settings
-    can use the palette too if you want it there.
-  - **Firefox and LibreWolf**: their tab strip, menus, dialogs,
-    scroll bars and form controls take the palette (a marked line in
-    each profile's `user.js` turns off Firefox's libadwaita colors; it
-    is set back when you untick the box). Firefox's address bar row
-    keeps its own light or dark color.
+    VLC…): install **qt5ct and qt6ct** (`apt install qt5ct qt6ct`) and
+    Qt 5 and Qt 6 applications both take the palette, with Motif-style
+    etched separators in their menus. Your own qt5ct/qt6ct settings
+    (made for another desktop, NsCDE for example) are kept aside while
+    CDE sessions run and put back when you log out or untick the box.
+    Without qt5ct/qt6ct, Qt applications get Qt's GTK platform theme,
+    which takes only some of the colors. A `QT_QPA_PLATFORMTHEME` of
+    your own in `~/.dtprofile` wins. A "CDE" color scheme is also
+    written for KDE, so Plasma's Colors settings can use the palette
+    too if you want it there.
+  - **GNOME (libadwaita) applications** (Calculator, Text Editor,
+    Settings panels…) ignore GTK themes, so CDE puts the palette and
+    Motif-style buttons in your GTK 4 style sheet
+    (`~/.config/gtk-4.0/gtk.css`) during CDE sessions. Yours, if you
+    have one, is set aside (a link stays a link) and comes back when
+    you log out or untick the box. They keep their own title bars.
+  - **Firefox, LibreWolf and Thunderbird** (also from Flatpak or
+    Snap): their tab strip, menus, dialogs, scroll bars and form
+    controls take the palette (a marked line in each profile's
+    `user.js` turns off their libadwaita colors; it is set back when
+    you untick the box). Firefox's address bar row keeps its own light
+    or dark color. A Thunderbird or Firefox that is open takes it at
+    its next start.
   - **Chrome, Chromium, Brave, Edge, Vivaldi and Opera** (also from
     Flatpak): at login each profile that uses the browser's default
     theme is switched to *GTK* (Settings > Appearance > Theme in the
@@ -339,6 +433,19 @@ AccessX features) and are applied again at every login.
     there. Electron applications (VS Code, Discord…) follow GTK too.
   - **Flatpak applications** are allowed to read the theme
     (`flatpak override --user`, read-only, done once).
+  - **Other desktops are left as they were.** When you log out of
+    CDE, Firefox, LibreWolf, Thunderbird and the Chromium browsers get their own
+    colors back, your own qt5ct/qt6ct settings and GTK 4 style sheet return, and the session
+    settings CDE shared with D-Bus and
+    systemd (Qt theme, desktop name...) are set back to what they were
+    before. A browser still open is switched back when it closes.
+    Logging in to CDE again applies the CDE colors again. If a CDE
+    session ends without logging out (a crash, a power cut), the next
+    desktop you log in to does this at its start (an XDG autostart
+    entry, `/etc/xdg/autostart/dtthemerestore.desktop`).
+- **At login** CDE writes again any of these theme files that are
+  missing or older than the installed CDE (after an upgrade), from the
+  current palette, so they are right without opening Settings > Color.
 - GTK applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.
@@ -365,7 +472,8 @@ The Terminal button and every action that opens a terminal run
 **Konsole**, then the classic **dtterm**, whichever is installed
 (dtterm on machines with less than 768 MB of memory, where the others
 are too heavy; choosing one in Settings still uses it). kitty and
-Ghostty get the current CDE palette: the text-area color as background, the
+Ghostty get the current CDE palette: a black background with white
+text (bright colors to match), the
 active-window color for the cursor, selection and current tab, flat
 Motif-style tabs, and the window manager's Motif frame instead of
 their own title bar. The colors follow the palette each time a
@@ -377,6 +485,10 @@ made from the palette.
 - **Choose the terminal:** Settings > Session > *Terminal* (Change
   cycles through Automatic and the installed ones of kitty, Ghostty,
   Konsole and dtterm), or write the name to `~/.dt/terminal`.
+- **Another background:** write `palette` (the palette's text-area
+  color, as dtterm used to show it) or a color such as `#203040` to
+  `~/.dt/terminal-background`, or set `DT_TERMINAL_BACKGROUND` in
+  `~/.dtprofile`. dtterm follows it too.
 - **Their own colors instead:** `DT_TERMINAL_THEME=no` in
   `~/.dtprofile`.
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)
@@ -419,14 +531,40 @@ the menu and autostart still follow CDE's own entries:
 
 - Konsole, Dolphin, Kate and the rest use your KDE settings, KDE file
   dialogs, and "Open with" lists the installed applications.
-- Chromium and Electron programs (Chrome, Brave, VS Code, Claude,
-  Discord...) keep saved logins in **KWallet**, as in Plasma, so moving
-  between Plasma and CDE no longer asks you to sign in again. When you
-  log in through CDE's own login screen, KWallet and GNOME Keyring are
-  unlocked with your password.
+- When you log in through CDE's own login screen, KWallet and GNOME
+  Keyring are unlocked with your password.
 - Files open with KDE's opener (`xdg-open` uses `kde-open`).
 
 `DT_NO_KDE=1` in `~/.dtprofile` turns this off.
+
+### MaXX Desktop applications
+
+When the MaXX Interactive Desktop is installed (in `/opt/MaXX`), its
+programs show up in CDE's application menu and in the Front Panel's
+Install Icon, with their own icons. The Recommended list offers them
+for the matching button too:
+
+| Program | Kind |
+|---|---|
+| Winterm | terminal |
+| XNEdit | text editor |
+| ROX-Filer | file manager |
+| Image Viewer (MaXX) | picture viewer |
+| SceneViewer | Open Inventor 3D viewer |
+| IconSmith | icon editor |
+| Gr_osview, Gmemusage, Xsensors | system monitors |
+
+They run through `dtmaxx`, which gives each one the environment MaXX's
+own session would: its `bin` folder and bundled libraries. That
+environment is set for that program alone, so the rest of the session
+keeps the system's libraries. Any other MaXX program runs the same way
+from a terminal: `dtmaxx PROGRAM [arguments]`, for example
+`dtmaxx toolchest`.
+
+MaXX's programs read their fonts and colors from `~/.maxxdesktop`. If
+that folder is missing, it is copied from MaXX's template the first
+time. CDE does not run MaXX's own first-login script, since that one
+also moves your `.Xdefaults`, `.xinitrc` and other files aside.
 
 ## Laptops
 
@@ -467,6 +605,8 @@ login.
 | `DTSOURCEPROFILE=true` | Also read `~/.profile` at login |
 | `TT_ALLOW_REMOTE=1`, `DT_ICE_TCP=1` | Allow ToolTalk / the session manager over the network (off by default) |
 
+The ToolTalk database server, `rpc.ttdbserverd`, accepts plain (`AUTH_UNIX`) requests only from this machine. If several machines share ToolTalk databases over NFS, start it with `-r` on the file server to allow them again. `-a des` is the secure choice where DES authentication is available.
+
 ## Files Clanker keeps in your home folder
 
 | File | Written by |
@@ -491,21 +631,31 @@ Deleting one of these returns that part of the desktop to its defaults
 - **The Front Panel is broken after changes**: delete
   `~/.dt/types/clanker-panel.fp` and `.dt`, then log in again (or use
   Workspace menu > Restart Workspace Manager).
+- **The login screen changed after installing another desktop**:
+  some desktops' packages bring their own login screen (installing
+  LXDE on Debian brings LightDM, through light-locker) and make it the
+  default. To get CDE's back: `sudo systemctl disable lightdm` (or
+  that desktop's), `sudo systemctl enable dtlogin`, then restart.
 - **A setting doesn't take effect**: Session options and the window
   manager are read at login; log out and in again.
 - **A browser or Electron app (Claude, VS Code...) asks you to sign
-  in again after using another desktop** (TDE, a window manager on its
-  own): each desktop made it keep logins in a different place. Start it
-  with `--password-store=kwallet6` everywhere (KWallet, as Plasma and
-  CDE use): copy its entry from `/usr/share/applications` to
-  `~/.local/share/applications` and add the option after the program
-  on its `Exec=` lines.
+  in again after using another desktop**: they keep logins in the
+  password manager of the desktop they run in. In Settings > Session,
+  double-click **Saved logins of browsers and Electron programs** to
+  choose CDE's: *KWallet* (as Plasma), *GNOME Keyring* (as GNOME, Xfce,
+  Cinnamon), or *Automatic* (KWallet when KDE's is installed); log out
+  and in again. Desktops without one (TDE,
+  a window manager on its own) need the program started with
+  `--password-store=kwallet6` (or `gnome-libsecret`): copy its entry
+  from `/usr/share/applications` to `~/.local/share/applications` and
+  add the option after the program on its `Exec=` lines.
 - **Calendar says "rpc.cmsd is not responding"**: the calendar server
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:
   `systemctl enable --now /usr/dt/config/systemd/dtcmsd.service`.
-  It only answers this computer; add `-n` to its `ExecStart` line to
-  share calendars over the network.
+  It only answers this computer, whether started by systemd or inetd;
+  add `-n` to its `ExecStart` (or inetd.conf) line to share calendars
+  over the network.
 - **Two Wi-Fi icons, one floating; "an authentication agent already
   exists"**: older versions saved tray applets and agents in the
   session and started them a second time at login. Now programs that

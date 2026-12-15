@@ -392,53 +392,40 @@ UtmpEntryCreate(Widget w, pid_t pid, char *utmpLine)
      * the display name...
      */
     displayName = DisplayString(XtDisplay(w));
-    (void) strncpy(utPtr->UT_HOST, displayName, sizeof(utPtr->UT_HOST));
-#ifdef	UT_HOST_LEN
-    utPtr->UT_HOST_LEN = strlen(displayName + 1);
-#endif	/* UT_HOST_LEN */
-    if (sizeof(utPtr->UT_HOST) < strlen(displayName)) {
-	/* pull off the seat number... */
+    {
+	/* Bounded: the field need not be NUL-terminated when full. */
+	size_t hl = sizeof(utPtr->UT_HOST);
+	size_t dl = strlen(displayName);
+	size_t sl, keep;
+
 	seat = strchr(displayName, ':');
-	/* back up through the display name.  Each time we hit a '.' that
-	 * signals the start of a new domain chunk, see if we can fit
-	 * the display name (less these domain chunks) plus the seat number
-	 * into the structure...
-	 */
-	if (seat - displayName < sizeof(utPtr->UT_HOST)) {
-	    c = utPtr->UT_HOST + (seat - displayName) - 1;
+	if (!seat)
+	    seat = displayName + dl;	/* no seat: an empty one */
+	sl = strlen(seat);
+
+	if (dl <= hl) {
+	    (void) memcpy(utPtr->UT_HOST, displayName, dl);
+	} else if (sl < hl) {
+	    /* host part, cut at the last '.' that leaves room for the
+	     * seat (or simply cut short), then the seat */
+	    keep = hl - sl;
+	    if (keep > (size_t) (seat - displayName))
+		keep = seat - displayName;
+	    for (c = displayName + keep; c > displayName && *c != '.'; c--)
+		;
+	    if (c > displayName)
+		keep = c - displayName;
+	    (void) memcpy(utPtr->UT_HOST, displayName, keep);
+	    (void) memcpy(utPtr->UT_HOST + keep, seat, sl);
 	} else {
-	    c = utPtr->UT_HOST + sizeof(utPtr->UT_HOST) - 1;
+	    /* not even the seat fits: keep its start */
+	    (void) memcpy(utPtr->UT_HOST, seat, hl);
 	}
-	for (; c >= utPtr->UT_HOST; c--) {
-	    /* hit a '.'... */
-	    if ((*c == '.') && (c - utPtr->UT_HOST + strlen(seat) <
-		    sizeof(utPtr->UT_HOST))) {
-		/* everything left of the dot plus the seat will fit!... */
-		break;
-	    }
-	}
-	if (c >= utPtr->UT_HOST) {
-	    /* we can perform a fit with some domains stripped... */
-	    (void) strncpy(c, seat, sizeof(utPtr->UT_HOST) -
-		    (c - utPtr->UT_HOST));
-	    if ((c - utPtr->UT_HOST) + strlen(seat) < sizeof(utPtr->UT_HOST)) {
-		/* null out the end of the host name... */
-		utPtr->UT_HOST[c - utPtr->UT_HOST + strlen(seat)] = '\0';
 #ifdef	UT_HOST_LEN
-		utPtr->UT_HOST_LEN = c - utPtr->UT_HOST + strlen(seat) + 1;
+	for (keep = 0; keep < hl && utPtr->UT_HOST[keep]; keep++)
+	    ;
+	utPtr->UT_HOST_LEN = keep < hl ? keep + 1 : hl;
 #endif	/* UT_HOST_LEN */
-	    }
-	} else {
-	    /* we can't fit even a single full chunk from the domain.
-	     * since it is more important to get the seat number in (the
-	     * host can be obtained from the addr), truncate the host.
-	     */
-	    (void) strncpy(utPtr->UT_HOST - strlen(seat), seat,
-		    strlen(seat));
-#ifdef	UT_HOST_LEN
-	    utPtr->UT_HOST_LEN = strlen(seat);
-#endif	/* UT_HOST_LEN */
-	}
     }
 #endif	/* UT_HOST */
 

@@ -96,9 +96,7 @@
 
 
     /* command path */
-#define	SH_PATH			"/usr/bin/sh"
-#define	CAT_PATH		"/usr/bin/cat"
-#define	XRDB_PATH		"/usr/bin/X11/xrdb"
+#define	SH_PATH			"/bin/sh"
 #define	DTSESSION_RES_PATH	CDE_INSTALLATION_TOP "/bin/dtsession_res"
 
     /* DT dirs */

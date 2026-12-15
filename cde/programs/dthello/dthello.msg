@@ -82,6 +82,7 @@ $                     (2) it is not available on this server
 $ The startup splash (true-color displays)
 20 Clanker Desktop Environment
 21 Starting the desktop...
+22 Common Desktop Environment
 
 $set 99
 $    DO NOT TRANSLATE THESE MESSAGES

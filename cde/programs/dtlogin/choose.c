@@ -387,7 +387,8 @@ ProcessChooserSocket (
 	choice.length = 0;
 	if (XdmcpReadARRAY8 (&buffer, &clientAddress) &&
 	    XdmcpReadCARD16 (&buffer, &connectionType) &&
-	    XdmcpReadARRAY8 (&buffer, &choice))
+	    XdmcpReadARRAY8 (&buffer, &choice) &&
+	    clientAddress.length <= 16 && choice.length <= 255)	/* Clanker */
 	{
 	    Debug ("Read from chooser successfully\n");
 	    if (!RegisterIndirectChoice (&clientAddress, connectionType, &choice))
@@ -471,7 +472,10 @@ Print8Address (
 
   b = buf;
   b[0]='\0';
-  for (i = 0; i < (int)Address->length; i++) {
+  /* Clanker: stop before the buffer fills (a local client chooses the
+   * length); sprintf with a space check works on any libc */
+  for (i = 0; i < (int)Address->length &&
+	      (b - buf) < (int)sizeof(buf) - 5; i++) {
       sprintf(b, " %d", Address->data[i]);
       b = buf + strlen(buf);
   }

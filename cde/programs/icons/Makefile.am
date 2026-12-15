@@ -825,7 +825,8 @@ Dtload.m.pm                     video.l.pm \
 Dtload.t.bm                     video.m.pm \
 Dtload.t_m.bm                   video.t.pm \
 Dtload.t.pm                     virtualbox.l.pm \
-Dtlogo.pm                       virtualbox.m.pm \
+Dtlogo.pm                       DtlogoCDE.pm \
+                                virtualbox.m.pm \
 DtMa.bm                         virtualbox.t.pm \
 Dtmagtp.m.bm                    vlc.l.pm \
 Dtmagtp.m_m.bm                  vlc.m.pm \

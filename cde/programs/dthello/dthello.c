@@ -70,7 +70,7 @@
 #include <X11/StringDefs.h>
 #include <X11/Xutil.h>
 #include <Xm/MwmUtil.h>
-#include <sys/signal.h>
+#include <signal.h>
 #include <Xm/Xm.h>
 #include <Dt/GetDispRes.h>
 #include <Dt/HourGlass.h>
@@ -604,7 +604,9 @@ main (int argc, char **argv)
      */
     if (!bgArgGiven && !fgArgGiven)
 	(void) ModernSplashInit (appcontext,
-	    (char *) GETMESSAGE (4, 20, "Clanker Desktop Environment"),
+	    ClassicBranding() ?
+		(char *) GETMESSAGE (4, 22, "Common Desktop Environment") :
+		(char *) GETMESSAGE (4, 20, "Clanker Desktop Environment"),
 	    (char *) GETMESSAGE (4, 21, "Starting the desktop..."));
 
     welcome = XCreateSimpleWindow (dpy, DefaultRootWindow (dpy), 0, 0,

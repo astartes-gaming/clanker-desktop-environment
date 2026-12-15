@@ -191,6 +191,8 @@ DtBigInitialize(
 
    /* Clanker: follow palette changes on TrueColor displays */
    _DtLivePaletteInitialize(_DtInitTtContextWidget);
+   /* Clanker: the mouse wheel scrolls any scrolled area */
+   _DtWheelScrollInitialize(_DtInitTtContextWidget);
    return (initialized);
 }
 

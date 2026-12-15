@@ -191,6 +191,12 @@ ilBool         bigEndian;
         pFileTag->type = tagType;
         pTagData += 2;
         IL_FLIP_LONG (bigEndian, pTagData, pFileTag->length)
+            /*  Clanker: the length comes from the file; cap each tag at 16 MB
+                so the size arithmetic below (32-bit on some systems) can't wrap.
+            */
+        if ((unsigned long)pFileTag->length >
+            0x00FFFFFFUL / (unsigned long)_ilTagTypeItemSizes [tagType])
+            RFT_FATAL_ERROR (IL_ERROR_FILE_MALFORMED_TAG)
         pTagData += 8;                      /* skip length and data */
         pFileTag++;
         }
@@ -217,7 +223,10 @@ ilBool         bigEndian;
             }
         if (tagFound) {
             mallocSize += (sizeof (ilFileTag) +
-                (pFileTag->length * _ilTagTypeItemSizes [pFileTag->type] + 3)) & ~3;
+                ((unsigned long)pFileTag->length *
+                 (unsigned long)_ilTagTypeItemSizes [pFileTag->type] + 3)) & ~3UL;
+            if (mallocSize > 0x0FFFFFFFUL)  /* Clanker: 256 MB for all tags */
+                RFT_FATAL_ERROR (IL_ERROR_FILE_MALFORMED_TAG)
             *ppTag++ = (ilFileTag *)pFileTag;
             }
         else *ppTag++ = (ilFileTag *)NULL;

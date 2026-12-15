@@ -108,6 +108,7 @@ extern Bool     UsePixmaps;
 extern int	FgColor;
 extern Widget   paletteList;
 extern char     *defaultName;
+extern Boolean ColorThemeAtLogin(void);
 extern Bool     WaitSelection;
 
 extern int NumOfPalettes;

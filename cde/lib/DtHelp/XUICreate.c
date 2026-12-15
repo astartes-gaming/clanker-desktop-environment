@@ -56,6 +56,7 @@
 #include <Xm/Form.h>
 #include <Xm/ScrollBar.h>
 #include <Xm/XmPrivate.h>
+#include <Dt/DtP.h>
 
 /*
  * Canvas Engine
@@ -969,6 +970,10 @@ HelpCreateDA(
 
     pDAS->canvas = _DtCanvasCreate (DefVirtFunctions, (_DtCvPointer) pDAS);
     _DtHelpProcessUnlock();
+
+    /* Clanker: the mouse wheel scrolls Help, also in programs that do
+     * not call DtInitialize (dthelpview, dtterm) */
+    _DtWheelScrollInitialize(pDAS->dispWid);
 
     return (XtPointer) pDAS;
 
