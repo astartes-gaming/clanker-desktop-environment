@@ -129,6 +129,21 @@ CanvasRenderer::dofont(PartialElementFeatures	&return_features,
     }
 }
 
+// Clanker: does a font matching this pattern exist?  XLoadQueryFont
+// fetched the whole font (metrics for every glyph) per styled element
+// and never freed it; listing one name answers the same question.
+static int
+font_exists(Display *display, const char *pattern)
+{
+    int    count = 0;
+    char **names = XListFonts(display, pattern, 1, &count);
+
+    if (names == NULL)
+	return 0;
+    XFreeFontNames(names);
+    return count > 0;
+}
+
 const char *
 CanvasRenderer::get_pattern(const char *fallback, const char *weight, const char *slant, int size)
 {
@@ -393,7 +408,7 @@ pattern_done:
     
     
     //  If the font exists, return a copy
-    if (XLoadQueryFont(display, pattern)) {
+    if (font_exists(display, pattern)) {
 #ifdef FONT_DEBUG
 	printf("pattern = %s.\n", pattern);
 #endif
@@ -433,11 +448,12 @@ pattern_done:
 	    );
 	
 	//  If font does not exist, try using the font cache 
-	if (XLoadQueryFont(display, pattern)) {
+	if (font_exists(display, pattern)) {
 #ifdef FONT_DEBUG
 	    printf("pattern = %s.\n", pattern);
 #endif
 	    xlfd = strdup(pattern);
+	    free(dupfallback);
 	    return(xlfd);	
 	}
     } // end if desktop font
