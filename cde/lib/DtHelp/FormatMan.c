@@ -762,6 +762,39 @@ FormatManPage(
  * Public Functions
  *
  *****************************************************************************/
+/*
+ * Clanker: the spec comes from help volume links and goes to popen()
+ * through the shell, so only allow what a man page reference needs:
+ * names, sections ("1", "3x", "n"), and "-s" (Solaris section flag).
+ * A plain character list, so it doesn't depend on the locale.
+ */
+static int
+ManSpecOk(const char *spec)
+{
+    static const char ok[] =
+	"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+:@-";
+    const char *p = spec;
+    int start = 1, any = 0;
+
+    if (spec == NULL)
+	return 0;
+    for (; *p != '\0'; p++) {
+	if (*p == ' ') {
+	    if (start && p != spec)
+		return 0;		/* doubled or leading space */
+	    start = 1;
+	    continue;
+	}
+	if (strchr(ok, *p) == NULL)
+	    return 0;
+	if (start && *p == '-' && strncmp(p, "-s ", 3) != 0)
+	    return 0;			/* no options other than -s */
+	start = 0;
+	any = 1;
+    }
+    return any;
+}
+
 /*********************************************************************
  * Function: _DtHelpFormatManPage
  *
@@ -800,6 +833,9 @@ _DtHelpFormatManPage(
     myUiInfo.avg_char     = (int)(pDAS->charWidth / 10 +
 					((pDAS->charWidth % 10) ? 1 : 0));
     myUiInfo.nl_to_space  = pDAS->nl_to_space;
+
+    if (!ManSpecOk(man_spec))
+	return -1;
 
     /*
      * pre-append the man command to man specification
