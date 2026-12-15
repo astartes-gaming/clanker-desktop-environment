@@ -940,9 +940,11 @@ fi
 
 dnl Memory-safety hardening.  Every flag is used only if this compiler
 dnl and linker accept it, so old toolchains build as before.
-dnl --disable-hardening turns it all off.  (Position-independent
-dnl executables are not forced: compilers that support them make them by
-dnl default, and forcing -pie breaks libtool's shared libraries.)
+dnl --disable-hardening turns it all off.  Position-independent
+dnl executables are not forced globally (that breaks libtool's shared
+dnl libraries); only the setuid and network programs get PIE_CFLAGS and
+dnl PIE_LDFLAGS, and only when the compiler does not already default to
+dnl PIE and the test program really runs.
 AC_ARG_ENABLE([hardening],
     AS_HELP_STRING([--disable-hardening],
         [do not build with stack protection, _FORTIFY_SOURCE and RELRO]),
@@ -968,6 +970,27 @@ if test "x$enable_hardening" = xyes; then
 ]])], [CPP_COMPILER_FLAGS="${CPP_COMPILER_FLAGS} -D_FORTIFY_SOURCE=2"
         AC_MSG_RESULT([yes])], [AC_MSG_RESULT([no])])
 
+    AC_MSG_CHECKING([whether setuid and network programs need -pie])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#if !defined(__PIE__) && !defined(__pie__)
+#error not PIE by default
+#endif
+]])], [AC_MSG_RESULT([no, already the default])],
+    [if test "x$enable_shared" = xno; then
+        dnl static convenience archives are not PIC: leave PIE off
+        AC_MSG_RESULT([no, shared libraries are disabled])
+     else
+        cde_saved_cflags="$CFLAGS"; cde_saved_ldflags="$LDFLAGS"
+        CFLAGS="$CFLAGS -fPIE"; LDFLAGS="$LDFLAGS -pie"
+        AC_RUN_IFELSE([AC_LANG_PROGRAM([[static int x = 1;]], [[return x - 1;]])],
+            [PIE_CFLAGS=-fPIE; PIE_LDFLAGS=-pie; AC_MSG_RESULT([yes])],
+            [AC_MSG_RESULT([no, -pie does not work here])],
+            [AC_LINK_IFELSE([AC_LANG_PROGRAM([[static int x = 1;]], [[return x - 1;]])],
+                [PIE_CFLAGS=-fPIE; PIE_LDFLAGS=-pie; AC_MSG_RESULT([yes (cross)])],
+                [AC_MSG_RESULT([no])])])
+        CFLAGS="$cde_saved_cflags"; LDFLAGS="$cde_saved_ldflags"
+     fi])
+
     for cde_ldflag in "-Wl,-z,relro" "-Wl,-z,now"; do
         AC_MSG_CHECKING([if the linker accepts $cde_ldflag])
         cde_saved_ldflags="$LDFLAGS"
@@ -977,6 +1000,9 @@ if test "x$enable_hardening" = xyes; then
             [AC_MSG_RESULT([no]); LDFLAGS="$cde_saved_ldflags"])
     done
 fi
+
+AC_SUBST([PIE_CFLAGS])
+AC_SUBST([PIE_LDFLAGS])
 
 dnl Optional memory allocator for every CDE program, e.g.
 dnl --with-malloc=mimalloc, hardened_malloc or jemalloc.  The library
