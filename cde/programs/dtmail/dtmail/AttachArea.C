@@ -217,10 +217,17 @@ AttachArea::initialize()
 			NULL);
 
     // Get pixel data.
-    XmeGetColorObjData(XtScreen(_parent), &colorUse, pixels, XmCO_NUM_COLORS,
-		       &act, &inact, &prim, &second, &text);
-    _foreground = pixels[text].fg;
-    _background = pixels[text].sc;
+    // Clanker: without a session colour server (dtmail run outside
+    // dtsession) this fails and leaves "text" unset; use the pane's own
+    // colours instead of indexing with garbage.
+    if (XmeGetColorObjData(XtScreen(_parent), &colorUse, pixels,
+			   XmCO_NUM_COLORS, &act, &inact, &prim, &second,
+			   &text) && text >= 0 && text < XmCO_NUM_COLORS) {
+	_foreground = pixels[text].fg;
+	_background = pixels[text].sc;
+    } else
+	XtVaGetValues(_w, XmNforeground, &_foreground,
+		      XmNbackground, &_background, NULL);
 
     parWid = _myOwner->textEditor()->get_text_width();
 

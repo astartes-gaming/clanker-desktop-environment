@@ -140,15 +140,23 @@ APOPServer::ptrans_authorize(char *greeting)
 
         // Copy timestamp and password into digestion buffer.
         msg = (char*) malloc((end-start+1) + strlen(_password) + 1);
+        if (msg == NULL)
+            return DTME_MailServerAccess_AuthorizationFailed;
         strcpy(msg, start);
         strcat(msg, _password);
 
         MD5Init(&context);
         MD5Update(&context, (unsigned char*) msg, strlen(msg));
-        
+        /* Clanker: was missing, so APOP sent uninitialized stack bytes */
+        MD5Final(digest, &context);
+
         for (i = 0;  i < 16;  i++) 
           sprintf(ascii_digest+2*i, "%02x", digest[i]);
 
+        /* don't leave the password lying around */
+        memset(msg, 0, strlen(msg));
+        memset(&context, 0, sizeof(context));
+        memset(digest, 0, sizeof(digest));
         free(msg);
     }
 

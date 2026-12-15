@@ -108,10 +108,15 @@ Icon::Icon (
 					DtMEDIUM);
 
     // Get pixel data.
-    XmeGetColorObjData(XtScreen(parent), &colorUse, pixels, XmCO_NUM_COLORS,
-		       &act, &inact, &prim, &second, &text);
-    _cur_fg = pixels[text].fg;
-    _cur_bg = pixels[text].sc;
+    // Clanker: see AttachArea::initialize
+    if (XmeGetColorObjData(XtScreen(parent), &colorUse, pixels,
+			   XmCO_NUM_COLORS, &act, &inact, &prim, &second,
+			   &text) && text >= 0 && text < XmCO_NUM_COLORS) {
+	_cur_fg = pixels[text].fg;
+	_cur_bg = pixels[text].sc;
+    } else
+	XtVaGetValues(parent, XmNforeground, &_cur_fg,
+		      XmNbackground, &_cur_bg, NULL);
 
     n = 0;
     XtSetArg (args[n], XmNshadowThickness, 0);          n++;
