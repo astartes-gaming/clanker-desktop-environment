@@ -208,6 +208,8 @@ int     G_dropx, G_dropy;
 
 static XmFontListEntry FontListDefaultEntry(
                         XmFontList font_list) ;
+static void SearchDestroyCB(Widget w, XtPointer client_data,
+                            XtPointer call_data);
 static void SearchChangedCB(Widget w, XtPointer client_data,
                             XtPointer call_data);
 static void ColumnHeaderCB(Widget w, XtPointer client_data,
@@ -996,6 +998,9 @@ Create(
                          SearchKeyEH, (XtPointer) file_mgr_rec);
       XtAddCallback (file_mgr_rec->search_text, XmNactivateCallback,
                      SearchActivateCB, (XtPointer) file_mgr_rec);
+      file_mgr_rec->search_timer = 0;
+      XtAddCallback (file_mgr_rec->search_text, XmNdestroyCallback,
+                     SearchDestroyCB, (XtPointer) file_mgr_rec);
    }
 
    n = 0;
@@ -6912,23 +6917,54 @@ FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
  * The Application Manager's search box: typing narrows the view to the
  * applications (and groups holding them) whose names contain the text.
  */
+/* Clanker: the redraw waits until typing pauses for 200 ms, so a fast
+ * typist doesn't refilter (and, in the Application Manager, reopen
+ * every group folder) on every keystroke. */
+#define SEARCH_DELAY_MS 200
+
 static void
-SearchChangedCB(Widget w, XtPointer client_data, XtPointer call_data)
+SearchApply(XtPointer client_data, XtIntervalId *id)
 {
    FileMgrRec  *file_mgr_rec = (FileMgrRec *) client_data;
    DialogData  *dialog_data;
    FileMgrData *file_mgr_data;
    char        *text;
 
+   file_mgr_rec->search_timer = 0;
    dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
-   if (dialog_data == NULL)
+   if (dialog_data == NULL || file_mgr_rec->search_text == NULL)
       return;
    file_mgr_data = (FileMgrData *) dialog_data->data;
-   text = XmTextFieldGetString (w);
+   text = XmTextFieldGetString (file_mgr_rec->search_text);
    XtFree (file_mgr_data->search);
    file_mgr_data->search = (text && *text) ? XtNewString (text) : NULL;
    XtFree (text);
    FileMgrRedisplayFiles (file_mgr_rec, file_mgr_data, False);
+}
+
+static void
+SearchChangedCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+
+   if (file_mgr_rec->search_timer)
+      XtRemoveTimeOut (file_mgr_rec->search_timer);
+   file_mgr_rec->search_timer =
+      XtAppAddTimeOut (XtWidgetToApplicationContext (w), SEARCH_DELAY_MS,
+                       SearchApply, client_data);
+}
+
+/* The text field (and the record with it) is going away: a pending
+ * redraw must not fire on it. */
+static void
+SearchDestroyCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+
+   if (file_mgr_rec->search_timer)
+      XtRemoveTimeOut (file_mgr_rec->search_timer);
+   file_mgr_rec->search_timer = 0;
+   file_mgr_rec->search_text = NULL;
 }
 
 static void
