@@ -703,12 +703,17 @@ DoPI(
     FILE *fp
 )
 {
-    char	buf[250], **tok;
+    char	*buf, **tok;
     int		n;
     Trans_t	*t;
+    size_t	len = strlen(pi) + 2;
 
+    /* Clanker: sized to the PI (from the SGML document; it overflowed
+     * a 250-byte stack buffer) */
+    if ((buf = malloc(len)) == NULL)
+	return;
     buf[0] = '_';
-    strcpy(&buf[1], pi);
+    memcpy(&buf[1], pi, len - 1);
     n = 2;
     tok = Split(buf, &n, 0);
     if ((t = FindTransByName(tok[0])) ||
@@ -729,6 +734,7 @@ DoPI(
 	/* fprintf(fp, "[%s]", pi); don't clutter up the output -- steve */
 	if (warnings) fprintf(stderr, "Warning: Unrecognized PI: [%s]\n", pi);
     }
+    free(buf);
 }
 
 /* ______________________________________________________________________ */
