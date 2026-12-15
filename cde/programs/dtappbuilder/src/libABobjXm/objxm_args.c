@@ -728,7 +728,7 @@ objxm_comp_set_label_args(
 	    	{
 		    status = objxm_filebase_to_pixmap(ObjxmP_toplevel, label, &label_pm);
 		    if (status != OK)
-		    	util_printf_err(objxm_pixmap_conversion_error_msg(obj, label, status));
+		    	util_printf_err("%s", objxm_pixmap_conversion_error_msg(obj, label, status));
 	    	}
 	    	if (status == OK)
 	    	{
@@ -858,7 +858,7 @@ objxm_comp_set_icon_args(
         {
             status = objxm_filebase_to_pixmap(ObjxmP_toplevel, icon, &icon_pm);
             if (status != OK)
-                util_printf_err(objxm_pixmap_conversion_error_msg(obj, icon, status));
+                util_printf_err("%s", objxm_pixmap_conversion_error_msg(obj, icon, status));
         }
         if (status == OK)
             objxm_obj_set_ui_arg(shobj, AB_ARG_PIXMAP, XmNiconPixmap,
@@ -873,7 +873,7 @@ objxm_comp_set_icon_args(
         {
             status = objxm_filebase_to_pixmap(ObjxmP_toplevel, mask, &mask_pm);
             if (status != OK)
-                util_printf_err(objxm_pixmap_conversion_error_msg(obj, mask, status));
+                util_printf_err("%s", objxm_pixmap_conversion_error_msg(obj, mask, status));
         }
         if (status == OK)
             objxm_obj_set_ui_arg(shobj, AB_ARG_PIXMAP, XmNiconMask,
