@@ -651,8 +651,9 @@ Deleting one of these returns that part of the desktop to its defaults
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:
   `systemctl enable --now /usr/dt/config/systemd/dtcmsd.service`.
-  It only answers this computer; add `-n` to its `ExecStart` line to
-  share calendars over the network.
+  It only answers this computer, whether started by systemd or inetd;
+  add `-n` to its `ExecStart` (or inetd.conf) line to share calendars
+  over the network.
 - **Two Wi-Fi icons, one floating; "an authentication agent already
   exists"**: older versions saved tray applets and agents in the
   session and started them a second time at login. Now programs that

@@ -174,6 +174,11 @@ _DtCmExtendNameTable(
 	if (index > 0 && index <= (*tbl)->size)
 		return (CSA_E_INVALID_PARAMETER);
 
+	/* Clanker: names come from clients and end up in the calendar
+	 * log; refuse absurd ones */
+	if (name == NULL || strlen(name) > 1024)
+		return (CSA_E_INVALID_ATTRIBUTE);
+
 	if (*tbl == base) {
 		if ((ntbl = _DtCm_make_name_table(basesize, basenames)) == NULL)
 		{

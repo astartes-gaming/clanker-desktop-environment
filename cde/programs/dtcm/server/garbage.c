@@ -152,30 +152,47 @@ _DtCmsDumpDataV1(char *file, _DtCmsCalendar *cal)
 
 	dump_error = CSA_SUCCESS;
 
-	/* Keep the temp log file open during garbage collection. */
-	if ((fd = open(file, O_WRONLY | O_APPEND | O_SYNC)) < 0)
+	/* Keep the temp log file open during garbage collection.
+	 * Clanker: one fsync at the end instead of O_SYNC per entry. */
+	if ((fd = open(file, O_WRONLY | O_APPEND)) < 0)
 	{
 		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
 	}
 
 	if ((stat = _DtCmsAppendAccessByFD(fd, access_read_4,
 	    GET_R_ACCESS(cal))) != CSA_SUCCESS)
-		return (stat);
+		{
+			close(fd);
+			return (stat);
+		}
 
 	if ((stat = _DtCmsAppendAccessByFD(fd, access_write_4,
 	    GET_W_ACCESS(cal))) != CSA_SUCCESS)
-		return (stat);
+		{
+			close(fd);
+			return (stat);
+		}
 
 	if ((stat = _DtCmsAppendAccessByFD (fd, access_delete_4,
 	    GET_D_ACCESS(cal))) != CSA_SUCCESS)
-		return (stat);
+		{
+			close(fd);
+			return (stat);
+		}
 
 	if ((stat = _DtCmsAppendAccessByFD (fd, access_exec_4,
 	    GET_X_ACCESS(cal))) != CSA_SUCCESS)
-		return (stat);
+		{
+			close(fd);
+			return (stat);
+		}
 
 	_DtCmsEnumerateUp(cal, visit1);	/* dump the tree */
 
+	if (fsync(fd) != 0) {
+		close(fd);
+		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
+	}
 	if (close(fd) == EOF)
 		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
 
@@ -189,8 +206,9 @@ _DtCmsDumpDataV2(char *file, _DtCmsCalendar *cal)
 
 	dump_error = CSA_SUCCESS;
 
-	/* Keep the temp log file open during garbage collection. */
-	if ((fd = open(file, O_WRONLY | O_APPEND | O_SYNC)) < 0)
+	/* Keep the temp log file open during garbage collection.
+	 * Clanker: one fsync at the end instead of O_SYNC per entry. */
+	if ((fd = open(file, O_WRONLY | O_APPEND)) < 0)
 	{
 		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
 	}
@@ -199,15 +217,25 @@ _DtCmsDumpDataV2(char *file, _DtCmsCalendar *cal)
 	if (cal->num_attrs > 0) {
 		if ((stat = _DtCmsAppendCalAttrsByFD(fd, cal->num_attrs,
 		    cal->attrs)) != CSA_SUCCESS)
-			return (stat);
+			{
+				close(fd);
+				return (stat);
+			}
 	}
 
 	if ((stat = _DtCmsAppendHTableByFD(fd, cal->entry_tbl->size,
 	    cal->entry_tbl->names, cal->types)) != CSA_SUCCESS)
-		return (stat);
+		{
+			close(fd);
+			return (stat);
+		}
 
 	_DtCmsEnumerateUp(cal, visit2);	/* dump the tree */
 
+	if (fsync(fd) != 0) {
+		close(fd);
+		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
+	}
 	if (close(fd) == EOF)
 		return (CSA_X_DT_E_BACKING_STORE_PROBLEM);
 
