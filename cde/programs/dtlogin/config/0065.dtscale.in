@@ -27,6 +27,8 @@
 _dts_bin="${DT_BINPATH:-/usr/dt/bin}"
 if [ -z "$DT_NO_SCALE" ] && [ -n "$DISPLAY" ] && [ -x "$_dts_bin/dtscale" ]; then
   "$_dts_bin/dtscale" 2>/dev/null
+  # -env prints nothing without a scale setting: skip the second run
+  [ -f "$HOME/.dt/scale" ] &&
   for _dts_kv in `"$_dts_bin/dtscale" -env 2>/dev/null`; do
     _dts_k=${_dts_kv%%=*}
     # the user's own settings (.dtprofile, ~/.profile) come first
