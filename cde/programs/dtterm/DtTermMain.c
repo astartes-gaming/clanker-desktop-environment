@@ -61,6 +61,7 @@
 #include "TermPrimLineDrawP.h"
 #include "TermPrimLineFontP.h"
 #include "TermPrimSetUtmp.h"
+#include "TermPrimUtil.h"
 #include "TermBufferP.h"
 #include "TermP.h"
 #include "TermParseTableP.h"
@@ -1135,6 +1136,13 @@ main(int argc, char **argv)
     Boolean 		  iAmTheServer = False;
 #endif /* SUN_TERMINAL_SERVER */
     
+    /* A setuid dtterm runs as the user from here on: the environment,
+     * locale, resource files and Xlib are all handled without root.
+     * Root comes back (saved set-user-ID) only around the pty and utmp
+     * code, which raises and drops it itself.
+     */
+    (void) _DtTermPrimToggleSuidRoot(False);
+
     (void) atexit(AtExitProc);
 
     if (c = getenv("dttermDebugFlags")) {

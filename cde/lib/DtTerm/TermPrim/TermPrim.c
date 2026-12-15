@@ -64,6 +64,7 @@ extern char * _DtTermPrimGetMessage( char *filename, int set, int n, char *s );
 #include <Xm/VirtKeys.h>
 #include <Xm/MwmUtil.h>
 #include <Xm/DrawP.h>
+#include <errno.h>
 #include "TermHeader.h"
 #include "TermPrimOSDepI.h"		/* for SETENV_LINES_AND_COLS	*/
 #include "TermPrimI.h"
@@ -2060,6 +2061,11 @@ InvokeTerminationCallback(Widget w, pid_t pid, int *stat_loc)
     cb.pid = pid;
     cb.status = *stat_loc;
 
+    /* reaped: its pid (and process group) may be reused from now on,
+     * so Destroy must not signal it */
+    if (pid == tw->term.subprocessPid)
+	tw->term.subprocessPid = 0;
+
     if (tw->term.subprocessTerminationCallback) {
 	(void) XtCallCallbackList(w,
 		tw->term.subprocessTerminationCallback, (XtPointer) &cb);
@@ -2665,15 +2671,16 @@ Destroy(Widget w)
      * if the process id is not >1 (since use of 1 will send the signal
      * to all processes).
      */
-    /* turn on suid root...
+    /* As the user first; root only for a group the user may not signal
+     * (a setuid program such as su still running in it).  A child that
+     * was already reaped has subprocessPid 0.
      */
-    _DtTermPrimToggleSuidRoot(True);
-    if (tw->term.subprocessPid > 1) {
+    if (tw->term.subprocessPid > 1 &&
+	    kill(-tw->term.subprocessPid, SIGHUP) < 0 && errno == EPERM) {
+	_DtTermPrimToggleSuidRoot(True);
 	(void) kill(-tw->term.subprocessPid, SIGHUP);
+	_DtTermPrimToggleSuidRoot(False);
     }
-    /* turn off suid root...
-     */
-    _DtTermPrimToggleSuidRoot(False);
 
     /* clean up our utmp entry... */
 #ifdef HAS_UTEMPTER_LIBRARY
