@@ -369,7 +369,12 @@ findMountEntry (const _Tt_string &network_path)
 	_Tt_file_system_entry_list_cursor
 		entries_cursor(_tt_global->fileSystemEntries);
 
-	_Tt_host_equiv_ptr eq_p = new _Tt_host_equiv();
+	// Clanker: one shared instance, so its host name cache survives
+	// between lookups (was a new one, and new DNS lookups, per call)
+	static _Tt_host_equiv_ptr eq_p;
+	if (eq_p.is_null()) {
+		eq_p = new _Tt_host_equiv();
+	}
 	while (entries_cursor.next()) {
 		current_hostname = entries_cursor->getHostname();
 
@@ -420,11 +425,18 @@ updateFileSystemEntries ()
 	// XXX Due to bug #1126575 - MNTTAB temporarily goes to
 	//     size 0 during automounter updates.  The file stats
 	//     OK, but has no data in it.
+	//     Clanker: a symlink (Linux /etc/mtab -> /proc/self/mounts,
+	//     which always stats as size 0) is not that case: don't sleep
+	//     on it, and never wait more than ~0.3 s.
 	struct pollfd poll_fd;
-	while (mount_table_stat.st_size == 0) {
+	struct stat lst;
+	int tries = 0;
+	if (lstat(TtMntTab, &lst) == 0 && S_ISLNK(lst.st_mode)) {
+		mount_table_stat.st_size = 1;
+	}
+	while (mount_table_stat.st_size == 0 && tries++ < 3) {
 		(void)poll (&poll_fd, 0, 100);
-		// Must use lstat here; mtab is often a symlink
-		if (lstat(TtMntTab, &mount_table_stat)) {
+		if (stat(TtMntTab, &mount_table_stat)) {
 			return;
 		}
 	}
@@ -438,6 +450,10 @@ updateFileSystemEntries ()
 
 	lastMountTime = mount_table_stat.st_mtime;
 #endif
+	// Clanker: without TtMntTab (BSD getfsstat, AIX) firsttime was never
+	// cleared, so the event_counter throttle above never applied and
+	// the whole mount table was re-read on every path mapping.
+	firsttime = 0;
 
 	_tt_global->fileSystemEntries->flush();
 	_Tt_file_system_entry_ptr fse;	
