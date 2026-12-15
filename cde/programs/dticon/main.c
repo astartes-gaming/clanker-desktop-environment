@@ -495,7 +495,18 @@ if (tt_message_status(msg) == TT_WRN_START_MESSAGE) tt_message_reply(msg);
         }
         else if (edit_notifier(NULL, msg, 0))
         {
-           strcpy( msgID, tt_message_arg_val(msg, 1) );
+           /* Clanker: the id and file name come from another process;
+              reject what doesn't fit instead of overflowing. */
+           const char *id = tt_message_arg_val(msg, 1);
+
+           if (id == NULL || strlen(id) >= sizeof(msgID) ||
+               (file && strlen(file) >= 256 /* start_file[] */))
+           {
+              tt_message_fail(msg);
+              edit_notifier(NULL, 0, 1);
+              break;
+           }
+           strcpy( msgID, id );
 
            if (file)
            {
@@ -512,96 +523,84 @@ if (tt_message_status(msg) == TT_WRN_START_MESSAGE) tt_message_reply(msg);
              */
              unsigned char* buf;
              int blen;
-             int wlen;
+             char *copy = NULL;
 
              if (tt_message_arg_bval(msg, 0,
-                                     &buf, &blen) != TT_OK)
+                                     &buf, &blen) != TT_OK || blen < 0 ||
+                 (copy = XtMalloc(blen + 1)) == NULL)
              {
                 tt_message_fail(msg);
                 edit_notifier(NULL, 0, 1);
              }
              else
              {
+                Boolean ok = False;
+
+                /* the buffer need not be NUL-terminated */
+                if (buf) memcpy(copy, buf, blen);
+                copy[blen] = '\0';
+
                 strcpy(start_file, "/tmp/dticon_XXXXXX");
-                { int _tf = mkstemp(start_file); if (_tf >= 0) close(_tf); }
-                if( (buf) && (!strncmp((char *)buf, "/* XPM */", 9)) )
+                /* write through mkstemp's own descriptor (0600) */
+                tt_tmpfile_fd = mkstemp(start_file);
+                if (tt_tmpfile_fd < 0)
+                   ;
+                else if (!strncmp(copy, "/* XPM */", 9))
                 {
                    /* Format XPM */
-                   tt_tmpfile_fd =
-                           open(start_file,
-                                O_CREAT | O_WRONLY | O_NDELAY,
-                                0666);
-                   if (tt_tmpfile_fd && (wlen =
-                                 write(tt_tmpfile_fd,
-                                       buf, blen)) == blen)
-                   {
-                      (void) close(tt_tmpfile_fd);
-                      param_flag[AUTO_FILE] = True;
-                      argsNeedProcessed = True;
-                   }
-                   else {
-                           tt_message_fail(msg);
-                           edit_notifier(NULL, 0, 1);
-                        }
+                   ok = (write(tt_tmpfile_fd, copy, blen) == blen);
+                   (void) close(tt_tmpfile_fd);
                 }
                 else
                 {
-                   /* Format XBM */
-                   /* assume two buffers.... */
-                   tmp = strchr((char *)buf, ';');
-                   tmp ++;
-                   tmplen=blen - strlen(tmp);
+                   /* Format XBM: bitmap up to the first ';', then
+                      an optional mask */
+                   char *semi = strchr(copy, ';');
 
-                     /* read XBM file first*/
-                     /* Grab the first buffer. */
-                     tt_tmpfile_fd =
-                             open(start_file,
-                                  O_CREAT | O_WRONLY | O_NDELAY,
-                                  0666);
-
-                     if (tt_tmpfile_fd && (wlen =
-                                   write(tt_tmpfile_fd,
-                                         buf, tmplen)) == tmplen)
-                     {
-                        (void) close(tt_tmpfile_fd);
-                        param_flag[AUTO_FILE] = True;
-                        argsNeedProcessed = True;
-                     }
-                     else
-                     {
-                             tt_message_fail(msg);
-                            edit_notifier(NULL, 0, 1);
-                     }
-
-                   /* Try to find the second buffer. */
-                   tmp ++;
-                   if(tmp) tmp1=strchr(tmp, ';');
-
-                   if (tmp1)
+                   if (semi != NULL)
                    {
-                      /* we have a mask */
-                      /* construct the name of the mask file */
-                      strcpy(mask_file, start_file);
-                      strcat(mask_file, "_m\0");
-                      tt_tmpMaskfile_fd =
-                            open(mask_file,
-                            O_CREAT | O_WRONLY | O_NDELAY,
-                            0666);
-                      /* Read the mask fro the seconf buffer. */
-                      if (tt_tmpMaskfile_fd && (wlen =
-                      write(tt_tmpMaskfile_fd,
-                            tmp, strlen(tmp))) == strlen(tmp))
+                      int tmplen = (int)(semi - copy) + 1;
+
+                      ok = (write(tt_tmpfile_fd, copy, tmplen) == tmplen);
+                      (void) close(tt_tmpfile_fd);
+
+                      tmp = semi + 1;
+                      if (ok && *tmp) tmp++;
+                      tmp1 = ok ? strchr(tmp, ';') : NULL;
+                      if (tmp1)
                       {
-                         (void) close(tt_tmpMaskfile_fd);
-                         param_flag[AUTO_FILE] = True;
-                         argsNeedProcessed = True;
+                         int mlen = strlen(tmp);
+
+                         snprintf(mask_file, sizeof(mask_file), "%s_m",
+                                  start_file);
+                         unlink(mask_file);
+                         tt_tmpMaskfile_fd = open(mask_file,
+                               O_CREAT | O_EXCL | O_WRONLY | O_NDELAY
+#ifdef O_NOFOLLOW
+                               | O_NOFOLLOW
+#endif
+                               , 0600);
+                         ok = (tt_tmpMaskfile_fd >= 0 &&
+                               write(tt_tmpMaskfile_fd, tmp, mlen) == mlen);
+                         if (tt_tmpMaskfile_fd >= 0)
+                            (void) close(tt_tmpMaskfile_fd);
                       }
-                      else {
-                              tt_message_fail(msg);
-                              edit_notifier(NULL, 0, 1);
-                           }
                    }
+                   else
+                      (void) close(tt_tmpfile_fd);
                 } /* else XBM Format */
+
+                if (ok)
+                {
+                   param_flag[AUTO_FILE] = True;
+                   argsNeedProcessed = True;
+                }
+                else
+                {
+                   tt_message_fail(msg);
+                   edit_notifier(NULL, 0, 1);
+                }
+                XtFree(copy);
              }
            }
         }
