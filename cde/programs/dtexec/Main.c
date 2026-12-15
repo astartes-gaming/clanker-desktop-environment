@@ -1259,7 +1259,7 @@ main (
      */
     shutdownPhaseG = SDP_DONE_STARTING;	/* triggered with rediscoverSigCldG */
     timeoutShort.tv_sec  = 0;		/* in quick rediscovery mode */
-    timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT;
+    timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT * 1000L; /* ms -> us (Clanker: was 20 us, a busy spin) */
     timeoutLong.tv_sec  = 86400;	/* don't thrash on rediscovery */
     timeoutLong.tv_usec = 0;
 
@@ -1275,7 +1275,7 @@ main (
         */
 
        timeoutShort.tv_sec  = 0;               /* in quick rediscovery mode */
-       timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT;
+       timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT * 1000L; /* ms -> us (Clanker: was 20 us, a busy spin) */
        timeoutLong.tv_sec  = 86400;    /* don't thrash on rediscovery */
        timeoutLong.tv_usec = 0;
 #endif
