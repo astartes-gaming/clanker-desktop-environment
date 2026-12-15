@@ -384,8 +384,8 @@ lock_it(void)
  * rpc.cmsd listens on every interface; without -n it answers only
  * local callers, so the calendars aren't reachable from the network.
  */
-static int
-caller_is_local(SVCXPRT *transp)
+int
+_DtCmsCallerIsLocal(SVCXPRT *transp)
 {
 	struct sockaddr *sa;
 
@@ -433,7 +433,9 @@ program(struct svc_req *rqstp, SVCXPRT *transp)
 	/* set rpc_in_process so that sighup handler won't exit right away */
 	rpc_in_process = 1;
 
-	if (standalone && !allow_network && !caller_is_local(transp)) {
+	/* Clanker: from inetd/rpcbind too; AUTH_UNIX names are only
+	 * believable from this machine.  -n allows other hosts. */
+	if (!allow_network && !_DtCmsCallerIsLocal(transp)) {
 		svcerr_auth(transp, AUTH_TOOWEAK);
 		goto done;
 	}
@@ -787,11 +789,12 @@ main(int argc, char **argv)
 #endif /* __sun */
 
 #ifndef AIX
-	if(-1 == setegid (daemon_gid)) {
-	        perror(strerror(errno));
-	}
-	if(-1 == seteuid (daemon_uid)) {
-	        perror(strerror(errno));
+	/* Clanker: never go on serving as root because a switch failed.
+	 * (The real uid stays 0: log.c needs it to chown new calendars.) */
+	if (-1 == setegid (daemon_gid) || -1 == seteuid (daemon_uid)) {
+	        perror("rpc.cmsd: cannot switch to the daemon user");
+	        if (geteuid() == 0)
+	                exit(1);
 	}
 #endif /* AIX */
 

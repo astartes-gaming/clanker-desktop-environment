@@ -532,6 +532,35 @@ _ConvertCallbackData(cmcb_update_callback_args *args, _CallbackInfo **cbi)
 		user->user_name = ncbi->user;
 
 	ncbi->reason = args->data.reason;
+
+	/* Clanker: the callback comes from the network unauthenticated;
+	 * the decoder allows a NULL union member, and an unknown reason
+	 * would hand the client NULL data */
+	{
+		int ok;
+
+		switch (ncbi->reason) {
+		case CSA_CB_CALENDAR_LOGON:
+		case CSA_CB_CALENDAR_DELETED:
+			ok = 1; break;
+		case CSA_CB_CALENDAR_ATTRIBUTE_UPDATED:
+			ok = args->data.data.cdata != NULL; break;
+		case CSA_CB_ENTRY_ADDED:
+			ok = args->data.data.adata != NULL; break;
+		case CSA_CB_ENTRY_DELETED:
+			ok = args->data.data.ddata != NULL; break;
+		case CSA_CB_ENTRY_UPDATED:
+			ok = args->data.data.udata != NULL; break;
+		default:
+			ok = 0; break;
+		}
+		if (!ok) {
+			free(user);
+			_FreeCallbackInfo(ncbi);
+			return (CSA_E_INVALID_PARAMETER);
+		}
+	}
+
 	switch (ncbi->reason) {
 	case CSA_CB_CALENDAR_LOGON:
 		if ((ldata = (CSA_logon_callback_data *)calloc(1,
