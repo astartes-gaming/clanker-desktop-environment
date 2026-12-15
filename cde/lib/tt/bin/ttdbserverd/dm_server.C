@@ -822,6 +822,80 @@ _tt_isaddindex_1(_Tt_isaddindex_args *args, SVCXPRT * /* transp */)
 }
 
 /*
+ * Clanker: is path a table in a ToolTalk database directory?  The ISAM
+ * RPCs run as root on whatever path the client sends, so accept only an
+ * absolute path, with no "." or ".." components, whose directory is
+ * named exactly TT_DB and really is one (not a symlink to elsewhere),
+ * and whose table files, if they exist, are not symlinks.  When
+ * creating, the TT_DB directory itself may still be missing, but its
+ * parent must exist.
+ */
+static int
+tt_db_path_ok(const char *path, int creating)
+{
+	const char *p, *slash, *dirstart;
+	char dir[MAXPATHLEN], real[MAXPATHLEN], file[MAXPATHLEN];
+	static const char *const ext[] = { ".rec", ".ind", ".var" };
+	struct stat st;
+	size_t len;
+	int i;
+
+	if (!path || path[0] != '/' ||
+	    (len = strlen(path)) >= MAXPATHLEN - 32)
+		return 0;
+	for (p = path; *p; p = slash) {		/* each component */
+		while (*p == '/')
+			p++;
+		slash = strchr(p, '/');
+		if (!slash)
+			slash = p + strlen(p);
+		if ((slash - p == 1 && p[0] == '.') ||
+		    (slash - p == 2 && p[0] == '.' && p[1] == '.'))
+			return 0;
+	}
+	slash = strrchr(path, '/');
+	if (slash == path || slash[1] == '\0')
+		return 0;
+	memcpy(dir, path, slash - path);
+	dir[slash - path] = '\0';
+	dirstart = strrchr(dir, '/') + 1;
+	if (strcmp(dirstart, "TT_DB") != 0)
+		return 0;
+	if (realpath(dir, real) != NULL) {
+		p = strrchr(real, '/');
+		if (!p || strcmp(p + 1, "TT_DB") != 0)
+			return 0;
+	} else {
+		if (!creating || errno != ENOENT)
+			return 0;
+		if (dirstart - dir > 1)
+			dir[dirstart - dir - 1] = '\0';
+		else
+			dir[1] = '\0';
+		if (realpath(dir, real) == NULL)
+			return 0;
+	}
+	for (i = 0; i < 3; i++) {
+		snprintf(file, sizeof(file), "%s%s", path, ext[i]);
+		if (lstat(file, &st) == 0 && S_ISLNK(st.st_mode))
+			return 0;
+	}
+	return 1;
+}
+
+static _Tt_isam_results *
+tt_db_path_denied(const char *here)
+{
+	res.result = -1;
+	res.iserrno = DM_ACCESS_DENIED;
+	_tt_syslog(errstr, LOG_ERR, "%s: %s", here,
+		   catgets(_ttcatd, 5, 3, "Security violation: "
+			   "RPC call wanted me to open a file that "
+			   "is not a ToolTalk database"));
+	return &res;
+}
+
+/*
  *  _tt_isbuild_1 - wrapper for NetISAM isbuild.  The input path is in the form
  *	<host>::<local path>
  */
@@ -835,6 +909,10 @@ _tt_isbuild_1(_Tt_isbuild_args *args, SVCXPRT * /* transp */)
 	isreclen = args->isreclen;
 	prev_umask = umask(~(S_IRUSR+S_IWUSR));	// Only I can read and write
 	db_path = map_old_db_to_new_db(args->path);
+	if (db_path.is_null() || !tt_db_path_ok((char *)db_path, 1)) {
+		umask(prev_umask);
+		return tt_db_path_denied(here);
+	}
 	res.result = isbuild(db_path, args->reclen, args->key, args->mode);
 	umask(prev_umask);
 	if (res.result == -1) {
@@ -1026,6 +1104,8 @@ _tt_isdelrec_1(_Tt_isdelrec_args *args, SVCXPRT *transp)
 _Tt_isam_results *
 _tt_iserase_1(char **path, SVCXPRT * /* transp */)
 {
+	if (!path || !tt_db_path_ok(*path, 0))
+		return tt_db_path_denied("_tt_iserase_1()");
 	res.result = iserase(*path);
 	res.iserrno = iserrno;
 	if (res.result == -1) {
@@ -1056,35 +1136,12 @@ _tt_isopen_1(_Tt_isopen_args *args, SVCXPRT * /* transp */)
 		return (&res);
 	}
 	// bugid 1049947: someone could use our dbserver to get at
-	// other isam files on the same machine.  Protect (lightly)
-	// against this by making sure "TT_DB" is in the path.
-	// Someone could still bypass this by making symlinks to the
-	// file he wants to get at, so the "right way" to fix this
-	// would be to write a distinctive signature into the APPL_MAGIC
-	// bucket, and check for that signature on open.  However,
-	// that's a more widespread change than we want to try to
-	// squeeze in only hours from Beta...  RFM 1/28/90
-
-	int l = db_path.len();
-	int tl = strlen("TT_DB");
-	int j;
-	for (j = 0; j<l; j++) {
-		if (0==strncmp((char *)db_path+j,"TT_DB",tl)) {
-			break;
-		}
+	// other isam files on the same machine.  The path must name a
+	// table in a real TT_DB directory (it used to be enough for
+	// "TT_DB" to appear anywhere in it, which ../ got around).
+	if (!tt_db_path_ok((char *)db_path, 1)) {
+		return tt_db_path_denied(here);
 	}
-	if (j==l) {
-		// Might consider logging this one to the console, since
-		// it's evidence of an attempted security violation.
-		res.result = -1;
-		res.iserrno = DM_ACCESS_DENIED;
-		_tt_syslog(errstr, LOG_ERR,
-			   catgets(_ttcatd, 5, 3, "Security violation: "
-				   "RPC call wanted me to open a file that "
-				   "is not a ToolTalk database"));
-		return(&res);
-	}
-
 
 	memcpy(_tt_log_file, (char *)db_path, prefix_len);
 	snprintf(_tt_log_file + prefix_len, MAXPATHLEN - prefix_len, "%s", _TT_LOG_FILE);
@@ -1100,6 +1157,9 @@ _tt_isopen_1(_Tt_isopen_args *args, SVCXPRT * /* transp */)
 		return (&res);
 	}
 
+	if (!tt_db_path_ok((char *)db_path, 1)) {
+		return tt_db_path_denied(here);
+	}
 	res.result = cached_isopen((char *)db_path, args->mode);
 	if (res.result != -1) {	/* record database name and isfd */
 	  _tt_db_table[res.result].db_path = db_path;

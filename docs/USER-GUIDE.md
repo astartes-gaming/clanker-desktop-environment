@@ -605,6 +605,8 @@ login.
 | `DTSOURCEPROFILE=true` | Also read `~/.profile` at login |
 | `TT_ALLOW_REMOTE=1`, `DT_ICE_TCP=1` | Allow ToolTalk / the session manager over the network (off by default) |
 
+The ToolTalk database server, `rpc.ttdbserverd`, accepts plain (`AUTH_UNIX`) requests only from this machine. If several machines share ToolTalk databases over NFS, start it with `-r` on the file server to allow them again. `-a des` is the secure choice where DES authentication is available.
+
 ## Files Clanker keeps in your home folder
 
 | File | Written by |

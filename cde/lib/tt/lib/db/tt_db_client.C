@@ -1567,7 +1567,11 @@ iscntl(int isfd, int func, char *arg)
 		return -1;
 	}
 	iserrno = isresult->iserrno;
-	memcpy(arg, isresult->arg.arg_val, isresult->arg.arg_len);
+	if (isresult->arg.arg_val) {
+		memcpy(arg, isresult->arg.arg_val,
+		       isresult->arg.arg_len < ISAPPLMAGICLEN ?
+		       isresult->arg.arg_len : ISAPPLMAGICLEN);
+	}
 	if (isresult->arg.arg_val != 0) {
 		xdr_free((xdrproc_t)xdr_Tt_iscntl_results, (char *)isresult);
 	}
@@ -1631,8 +1635,22 @@ isread(int isfd, char *rec, int mode)
 	args.rec.rec_val = rec;
 	args.mode = mode;
 	args.isrecnum = -1;
+	int maxlen = isreclen;	/* the caller's buffer */
 	_Tt_isread_results *isresult = _tt_isread_1(&args, dbServer);
 	if (!isresult) {
+		iserrno = ERPC;
+		return -1;
+	}
+	/* the length comes from the server: it must fit rec, and the
+	 * record actually sent */
+	if (isresult->isresult.result != -1 &&
+	    (isresult->isreclen < 0 || isresult->isreclen > maxlen ||
+	     isresult->isreclen > (int) isresult->rec.rec_len ||
+	     (isresult->isreclen > 0 && !isresult->rec.rec_val))) {
+		if (isresult->rec.rec_val != 0) {
+			xdr_free((xdrproc_t)xdr_Tt_isread_results,
+				 (char *)isresult);
+		}
 		iserrno = ERPC;
 		return -1;
 	}
