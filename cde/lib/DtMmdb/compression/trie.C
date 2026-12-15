@@ -150,7 +150,7 @@ trie::~trie()
    for ( unsigned int i=0; i<alphabet_sz; i++ )
       delete alphabet[i];
 
-   delete alphabet;
+   delete [] alphabet;	// Clanker: it's an array
 }
 
 void trie::extend_alphabet()
@@ -163,6 +163,10 @@ void trie::extend_alphabet()
         new_alphabet[k + estimated_sz] = 0;
      }
 
+     // Clanker: install the new array (it was leaked, and the full
+     // old one kept being written past its end)
+     delete [] alphabet;
+     alphabet = new_alphabet;
      estimated_sz *= 2;
   }
 }
