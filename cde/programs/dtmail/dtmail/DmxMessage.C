@@ -206,12 +206,15 @@ DmxMsg::getHeaders (DtMailBoolean abbreviated_only)
 		   strlen(separator) +
 		   strlen(newline) + 1;
 
-	if (count > buffer_size)
+	if (count >= buffer_size)
 	{
 	    // Need to increase buffer size.
 	    char	*new_buffer;
 	    
-	    buffer_size *= 2;
+	    // Clanker: double until it fits (one doubling wasn't enough
+	    // for long headers)
+	    while (count >= buffer_size)
+		buffer_size *= 2;
 	    new_buffer = new char [buffer_size];
 	    memset(new_buffer, 0, buffer_size);
 
@@ -299,7 +302,7 @@ DmxMsg::display (
     int			mode = 0;
 
     // For CHARSET
-    char		v3_cs[64],
+    char		v3_cs[64] = "",	/* Clanker: was uninitialized */
 			*mime_cs = NULL,
 			*from_cs = NULL,
 			*to_cs = NULL;
@@ -335,7 +338,7 @@ DmxMsg::display (
 	value.clear();
 	firstPart->getHeader(env, DtMailMessageV3charset, DTM_TRUE, value);
 	if (env.isNotSet()) {
-	    strcpy(v3_cs, *(value[0]));
+	    { strncpy(v3_cs, *(value[0]), sizeof(v3_cs) - 1); v3_cs[sizeof(v3_cs) - 1] = '\0'; }
 	} else {
 	     err = DTM_TRUE;
 	     env.clear();
@@ -371,7 +374,7 @@ DmxMsg::display (
             value.clear();
             envelope->getHeader(env, DtMailMessageV3charset, DTM_TRUE, value);
             if (env.isNotSet()) {
-                strcpy(v3_cs, *(value[0]));
+                { strncpy(v3_cs, *(value[0]), sizeof(v3_cs) - 1); v3_cs[sizeof(v3_cs) - 1] = '\0'; }
             } else {
 	  	err = DTM_TRUE;
                 env.clear();
@@ -392,9 +395,9 @@ DmxMsg::display (
 		 			NULL,
 		 			NULL,
 		 			&ret);
-	strcpy(v3_cs, "DEFAULT");
-	strcat(v3_cs, ".");
-	strcat(v3_cs, ret);
+	strcpy(v3_cs, "DEFAULT.");
+	if (ret)
+	    strncat(v3_cs, ret, sizeof(v3_cs) - strlen(v3_cs) - 1);
 	free(ret);
     }
 

@@ -74,6 +74,7 @@
 #ifndef BUTTONINTERFACE
 #define BUTTONINTERFACE
 
+#include <stddef.h>
 #include "CmdInterface.h"
 
 class ButtonInterface : public CmdInterface {
@@ -85,6 +86,6 @@ class ButtonInterface : public CmdInterface {
     ~ButtonInterface ( void );
 #endif /* CAN_INLINE_VIRTUALS */
 
-    static void mapName(const char * input, char * output);
+    static void mapName(const char * input, char * output, size_t outlen);
 };
 #endif
