@@ -75,7 +75,7 @@ ButtonInterface::ButtonInterface ( Widget parent,
     // We need to generate a button name that doesn't have illegal characters.
     //
     char w_name[200];
-    mapName(_name, w_name);
+    mapName(_name, w_name, sizeof(w_name));
 
     XmString label = XmStringCreateLocalized(_cmd->getLabel());
     _w = XtVaCreateWidget (w_name, 
@@ -125,9 +125,11 @@ ButtonInterface::~ButtonInterface(void)
 #endif /* ! CAN_INLINE_VIRTUALS */
 
 void
-ButtonInterface::mapName(const char * input, char * output)
+ButtonInterface::mapName(const char * input, char * output, size_t outlen)
 {
-    strcpy(output, input);
+    // Clanker: bounded; names include mailbox paths of any length
+    strncpy(output, input, outlen - 1);
+    output[outlen - 1] = '\0';
     for (char * cur = output; *cur; cur++) {
 	if (isspace(*cur) || *cur == ',') {
 	    *cur = '_';

@@ -275,7 +275,9 @@ DmxPrintJob::execute (void)
               subject[j++] = orig_subject[i];
         }
         subject[j] = '\0';
-        sprintf(filename, "%s/%s.ps", getenv("HOME"), subject);
+        // Clanker: bounded; $HOME and the subject can be long
+        snprintf(filename, MAXPATHLEN+1, "%s/%s.ps",
+                 getenv("HOME") ? getenv("HOME") : ".", subject);
 
 	_print_setup->setPrintToFileName(filename);
         free(orig_subject);

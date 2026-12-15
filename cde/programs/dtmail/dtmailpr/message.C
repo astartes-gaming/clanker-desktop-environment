@@ -169,24 +169,33 @@ DmxMsg::printHeader (enum DmxHeaderType htype)
 	// the addlInfo string is any extra info needed by the
 	// viewer, such as a message number
 
-	char *buffer = new char [1024];
-	memset (buffer, 0, 1024);
+	// Clanker: sized to the formatted header (the headers come from
+	// the mail; a fixed 1024 bytes overflowed), and the formatted
+	// header is freed.
+	char *h = NULL;
+	char *buffer;
+
+	if (htype == MSGLIST || htype == MSGHEADER)
+		h = formatHeader (msgHeader, htype);
+	buffer = new char [(h ? strlen (h) : 0) + strlen (indicator) +
+			   strlen (status) +
+			   (addlInfo ? strlen (addlInfo) : 0) + 4];
+	buffer[0] = '\0';
 
 	switch (htype)
 	{
 		case MSGLIST:
 			sprintf (buffer, "%s%s%s %s",
-				indicator, status, addlInfo,
-				formatHeader (msgHeader, MSGLIST));
+				indicator, status, addlInfo ? addlInfo : "", h);
 			break;
 		case MSGHEADER:
-			sprintf (buffer, "%s",
-				formatHeader (msgHeader, MSGHEADER));
+			sprintf (buffer, "%s", h);
 			break;
 		default:
 			printf ("error in DmxMsg::display\n");
 			break;
 	}
+	delete [] h;
 
 
 	return buffer;
@@ -210,6 +219,7 @@ DmxMsg::display (void)
 // For CHARSET
 	char *mime_cs = NULL, *from_cs = NULL, *to_cs = NULL;
 	char *v3_cs = new char [64];
+	v3_cs[0] = '\0';		// Clanker: was uninitialized
 	
 	if (cachedValues != B_TRUE)
 		parse ();	// read in body part info
@@ -241,7 +251,7 @@ DmxMsg::display (void)
 	  value.clear();
 	  firstPart->getHeader(env, DtMailMessageV3charset, DTM_TRUE, value);
 	  if (env.isNotSet()) {
-		 strcpy(v3_cs, *(value[0]));
+		 { strncpy(v3_cs, *(value[0]), 63); v3_cs[63] = '\0'; }
 	  } else {
 		 err = B_TRUE;
 		 env.clear();
@@ -273,7 +283,7 @@ DmxMsg::display (void)
         value.clear();
         envelope->getHeader(env, DtMailMessageV3charset, DTM_TRUE, value);
         if (env.isNotSet()) {
-           strcpy(v3_cs, *(value[0]));
+           { strncpy(v3_cs, *(value[0]), 63); v3_cs[63] = '\0'; }
         } else {
 	  	   err = B_TRUE;
            env.clear();
@@ -294,9 +304,9 @@ DmxMsg::display (void)
 		 NULL,
 		 NULL,
 		 &ret);
-	  strcpy(v3_cs, "DEFAULT");
-	  strcat(v3_cs, ".");
-	  strcat(v3_cs, ret);
+	  strcpy(v3_cs, "DEFAULT.");
+	  if (ret)
+	      strncat(v3_cs, ret, 63 - strlen(v3_cs));
 	  free(ret);
    }
 
