@@ -270,7 +270,7 @@ POP3Server::ptrans_fldstate_read(int *countp, int *newp)
 // Capture the sizes of all messages.
 //
 DTMailError_t
-POP3Server::ptrans_msgsizes(int, int *sizes)
+POP3Server::ptrans_msgsizes(int count, int *sizes)
 {
     static char		*pname = "POP3Server::ptrans_msgsizes";
     char		buf[DTMAS_POPBUFSIZE+1];
@@ -281,7 +281,7 @@ POP3Server::ptrans_msgsizes(int, int *sizes)
     
     while (SockGets(buf, sizeof(buf), _sockfp))
     {
-	int curmsg, cursize;
+	int curmsg = 0, cursize;
 
 	if (strlen(buf) > 0 && buf[strlen(buf)-1] == '\n')
 	  buf[strlen(buf)-1] = '\0';
@@ -293,10 +293,10 @@ POP3Server::ptrans_msgsizes(int, int *sizes)
 
 	if (buf[0] == '.')
 	  break;
-	else if (sscanf(buf, "%d %d", &curmsg, &cursize) == 2)
+	/* Clanker: the server picks curmsg; only believe it in range */
+	else if (sscanf(buf, "%d %d", &curmsg, &cursize) == 2
+		 && curmsg >= 1 && curmsg <= count)
 	  sizes[curmsg-1] = cursize;
-	else
-	  sizes[curmsg-1] = -1;
     }
 
     return DTME_NoError;

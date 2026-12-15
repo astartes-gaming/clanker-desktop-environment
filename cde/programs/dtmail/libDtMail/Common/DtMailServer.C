@@ -421,10 +421,10 @@ DtMailServer::get_mailrc_value(
     DtMailEnv		error;
     DtMail::MailRc	*mailrc = ssn->mailRc(error);
     const char		*value = NULL;
-    static char		idbuf[DTMAS_IDSIZE+1];
+    static char		idbuf[MAXPATHLEN+64];
     char		*charval = NULL;
 
-    DTMAS_CONCAT_MAILRC_KEY(idbuf, pfx, id);
+    DTMAS_CONCAT_MAILRC_KEY(idbuf, sizeof(idbuf), pfx, id);
     mailrc->getValue(error, idbuf, &value, decrypt);
     if (error.isSet())
     {
@@ -451,10 +451,10 @@ DtMailServer::get_mailrc_value(
     DtMailEnv		error;
     DtMail::MailRc	*mailrc = ssn->mailRc(error);
     const char		*value = NULL;
-    static char		idbuf[DTMAS_IDSIZE+1];
+    static char		idbuf[MAXPATHLEN+64];
     Boolean		boolval = FALSE;
 
-    DTMAS_CONCAT_MAILRC_KEY(idbuf, pfx, id);
+    DTMAS_CONCAT_MAILRC_KEY(idbuf, sizeof(idbuf), pfx, id);
     mailrc->getValue(error, idbuf, &value);
     if (error.isSet())
       boolval = dflt;
@@ -624,7 +624,11 @@ DtMailServer::retrieve_messages(DtMailEnv &error)
 	    /* we may need to get sizes in order to check message limits */
 	    if (_sizelimit)
 	    {
-	        msgsizes = (int *)malloc(sizeof(int) * count);
+	        msgsizes = (int *)malloc(sizeof(int) * (count > 0 ? count : 1));
+	        if (msgsizes == NULL) goto closeServer;
+	        /* Clanker: unknown until the server says otherwise */
+	        for (num = 0; num < count; num++)
+	            msgsizes[num] = -1;
 
 	        vtalarm_setitimer(_timeout);
 	        ok = ptrans_msgsizes(count, msgsizes);

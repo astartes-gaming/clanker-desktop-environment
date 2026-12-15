@@ -50,6 +50,37 @@
 #include "RFCImpl.hh"
 #include "str_utils.h"
 
+// Clanker: append up to n bytes (stopping at a NUL, like strncat) to a
+// growing buffer.  The parts' sizes and headers come from the mail, so
+// nothing about them may size a fixed buffer.
+static int
+partial_append(char **buf, size_t *cap, size_t *len, const char *s, size_t n)
+{
+    const char *nul = (const char *) memchr(s, '\0', n);
+
+    if (nul != NULL)
+	n = (size_t) (nul - s);
+    if (n >= ((size_t) -1) / 2 - *len)
+	return 0;
+    if (*len + n + 1 > *cap) {
+	size_t	ncap = (*len + n + 1) * 2;
+	char	*t = (char *) realloc(*buf, ncap);
+
+	if (t == NULL)
+	    return 0;
+	*buf = t;
+	*cap = ncap;
+    }
+    memcpy(*buf + *len, s, n);
+    *len += n;
+    (*buf)[*len] = '\0';
+    return 1;
+}
+#define PAPPEND(s, n) \
+    do { if (!partial_append(&newMessage, &nmCap, &nmLen, (s), (n))) \
+	   nmFail = 1; } while (0)
+#define PAPPENDS(s) do { const char *s_ = (s); PAPPEND(s_, strlen(s_)); } while (0)
+
 static const char	* contentType = "content-type";
 static const char	* partial = "message/partial";
 
@@ -232,6 +263,8 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
     // parts have arrived. (the last partial message must have
     // the total in it).
     //
+    if (totalParts > 10000)		// Clanker: from the mail
+      totalParts = 0;
     if (totalParts > 0) {
 
       char		* dummy = (char *) calloc(1, totalParts * sizeof(RFCMessage *));
@@ -243,7 +276,9 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
       // in the list.
       //
       for (offset = 0 ; offset < _partialListCount ; offset++) {
-	if (strcasecmp(_partialList[offset]->id, data->id) == 0) {
+	if (strcasecmp(_partialList[offset]->id, data->id) == 0 &&
+	    _partialList[offset]->number >= 1 &&	// Clanker: from the
+	    _partialList[offset]->number <= totalParts) {	// mail
 	  messages[_partialList[offset]->number - 1]
 	    = _partialList[offset]->msg;
 	}
@@ -297,10 +332,18 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 	// Pick 10% more space for the headers, or a random size for
 	// the new message.
 	//
-	totalSize = (totalSize > 10*1024) ? (int) (totalSize*1.1) : (20*1024);
+	// Clanker: start from a guess, but grow to what is really appended
+	// (Content-Length is whatever the sender wrote).
+	size_t		nmCap = 20*1024, nmLen = 0;
+	int		nmFail = 0;
+	char 		* newMessage = (char *)malloc(nmCap);
 
-	char 		* newMessage = (char *)malloc(totalSize);
-
+	if (newMessage == NULL) {
+	  error.setError(DTME_NoMemory);
+	  free(messages);
+	  free(type);
+	  return msg;
+	}
 	newMessage[0] = '\0';
 
 	//
@@ -329,8 +372,7 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 
 	  unixFromLine = env->unixFrom(error, fromLen);
 	  if (unixFromLine != NULL) {
-	    strncat(newMessage, unixFromLine, fromLen);
-	    newMessage[fromLen] = '\0';
+	    PAPPEND(unixFromLine, (size_t) fromLen);
 	  }
 	  if (error.isNotSet()) {
 
@@ -358,11 +400,11 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 		  if (unixFromLine != NULL && headerNumber == 0) {
 		    continue;
 		  }
-		  strcat(newMessage, headerName);
-		  strcat(newMessage, ": ");
+		  PAPPENDS(headerName);
+		  PAPPENDS(": ");
 		  
-		  strcat(newMessage, *(headerValue[dupOffset]));
-		  strcat(newMessage, "\n");
+		  PAPPENDS(*(headerValue[dupOffset]));
+		  PAPPENDS("\n");
 		}
 	      }
 
@@ -402,7 +444,7 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 
 	    const void		* contents;
 	    const char		* embHeader1St;
-	    char		* endHeader;
+	    char		* endHeader = NULL;
 
 	    //
 	    // Get the body part of the first message. It contains
@@ -424,7 +466,9 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 
 		if (endHeader != NULL) {
 		  RFCEnvelope	embEnv(error,
-				       (DtMail::Message *)NULL,
+				       // Clanker: was NULL, which
+				       // crashed reading its headers
+				       (DtMail::Message *)messages[0],
 				       (const char *)contents,
 				       (int)((unsigned long)endHeader
 					     - (unsigned long)contents));
@@ -458,10 +502,10 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 			       ; dupOffset < duplicateCount
 			       ; dupOffset++ ) {
 
-			    strcat(newMessage, headerName);
-			    strcat(newMessage, ": ");
-			    strcat(newMessage, *(headerValue[dupOffset]));
-			    strcat(newMessage, "\n");
+			    PAPPENDS(headerName);
+			    PAPPENDS(": ");
+			    PAPPENDS(*(headerValue[dupOffset]));
+			    PAPPENDS("\n");
 			  }
 			}
 
@@ -480,25 +524,21 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 		      } while(error.isNotSet() && headerHandle != NULL);
 		      //
 		      headerValue.clear();
-		      strcat(newMessage, "\n");	// End of headers.
+		      PAPPENDS("\n");	// End of headers.
 		    }
 		  }
 		}
 	      }
-	      if (error.isNotSet()) {
+	      if (error.isNotSet() && endHeader != NULL) {	// Clanker
 		//
 		// Now add the data parts into the one part.
 		//
-		size_t		messageSize = strlen(newMessage);
+		size_t		messageSize;
 
 		length = embHeader1StLen - (&endHeader[2] - embHeader1St);
 
-		strncat(newMessage,
-			(const char *)&endHeader[2],	// After \n\n.
+		PAPPEND((const char *)&endHeader[2],	// After \n\n.
 			(size_t) length);
-
-		messageSize += (size_t) length;
-		newMessage[messageSize] = '\0';
 
 		//
 		// Add in the 2nd -> Nth body parts.
@@ -515,9 +555,15 @@ RFCMailBox::_assemblePartial(DtMailEnv	& error,
 		    break;
 		  }
 
-		  strncat(newMessage, (const char *)contents, (size_t) length);
-		  messageSize += (size_t) length;
-		  newMessage[messageSize] = '\0';
+		  PAPPEND((const char *)contents, (size_t) length);
+		}
+		messageSize = nmLen;
+		if (nmFail) {
+		  error.setError(DTME_NoMemory);
+		  free(newMessage);
+		  free(messages);
+		  free(type);
+		  return msg;
 		}
 		//
 		// Make the new Message, we strdup() so we only use

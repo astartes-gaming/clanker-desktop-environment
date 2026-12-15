@@ -403,9 +403,11 @@ MIMEBodyPart::loadBody(DtMailEnv & error)
 			 NULL,
 			 NULL,
 			 &ret);
-		  strcpy(cs, "DEFAULT");
-		  strcat(cs, ".");
-		  strcat(cs, ret);
+		  /* Clanker: sized to the locale name */
+		  free(cs);
+		  cs = (char *)calloc((ret ? strlen(ret) : 0) + 9, sizeof(char));
+		  strcpy(cs, "DEFAULT.");
+		  if (ret) strcat(cs, ret);
 	   }
 	} else {    // No Content-Type
 	   // We'll be flexible here.  If Content-Type header is missing, we'll
@@ -418,9 +420,11 @@ MIMEBodyPart::loadBody(DtMailEnv & error)
 		 NULL,
 		 NULL,
 		 &ret);
-	   strcpy(cs, "DEFAULT");
-	   strcat(cs, ".");
-	   strcat(cs, ret);
+	   /* Clanker: sized to the locale name */
+	   free(cs);
+	   cs = (char *)calloc((ret ? strlen(ret) : 0) + 9, sizeof(char));
+	   strcpy(cs, "DEFAULT.");
+	   if (ret) strcat(cs, ret);
 	}
 
 	// Handle ISO-2022-INT, RFC approved, or private encoding names
