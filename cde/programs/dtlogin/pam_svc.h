@@ -55,6 +55,7 @@
  */
 
 
+extern int PamAcctMgmt(void);
 extern int PamAuthenticate(char *program, char *display, char *password,
                            char *user, char *line);
 extern int PamAccounting(char *program, char *display, char *entry_id,

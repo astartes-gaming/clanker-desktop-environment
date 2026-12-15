@@ -185,6 +185,13 @@ PamAuthenticate ( char*   prog_name,
 
 
 
+/* Clanker: account management for the handle PamAuthenticate opened */
+int
+PamAcctMgmt(void)
+{
+	return pamh ? pam_acct_mgmt(pamh, 0) : PAM_SYSTEM_ERR;
+}
+
 /****************************************************************************
  * PamAccounting
  *
