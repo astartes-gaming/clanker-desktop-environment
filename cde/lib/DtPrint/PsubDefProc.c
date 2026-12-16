@@ -244,6 +244,14 @@ BuildPrinterLists(
 	/*
 	 * ensure the server is a valid Xp server
 	 */
+#if !(0 && defined(PRINTING_SUPPORTED))
+	/*
+	 * Clanker: without Xp no server can qualify; the display was
+	 * opened and closed again for nothing (and an unreachable
+	 * server in the list blocked the dialog until it timed out).
+	 */
+	continue;
+#endif
 	display = XOpenDisplay(server_list[i]);
 	if((Display*)NULL == display)
 	    continue;
