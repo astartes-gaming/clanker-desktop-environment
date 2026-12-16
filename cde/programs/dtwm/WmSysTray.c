@@ -346,20 +346,66 @@ Start (void)
 }
 
 
-/* Wait until the box is on screen before taking the tray selection. */
-static void
-StartWhenShown (XtPointer client_data, XtIntervalId *id)
+/* Wait until the box is on screen before taking the tray selection.
+ * Clanker: a MapNotify on the box starts it right away; the timer is
+ * only a fallback and backs off (it used to poll every 500 ms for as
+ * long as the panel stayed hidden). */
+static Boolean       tray_started = False;
+static unsigned long tray_wait = 500;
+static Boolean       map_handler = False;
+
+static Boolean
+TryStart (void)
 {
     XWindowAttributes wa;
 
+    if (tray_started)
+        return True;
     if (XtIsRealized (tray_parent) &&
         XGetWindowAttributes (XtDisplay (tray_parent),
                               XtWindow (tray_parent), &wa) &&
         wa.map_state == IsViewable)
+    {
+        tray_started = True;
         Start ();
-    else
-        XtAppAddTimeOut (XtWidgetToApplicationContext (tray_parent), 500,
-                         StartWhenShown, NULL);
+        return True;
+    }
+    return False;
+}
+
+static void
+MapEH (Widget w, XtPointer client, XEvent *ev, Boolean *cont)
+{
+    if (ev->type == MapNotify && TryStart ())
+    {
+        XtRemoveEventHandler (tray_parent, StructureNotifyMask, False,
+                              MapEH, NULL);
+        map_handler = False;
+    }
+}
+
+static void
+StartWhenShown (XtPointer client_data, XtIntervalId *id)
+{
+    if (TryStart ())
+    {
+        if (map_handler)
+        {
+            XtRemoveEventHandler (tray_parent, StructureNotifyMask, False,
+                                  MapEH, NULL);
+            map_handler = False;
+        }
+        return;
+    }
+    if (!map_handler)
+    {
+        XtAddEventHandler (tray_parent, StructureNotifyMask, False,
+                           MapEH, NULL);
+        map_handler = True;
+    }
+    XtAppAddTimeOut (XtWidgetToApplicationContext (tray_parent), tray_wait,
+                     StartWhenShown, NULL);
+    tray_wait = (tray_wait * 2 > 8000) ? 8000 : tray_wait * 2;
 }
 
 
