@@ -50,6 +50,12 @@ extern const char *ICON_NAME;
 extern const char *PRINTER_QUEUE;
 extern const char *QUEUE_DEVICE;
 
+// Shell commands with a printer name or job id in them: the value is
+// single-quoted so a name with shell characters stays one word.
+// Both return new[]'d strings.  (Clanker)
+char *ShellQuote(const char *s);
+char *QueueCommand(const char *fmt, const char *arg);
+
 // Status Commands
 extern const char *GET_QUEUE_STATUS;
 extern const char *GET_DEVICE_STATUS;

@@ -413,6 +413,8 @@ void _DtHPrGetResources(
 char * _DtHPrCreateTmpFile(
         char * prefix,
         char * suffix);
+void _DtHPrSetEnv(const char * name, const char * value);
+
 int _DtHPrGenFileOrPrint(
    _DtHPrOptions * options,
    char *          userfile,

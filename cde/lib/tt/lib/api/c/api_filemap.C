@@ -450,6 +450,17 @@ parse_netfilename(const _Tt_string & canonical_name)
 
 	tmp_string = _canonical_path.split(':', dummy);
 
+	// Clanker: the offsets come from the name (possibly from the
+	// network); each range must lie inside the string
+	{
+		int n = tmp_string.len();
+
+		if (h_begin < 0 || h_end < h_begin - 1 || h_end >= n ||
+		    r_begin < 0 || r_end < r_begin - 1 || r_end >= n ||
+		    l_begin < 0 || l_end < l_begin - 1 || l_end >= n)
+			return (_Tt_string)0;
+	}
+
 	_hostname = tmp_string.mid(h_begin, h_end - h_begin + 1);
 
 	_rpath = tmp_string.mid(r_begin, r_end - r_begin + 1);

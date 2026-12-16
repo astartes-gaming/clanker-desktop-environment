@@ -91,6 +91,22 @@ $ARGS$:
 ========================================================$SKIP$=====*/
 #endif /*DOC*/
 
+/* Clanker: hand a value to the print shell command through the
+   environment, so text from help volumes (titles, string data) and
+   file names are never parsed as shell syntax. */
+void _DtHPrSetEnv(
+   const char * name,
+   const char * value)
+{
+   char * env;
+
+   if (value == NULL) value = "";
+   env = malloc(strlen(name) + strlen(value) + 2);
+   if (env == NULL) return;
+   sprintf(env, "%s=%s", name, value);
+   putenv(env);              /* the string becomes part of environ */
+}
+
 static
 void PutOpt(
       char * cmdStr,
@@ -109,9 +125,28 @@ void PutOpt(
        return;						/* RETURN */
    
    start = &cmdStr[strlen(cmdStr)];
-   if ( value == NULL ) fmt = " %s";
-   else fmt = " %s '%s'";
-   sprintf(start,fmt,option,value);
+   if ( value == NULL )
+   {
+      fmt = " %s";
+      sprintf(start,fmt,option);
+      return;
+   }
+   /* Clanker: single-quote the value properly (' becomes '\''); a
+      quote in a printer or file name used to end the quoting */
+   sprintf(start," %s '",option);
+   start += strlen(start);
+   for ( ; *value; value++)
+   {
+      if (*value == '\'')
+      {
+         strcpy(start, "'\\''");
+         start += 4;
+      }
+      else
+         *start++ = *value;
+   }
+   *start++ = '\'';
+   *start = EOS;
 } /*$END$*/
 
 
@@ -171,9 +206,12 @@ int _DtHPrGenFileOrPrint(
    if (options->outputFile[0] != EOS) 
    { 
       strcat(printCommand," ");
+      /* Clanker: the file name reaches the shell as a variable, not as
+         text it would parse */
+      _DtHPrSetEnv("DTHP_OUT", options->outputFile);
       sprintf(&printCommand[strlen(printCommand)],
                       options->redirectCmdAndArgs,
-                      options->outputFile );     /* file */
+                      "\"$DTHP_OUT\"" );     /* file */
       if(options->debugHelpPrint) printf("%s\n",printCommand);
       return (system(printCommand));           /* RETURN */
    }

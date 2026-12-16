@@ -310,6 +310,9 @@ void huff::compress(const buffer& uncompressed, buffer& compressed)
 void huff::decompress(buffer& compressed, buffer& uncompressed)
 {
    char* buf_base = uncompressed.get_base();
+   // Clanker: decoded words must fit the output buffer (the sizes come
+   // from the infobase)
+   char* buf_end = buf_base + uncompressed.buf_sz();
    const char* str;
    int str_len;
 
@@ -340,6 +343,9 @@ void huff::decompress(buffer& compressed, buffer& uncompressed)
 
             str_len = node_ptr -> eu -> word -> size();
             str = node_ptr -> eu -> word -> c_str();
+
+            if ( str_len < 0 || str_len > buf_end - buf_base )
+               throw(stringException("huff::decompress: output overflow"));
 
             if ( str_len == 1 ) {
 
@@ -450,13 +456,15 @@ io_status huff::cdrIn(buffer& buf)
       v_in_buf.get(cts);
    
       char word_buf[BUFSIZ];
-      char word_sz;
+      unsigned char word_sz;	// Clanker: was signed
       unsigned int word_freq;
       //ostring *z = 0;
    
       for ( unsigned int i=0; i<cts; i++ ) {
    
-         v_in_buf.get(word_sz);
+         v_in_buf.get((char&)word_sz);
+         if ( word_sz == 0 )	// Clanker: from the infobase
+            throw(stringException("huff: bad word size"));
          v_in_buf.get(word_buf, int(word_sz));
          v_in_buf.get(word_freq);
    

@@ -97,7 +97,7 @@ extern void Display_XBMFile(int, int);
 
 
 char  *tmpSave;            /* Save the file path being saved */
-char  dummy[256];           /* mask file for use in main */
+char  dummy[MAXPATHLEN + 4];           /* mask file for use in main */
 extern int SaveMeNot;
 extern int SavedOnce;
 
@@ -391,10 +391,8 @@ Read_File(
   if (successFormat == FORMAT_XBM) {
 /*** does a suffix exist? ***/
     if (suffix) {
-      strncpy(dummy, fname, ((suffix-fname)-1));
-      dummy[(int) (suffix-fname)-1] = '\0';
-      strcat(dummy, "_m.");
-      strcat(dummy, suffix);
+      snprintf(dummy, sizeof(dummy), "%.*s_m.%s",
+               (int)((suffix-fname)-1), fname, suffix);
 #ifdef DEBUG
   if (debug) {
     stat_out("  full-filename = '%s'\n", fname);
@@ -553,10 +551,8 @@ Write_File(
   }
 /*** THIRD, construct the mask filename ***/
     if (suffix) {
-      strncpy(dummy, fname, ((suffix-fname)-1));
-      dummy[(int) (suffix-fname)-1] = '\0';
-      strcat(dummy, "_m.");
-      strcat(dummy, suffix);
+      snprintf(dummy, sizeof(dummy), "%.*s_m.%s",
+               (int)((suffix-fname)-1), fname, suffix);
     }
     else {
       snprintf(dummy, sizeof(dummy), "%s_m", fname);

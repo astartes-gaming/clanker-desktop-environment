@@ -47,6 +47,7 @@
 #endif
 #include <sys/param.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <Dt/Utility.h>
 
 #define LANG_COMMON	"ja_JP.UTF-8"		/* default os language */
@@ -482,7 +483,6 @@ static char *
 makeWorkDir(void)
 {
     char *workDir;
-    char cmdBuf[MAXPATHLEN + 10];
     int i;
 
     if (gStruct->workDir)
@@ -497,14 +497,16 @@ makeWorkDir(void)
     for (i = 1; i != 0; i++)
     {
 	workDir = buildPath("%s/otk.%d", gStruct->tmpDir, i);
-	if (!checkStat(workDir, FSTAT_EXISTS))
+	/* Clanker: create it ourselves, private; an existing one (maybe
+	 * someone else's, or a symlink) is skipped, not reused */
+	if (mkdir(workDir, 0700) == 0)
 	{
-	    snprintf(cmdBuf, sizeof(cmdBuf), "mkdir -p %s", workDir);
-	    runShellCmd(cmdBuf);
 	    gStruct->workDir = workDir;
 
 	    return workDir;
 	}
+	if (errno != EEXIST)
+	    dieRWD(-1, "%s: %s: %s\n", EXEC_NAME, workDir, strerror(errno));
 
 	free(workDir);
     }
@@ -515,17 +517,44 @@ makeWorkDir(void)
     return (char *)NULL;
 }
 
+/* Clanker: remove a tree without a shell (no lstat-following) */
+static int
+removeTree(const char *path)
+{
+    struct stat st;
+    DIR *d;
+    struct dirent *e;
+    int ret = 0;
+
+    if (lstat(path, &st) != 0)
+	return errno == ENOENT ? 0 : -1;
+    if (!S_ISDIR(st.st_mode))
+	return unlink(path);
+    if ((d = opendir(path)) == NULL)
+	return -1;
+    while ((e = readdir(d)) != NULL)
+    {
+	char *sub;
+	if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+	    continue;
+	sub = buildPath("%s/%s", path, e->d_name);
+	if (removeTree(sub) != 0)
+	    ret = -1;
+	free(sub);
+    }
+    closedir(d);
+    if (rmdir(path) != 0)
+	ret = -1;
+    return ret;
+}
+
 static void
 removeWorkDir(void)
 {
-    int ret;
-    char cmdBuf[MAXPATHLEN + 10];
-
     if (gStruct->workDir)
     {
-	snprintf(cmdBuf, sizeof(cmdBuf), "rm -rf %s", gStruct->workDir);
-	ret = system(cmdBuf);
-	if(ret != 0) die(-1, "system for rm failed; exiting...\n");
+	if (removeTree(gStruct->workDir) != 0)
+	    die(-1, "could not remove %s; exiting...\n", gStruct->workDir);
 	free(gStruct->workDir);
 	gStruct->workDir = (char *)NULL;
     }

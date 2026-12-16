@@ -1111,7 +1111,10 @@ abio_check_bil_version(
                 "The version of the BIL file %s (%3.2f)\nis not supported in this version of App Builder.");
 
 	help_buf = (STRING)util_malloc(strlen(help_msg) + strlen(fileName) + MAXVER +1);
-	sprintf(help_buf, help_msg, fileName, ver);
+	/* Clanker: the version is from the file; %3.2f of a huge value
+	 * is far longer than MAXVER */
+	sprintf(help_buf, help_msg, fileName,
+		(ver > 99999.0) ? 99999.0 : ver);
 	util_set_help_data(help_buf, NULL, NULL);
     }
     else if (ver == 0.0)

@@ -73,6 +73,10 @@
 #include <sys/time.h>
 #include <dirent.h>
 #include <sys/file.h>
+#include <limits.h>
+#ifndef PATH_MAX
+#define PATH_MAX 1024
+#endif
 #include "fsrtns.h"
 #ifdef PATRTNS
 #include "patrtns.h"
@@ -302,7 +306,8 @@ GetDir(char *dirname, PatternList *xl, PatternList *sl, DirEntry **listPP)
   DIR *dirP = NULL;                      /* open directory */
   struct dirent *entryP;          /* directory entry */
   DirEntry *deP, *firstP, **linkPP;
-  char fname[1024], *fnP;
+  char fname[PATH_MAX], *fnP;
+  size_t dlen;
   PatternList *pl;
   FileOp op;
   int rc;
@@ -322,7 +327,15 @@ GetDir(char *dirname, PatternList *xl, PatternList *sl, DirEntry **listPP)
 
   /* copy dirname to file name buffer */
   snprintf(fname, sizeof(fname), "%s", dirname);
-  fnP = fname + strlen(fname);
+  dlen = strlen(fname);
+  if (dlen + 2 >= sizeof(fname)) {	/* Clanker: no room for '/' + name */
+    closedir(dirP);
+    if (syncErrorCallback &&
+        syncErrorCallback(op_opendir, dirname, ENAMETOOLONG) < 0)
+      return -1;
+    return ENAMETOOLONG;
+  }
+  fnP = fname + dlen;
   *fnP++ = '/';
 
   /* initialize linked list */
@@ -335,7 +348,19 @@ GetDir(char *dirname, PatternList *xl, PatternList *sl, DirEntry **listPP)
     if (strcmp(entryP->d_name, ".") == 0 || strcmp(entryP->d_name, "..") == 0)
       continue;
 
-    /* get new DirEntry */
+    /* get new DirEntry (Clanker: skip names that don't fit) */
+    if ((size_t)(fnP - fname) + strlen(entryP->d_name) + 1 > sizeof(fname)) {
+      *fnP = '\0';
+      if (syncErrorCallback &&
+          syncErrorCallback(op_opendir, entryP->d_name, ENAMETOOLONG) < 0)
+      {
+        closedir(dirP);
+        *linkPP = NULL;
+        FreeDir(firstP);
+        return -1;
+      }
+      continue;
+    }
     strcpy(fnP, entryP->d_name);
     deP = GetDirEntry(fname, &op, &rc);
 
@@ -499,7 +524,7 @@ targetLink(char *source, char *target, char **tlPP, char **msgPP)
  *
  */
 {
-  static char buf[1024] = " -> ";
+  static char buf[PATH_MAX + 4] = " -> ";
   MapList *ml;
   int l;
 
@@ -508,6 +533,8 @@ targetLink(char *source, char *target, char **tlPP, char **msgPP)
     if (strncmp(ml->from, source, l) == 0
         && (source[l] == '/' || source[l] == 0))
     {
+      if (strlen(ml->to) + strlen(source + l) + 5 > sizeof(buf))
+        continue;			/* Clanker: mapped name too long */
       strcpy(buf + 4, ml->to);
       if (source[l])
         strcat(buf, source +l);
@@ -848,9 +875,19 @@ SyncDirRecur(char *sdir, char *tdir)
     return rc;
   }
 
-  /* append "/" to source and target directory names */
+  /* append "/" to source and target directory names (Clanker: both
+     are PATH_MAX buffers from SyncDirectory; check before appending) */
   fsP = sdir + strlen(sdir);
   ftP = tdir + strlen(tdir);
+  if ((size_t)(fsP - sdir) + 2 >= PATH_MAX ||
+      (size_t)(ftP - tdir) + 2 >= PATH_MAX) {
+    FreeDir(sP);
+    FreeDir(tP);
+    if (syncErrorCallback &&
+        syncErrorCallback(op_sync, sdir, ENAMETOOLONG) < 0)
+      return -1;
+    return 0;
+  }
   *fsP++ = '/';
   *ftP++ = '/';
 
@@ -877,7 +914,15 @@ SyncDirRecur(char *sdir, char *tdir)
 
     } else { /* rc > 0 */
       /* target file not in source directory */
-      if (!SP->dontdelete && !teP->skip) {
+      if (!SP->dontdelete && !teP->skip &&
+          (size_t)(ftP - tdir) + strlen(teP->name) + 1 > PATH_MAX) {
+        if (syncErrorCallback &&
+            syncErrorCallback(op_sync, teP->name, ENAMETOOLONG) < 0) {
+          FreeDir(sP);
+          FreeDir(tP);
+          return -1;
+        }
+      } else if (!SP->dontdelete && !teP->skip) {
         strcpy(ftP, teP->name);
         if (doUnlink(tdir, teP, 1) < 0) {
           FreeDir(sP);
@@ -907,6 +952,13 @@ SyncDirRecur(char *sdir, char *tdir)
       continue;
 
     /* construct source and target file names */
+    if ((size_t)(fsP - sdir) + strlen(seP->name) + 1 > PATH_MAX ||
+        (size_t)(ftP - tdir) + strlen(seP->name) + 1 > PATH_MAX) {
+      if (syncErrorCallback &&
+          syncErrorCallback(op_sync, seP->name, ENAMETOOLONG) < 0)
+        rc = -1;
+      continue;
+    }
     strcpy(fsP, seP->name);
     strcpy(ftP, seP->name);
 
@@ -929,7 +981,7 @@ SyncDirRecur(char *sdir, char *tdir)
 void
 SyncDirectory(SyncParams *p)
 {
-  char sbuf[1024], tbuf[1024];
+  static char sbuf[PATH_MAX], tbuf[PATH_MAX];	/* recursion writes into these */
   DirEntry *sP, *tP;
   FileOp op;
   int rc;

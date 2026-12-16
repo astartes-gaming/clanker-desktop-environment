@@ -224,3 +224,8 @@ else
 	    chmod 4755 "$(DESTDIR)$(bindir)/dtsession"
 endif
 endif
+
+# Clanker: setuid / network program; PIE where the compiler isn't PIE by
+# default (empty otherwise, see configure.ac)
+dtsession_CFLAGS += $(PIE_CFLAGS)
+dtsession_LDFLAGS = $(PIE_LDFLAGS)

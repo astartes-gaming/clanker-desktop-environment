@@ -229,7 +229,7 @@ mail_it(XtPointer client_data, XtIntervalId *interval_id, CSA_reminder_reference
 
 	/* compose subject field */
 	lines = text_to_lines(appt->what->value->item.string_value, 5);
-	sprintf(subbuf, CATGETS(c->DT_catd, 1, 2, "Reminder- %s"),
+	snprintf(subbuf, sizeof(subbuf), CATGETS(c->DT_catd, 1, 2, "Reminder- %s"),
 		(lines) ? lines->s : "\0");
 
 	/* compose message body */
@@ -264,26 +264,29 @@ mail_it(XtPointer client_data, XtIntervalId *interval_id, CSA_reminder_reference
 	} else
 		stopbuf[0] = '\0';
 
+	/* Clanker: bounded (a long summary overflowed these buffers) */
 	if (l = lines) {
-		sprintf(whatbuf, "%s\n", l->s);
+		snprintf(whatbuf, sizeof(whatbuf), "%s\n", l->s);
 		l = l->next;
 	} else
 		whatbuf[0] = '\0';
 
 	while(l != NULL) {
-		strcat(whatbuf, "\t\t");
-		strcat(whatbuf, l->s);
-		strcat(whatbuf, "\n");
+		size_t n = strlen(whatbuf);
+
+		if (n < sizeof(whatbuf))
+			snprintf(whatbuf + n, sizeof(whatbuf) - n, "\t\t%s\n",
+				 l->s);
 		l = l->next;
 	}
 	if (lines)
 		destroy_lines(lines);
 
 	if (stopbuf[0] != '\0') {
-		sprintf(bodybuf, CATGETS(c->DT_catd, 1, 7, "\n\n\t** Calendar Appointment **\n\n\tDate:\t%s\n\tStart:\t%s\n\tEnd:\t%s\n\tWhat:\t%s"),
+		snprintf(bodybuf, sizeof(bodybuf), CATGETS(c->DT_catd, 1, 7, "\n\n\t** Calendar Appointment **\n\n\tDate:\t%s\n\tStart:\t%s\n\tEnd:\t%s\n\tWhat:\t%s"),
 			datebuf, startbuf, stopbuf, whatbuf);
 	} else {
-		sprintf(bodybuf, CATGETS(c->DT_catd, 1, 1100, "\n\n\t** Calendar To Do Item **\n\n\tDue Date:\t%s\n\tTime Due:\t%s\n\tWhat:\t\t%s"),
+		snprintf(bodybuf, sizeof(bodybuf), CATGETS(c->DT_catd, 1, 1100, "\n\n\t** Calendar To Do Item **\n\n\tDue Date:\t%s\n\tTime Due:\t%s\n\tWhat:\t\t%s"),
 			datebuf, startbuf, whatbuf);
 	}
 

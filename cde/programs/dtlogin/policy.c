@@ -52,6 +52,9 @@
  */
 
 # include "dm.h"
+#if defined(__sun)
+# include <sys/loadavg.h>	/* getloadavg() lives here on Solaris */
+#endif
 
 static ARRAY8 noAuthentication = { (CARD16) 0, (CARD8Ptr) 0 };
 static ARRAY8 loopbackAddress  = { (CARD16) 0, (CARD8Ptr) 0 };

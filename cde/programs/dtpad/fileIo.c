@@ -228,11 +228,18 @@ LoadFile(
 	if (pPad->fileStuff.fileName && *pPad->fileStuff.fileName) {
 	    char *lastSlash;
 
-	    strcpy(pPad->fileStuff.pathDir, pPad->fileStuff.fileName);
-	    if ((lastSlash = MbStrrchr(pPad->fileStuff.pathDir, '/')) != 
-		                                             (char *)NULL) {
-	       *(lastSlash + 1) = (char)'\0';
-	    }
+	    /* Clanker: the name can come from a ToolTalk request and be
+	       longer than pathDir[512]; keep only a directory that fits */
+	    size_t want;
+
+	    lastSlash = MbStrrchr(pPad->fileStuff.fileName, '/');
+	    want = lastSlash ? (size_t)(lastSlash + 1 - pPad->fileStuff.fileName)
+			     : strlen(pPad->fileStuff.fileName);
+	    if (want < sizeof(pPad->fileStuff.pathDir)) {
+	       memcpy(pPad->fileStuff.pathDir, pPad->fileStuff.fileName, want);
+	       pPad->fileStuff.pathDir[want] = (char)'\0';
+	    } else
+	       pPad->fileStuff.pathDir[0] = (char)'\0';
 
 	    lastSlash = MbStrrchr(pPad->fileStuff.fileName, '/');
 	    if (lastSlash != (char *)NULL) {

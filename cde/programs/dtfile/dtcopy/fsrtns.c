@@ -88,7 +88,7 @@ CopyFile(char *sourceP, char *targetP, int repl, struct stat *statP)
 {
   int src, tgt;
   int nread, nwrite;
-  char buffer[2048];
+  static char buffer[32768];	/* Clanker: was 2 KB; dtcopy is single-threaded */
   struct utimbuf ut;
   int rc;
 
@@ -253,10 +253,15 @@ CopyDir(char *sourceP, char *targetP, int repl, int link, struct stat *statP)
   /* prepare source and target names */
   snprintf(srcname, PATH_MAX, "%s", sourceP);
   srclen = strlen(srcname);
-  if (srcname[srclen - 1] != '/')
-    srcname[srclen++] = '/';
   snprintf(tgtname, PATH_MAX, "%s", targetP);
   tgtlen = strlen(tgtname);
+  if (srclen == 0 || tgtlen == 0 ||
+      srclen + 2 >= PATH_MAX || tgtlen + 2 >= PATH_MAX) {
+    closedir(dirP);
+    return ENAMETOOLONG;		/* Clanker: no room for '/' + name */
+  }
+  if (srcname[srclen - 1] != '/')
+    srcname[srclen++] = '/';
   if (tgtname[tgtlen - 1] != '/')
     tgtname[tgtlen++] = '/';
 
@@ -272,6 +277,11 @@ CopyDir(char *sourceP, char *targetP, int repl, int link, struct stat *statP)
     if (strcmp(entryP->d_name, ".") == 0 || strcmp(entryP->d_name, "..") == 0)
       continue;
 
+    if (srclen + strlen(entryP->d_name) >= PATH_MAX ||
+        tgtlen + strlen(entryP->d_name) >= PATH_MAX) {
+      rc = ENAMETOOLONG;
+      break;
+    }
     strcpy(srcname + srclen, entryP->d_name);
     strcpy(tgtname + tgtlen, entryP->d_name);
 
@@ -357,8 +367,8 @@ EmptyDir(char *sourceP, int rm, int force)
 {
   DIR *dirP;                      /* open directory */
   struct dirent *entryP;          /* directory entry */
-  char srcname[1024];
-  int srclen;
+  char srcname[PATH_MAX];
+  size_t srclen;
   int rc;
 
   /* open source directory */
@@ -369,6 +379,10 @@ EmptyDir(char *sourceP, int rm, int force)
   /* prepare source name */
   snprintf(srcname, sizeof(srcname), "%s", sourceP);
   srclen = strlen(srcname);
+  if (srclen == 0 || srclen + 2 >= sizeof(srcname)) {
+    closedir(dirP);
+    return ENAMETOOLONG;		/* Clanker */
+  }
   if (srcname[srclen - 1] != '/')
     srcname[srclen++] = '/';
 
@@ -376,6 +390,10 @@ EmptyDir(char *sourceP, int rm, int force)
   while (rc == 0 && (entryP = readdir(dirP)) != NULL) {
     if (strcmp(entryP->d_name, ".") == 0 || strcmp(entryP->d_name, "..") == 0)
       continue;
+    if (srclen + strlen(entryP->d_name) >= sizeof(srcname)) {
+      rc = ENAMETOOLONG;
+      break;
+    }
     strcpy(srcname + srclen, entryP->d_name);
     rc = EraseObject(srcname, force);
   }

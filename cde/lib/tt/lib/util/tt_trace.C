@@ -1070,9 +1070,8 @@ int
 _Tt_trace::_entry()
 {
 	_tracing = 0;
-	if (! init()) {
-		return 0;
-	}
+	// Clanker: check before init() reads TT_TRACE_SCRIPT and opens
+	// the file it names
 	if (! _allowed2trace()) {
 		static int warned = 0;
 		if (! warned) {
@@ -1082,6 +1081,9 @@ _Tt_trace::_entry()
 					     "does not equal effective UID" ));
 			warned = 1;
 		}
+		return 0;
+	}
+	if (! init()) {
 		return 0;
 	}
 	return any_tracing();
@@ -1099,7 +1101,9 @@ _Tt_trace::_allowed2trace()
 	uid_t uid = getuid(), euid = geteuid();
 	gid_t gid = getgid(), egid = getegid();
 
-        if ((euid == 0) || ((uid == euid) && (gid == egid))) {
+        // Clanker: not for setuid/setgid programs, root's included (a
+        // root shell has uid == euid == 0 and still passes)
+        if ((uid == euid) && (gid == egid)) {
 		return 1;
 	}
 	return 0;

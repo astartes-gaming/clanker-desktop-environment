@@ -273,7 +273,7 @@ static	XrmBinding	FontBindings[_DtHelpFontQuarkNumber] =
 
 static	DtHelpDAFSMetrics  DefaultMetrics = { FALSE, { 0, 0 } };
 static	DtHelpDAFontInfo   DefFontInfo    = { NULL, NULL, NULL, NULL, NULL,
-					NULL, 0, NULL, 0, 0, 0, 0, 0};
+					NULL, 0, NULL, 0, 0, 0, 0, 0, NULL};
 
 /******************************************************************************
  *
@@ -356,6 +356,20 @@ SaveFontSet (
      */
     fontIndex++;
     return (-fontIndex);
+}
+
+/* Clanker: an exact font spec that failed to load before?  Every
+ * styled element asked the server again (a failed XLoadQueryFont each). */
+static int
+IsBadExactFont (DtHelpDAFontInfo *font_info, const char *spec)
+{
+    char **p = font_info->bad_exact_fonts;
+
+    if (NULL != p)
+	for (; NULL != *p; p++)
+	    if (strcmp(*p, spec) == 0)
+		return 1;
+    return 0;
 }
 
 /******************************************************************************
@@ -1036,7 +1050,26 @@ _DtHelpGetExactFontIndex (
 	fontIndex = fontInfo->exact_idx[i];
 	result = 0;
       }
-    else if (LoadFont(dpy, fontInfo, xlfd_spec, &fontIndex))
+    else if (IsBadExactFont(fontInfo, xlfd_spec))
+      {
+	/* failed before: don't ask the server again (default font) */
+      }
+    else if (!LoadFont(dpy, fontInfo, xlfd_spec, &fontIndex))
+      {
+	char *copy = strdup(xlfd_spec);
+
+	if (NULL != copy)
+	  {
+	    char **list = (char **) _DtHelpCeAddPtrToArray(
+				(void **) fontInfo->bad_exact_fonts,
+				(void *) copy);
+	    if (NULL != list)
+		fontInfo->bad_exact_fonts = list;
+	    else
+		free(copy);
+	  }
+      }
+    else
       {
 	/*
 	 * make a copy of the font spec

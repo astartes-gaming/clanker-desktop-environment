@@ -400,6 +400,40 @@ PaAsks(int m)
  * Write ~/.dt/types/clanker-apps.fp and .dt (or remove them when there
  * is nothing to add).  False when they could not be written.
  */
+/* Clanker: same contents?  Then the old file stays (and keeps its
+ * time, so nothing downstream thinks the panel changed). */
+static Boolean
+PaSameFile(const char *a, const char *b)
+{
+    FILE  *fa, *fb;
+    char   ba[4096], bb[4096];
+    size_t na, nb;
+    Boolean same = False;
+
+    if ((fa = fopen(a, "r")) == NULL)
+        return False;
+    if ((fb = fopen(b, "r")) == NULL)
+    {
+        fclose(fa);
+        return False;
+    }
+    for (;;)
+    {
+        na = fread(ba, 1, sizeof(ba), fa);
+        nb = fread(bb, 1, sizeof(bb), fb);
+        if (na != nb || memcmp(ba, bb, na) != 0)
+            break;
+        if (na == 0)
+        {
+            same = True;
+            break;
+        }
+    }
+    fclose(fa);
+    fclose(fb);
+    return same;
+}
+
 static Boolean
 PanelAppsUpdate(void)
 {
@@ -409,13 +443,20 @@ PanelAppsUpdate(void)
     FILE *fp, *dt;
 
     PaReadState();
+    PaAppsFile(fpPath, sizeof(fpPath), "fp");
+    PaAppsFile(dtPath, sizeof(dtPath), "dt");
+    if (paOff)
+    {
+        /* switched off: nothing would be written (see !written below),
+           so don't read every installed application first (Clanker) */
+        unlink(fpPath);
+        unlink(dtPath);
+        return True;
+    }
     FpReadControls();
     FpReadChoices();
     PaReadBlocks();
     FpReadApps();
-
-    PaAppsFile(fpPath, sizeof(fpPath), "fp");
-    PaAppsFile(dtPath, sizeof(dtPath), "dt");
     snprintf(dir, sizeof(dir), "%s/.dt", style.home);
     (void) mkdir(dir, 0755);
     snprintf(dir, sizeof(dir), "%s/.dt/types", style.home);
@@ -491,6 +532,12 @@ PanelAppsUpdate(void)
         unlink(tmp2);
         unlink(fpPath);
         unlink(dtPath);
+        return True;
+    }
+    if (PaSameFile(tmp, fpPath) && PaSameFile(tmp2, dtPath))
+    {
+        unlink(tmp);
+        unlink(tmp2);
         return True;
     }
     if (rename(tmp2, dtPath) != 0 || rename(tmp, fpPath) != 0)

@@ -89,3 +89,8 @@ endif
 else
 	chmod 0755 "$(DESTDIR)$(bindir)/dtterm"
 endif
+
+# Clanker: setuid / network program; PIE where the compiler isn't PIE by
+# default (empty otherwise, see configure.ac)
+dtterm_CFLAGS += $(PIE_CFLAGS)
+dtterm_LDFLAGS = $(PIE_LDFLAGS)

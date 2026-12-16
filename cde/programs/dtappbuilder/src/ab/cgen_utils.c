@@ -1906,7 +1906,7 @@ cgen_set_title(STRING projectName)
     }
     else
     {
-	sprintf(newTitle+strlen(newTitle), " - Project %s.bip",
+	sprintf(newTitle+strlen(newTitle), " - Project %.200s.bip",
 		projectName);
     }
 
@@ -2005,7 +2005,7 @@ set_props_proj_name(STRING projectName)
     }
     else
     {
-	sprintf(newProj, "%s.bip", projectName);
+	sprintf(newProj, "%.200s.bip", projectName);	/* Clanker: bounded */
     }
 
     XtVaSetValues(dtb_cgen_props_cgen_props_dlg.proj_name,
@@ -2145,12 +2145,32 @@ cgenP_sync_up_dir(void)
     request_dir = ab_get_cur_dir();
     if (!util_strempty(request_dir))
     {
-	cmd_size = strlen("cd ") + strlen(request_dir) + 2;
+	/* Clanker: quote the directory for the shell in the build
+	 * terminal (a name with ; or $(...) ran commands); a name with a
+	 * line break would still split the line, so skip those */
+	STRING	s;
+	char	*d;
+
+	if (strchr(request_dir, '\n') || strchr(request_dir, '\r'))
+	    return 0;
+	cmd_size = 4 + 4 * strlen(request_dir) + 3;
 	cmd = (STRING) XtMalloc(cmd_size);
-	strcpy(cmd, "cd ");
-	strcat(cmd, request_dir);
-	strcat(cmd, "\n");
+	d = cmd;
+	strcpy(d, "cd '");
+	d += 4;
+	for (s = request_dir; *s; s++)
+	{
+	    if (*s == '\'')
+	    {
+		memcpy(d, "'\\''", 4);
+		d += 4;
+	    }
+	    else
+		*d++ = *s;
+	}
+	strcpy(d, "'\n");
 	DtTermSubprocSend(input_termWidget, (unsigned char*)cmd, strlen(cmd));
+	XtFree(cmd);
     }
     return 0;
 }

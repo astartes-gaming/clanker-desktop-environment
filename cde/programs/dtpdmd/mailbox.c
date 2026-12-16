@@ -188,6 +188,9 @@ void mbox_receive( XpPdmServiceRec *rec, XEvent *report )
         c->name    = Xmalloc( c->name_length );
         c->data    = Xmalloc( c->data_length );
 
+	if ( rec->in_buf ) {	/* Clanker: header before last one finished */
+	    Xfree( rec->in_buf ); rec->in_buf = (char *) NULL;
+	}
 	rec->in_sofar = 0;
 	rec->in_expected = c->address_length + c->number_length +
 			   c->name_length + c->data_length;
@@ -198,6 +201,9 @@ void mbox_receive( XpPdmServiceRec *rec, XEvent *report )
 	/*
 	 * A cookie crumb has come in.
 	 */
+	if ( rec->cookie_cnt == 0 || rec->cookies == NULL ||
+	     rec->in_buf == NULL )
+	    return;	/* Clanker: no header (or cookie done): ignore */
 	c = rec->cookies[rec->cookie_cnt-1];
 
 	maxgrab = rec->in_expected - rec->in_sofar;

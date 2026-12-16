@@ -80,6 +80,8 @@ char* compressed_pstring::get(buffer& string_buffer)
 //debug(cerr, v_uncompressed_sz);
 
 
+   if ( v_uncompressed_sz >= 0x7fffffffU )	// Clanker: from the file
+      throw(stringException("bad string size"));
    string_buffer.reset();
    string_buffer.expand_chunk(v_uncompressed_sz+1);
 

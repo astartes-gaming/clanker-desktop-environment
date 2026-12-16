@@ -125,7 +125,7 @@ int             open_dblk (DBLK ** dblist, int numpages, int debugging)
     int             vistano = 0;
     char           *srcptr, *targptr;
     char            temp_file_name[1024];
-    char            sprintbuf[1024];
+    char            sprintbuf[2048];	/* name (<1024) + message */
     struct stat     statbuf;
     char	open_mode [8];
 
@@ -185,10 +185,23 @@ BAD_INPUT:
     while (db != NULL) {
 	if (db->path == NULL)
 	    db->path = strdup ("");
-	strcpy (temp_file_name, db->path);
-	strcat (temp_file_name, db->name);
-	strcat (temp_file_name, EXT_DTBS);
-	if ((db->iifile = fopen (temp_file_name, open_mode)) == NULL) {
+	/* Clanker: PATH can come from a dtsearch.ocf in the current
+	 * directory; a too-long one overflowed temp_file_name.  Treat it
+	 * as a file that can't be opened (never open a truncated name). */
+	if (strlen (db->path) + strlen (db->name) + strlen (EXT_DTBS)
+		>= sizeof (temp_file_name)) {
+	    snprintf (temp_file_name, sizeof (temp_file_name), "%s%s%s",
+		db->path, db->name, EXT_DTBS);
+	    errno = ENAMETOOLONG;
+	    db->iifile = NULL;
+	}
+	else {
+	    strcpy (temp_file_name, db->path);
+	    strcat (temp_file_name, db->name);
+	    strcat (temp_file_name, EXT_DTBS);
+	    db->iifile = fopen (temp_file_name, open_mode);
+	}
+	if (db->iifile == NULL) {
 	    if (debugging)
 		fprintf (aa_stderr, PROGNAME "129 UNLINK: cant open '%s'.\n",
 		    temp_file_name);

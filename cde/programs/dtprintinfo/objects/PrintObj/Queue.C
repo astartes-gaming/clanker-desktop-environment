@@ -136,8 +136,7 @@ Queue::~Queue()
 
 void Queue::LoadAttributes(int /*n_attrs*/, Attribute **attrs)
 {
-   char *command = new char[500];
-   sprintf(command, GET_ATTRS, Name());
+   char *command = QueueCommand(GET_ATTRS, Name());
    char *output;
    RunCommand(command, &output);
    delete [] command;
@@ -253,6 +252,36 @@ int Queue::NumberDevices()
 
 #endif
 
+char *ShellQuote(const char *s)
+{
+   const char *p;
+   size_t len = 3;
+   for (p = s ? s : ""; *p; p++)
+      len += (*p == '\'') ? 4 : 1;
+   char *q = new char[len], *d = q;
+   *d++ = '\'';
+   for (p = s ? s : ""; *p; p++)
+      if (*p == '\'')
+       {
+         memcpy(d, "'\\''", 4);
+	 d += 4;
+       }
+      else
+	 *d++ = *p;
+   *d++ = '\'';
+   *d = '\0';
+   return q;
+}
+
+char *QueueCommand(const char *fmt, const char *arg)
+{
+   char *q = ShellQuote(arg);
+   char *cmd = new char[strlen(fmt) + strlen(q) + 1];
+   sprintf(cmd, fmt, q);
+   delete [] q;
+   return cmd;
+}
+
 int Queue::Start(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 {
    Queue *queue = (Queue *)obj;
@@ -283,7 +312,8 @@ int Queue::Start(BaseObj *obj, char **output, BaseObj * /*requestor*/)
    else
 #endif
     {
-      sprintf(command, START_QUEUE_CMD, queue->Name());
+      delete [] command;
+      command = QueueCommand(START_QUEUE_CMD, queue->Name());
       rc = queue->RunCommand(command, NULL, output);
     }
     delete [] command;
@@ -320,7 +350,8 @@ int Queue::Stop(BaseObj *obj, char **output, BaseObj * /*requestor*/)
    else
 #endif
     {
-        snprintf(command, 100, STOP_QUEUE_CMD, queue->Name());
+      delete [] command;
+      command = QueueCommand(STOP_QUEUE_CMD, queue->Name());
       rc = queue->RunCommand(command, NULL, output);
     }
     delete [] command;
@@ -331,10 +362,11 @@ int Queue::Stop(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 int Queue::StartPrint(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 {
    Queue *queue = (Queue *)obj;
-   char *command = new char[100];
+   char *command;
    int rc;
 
-   sprintf(command, STOP_PRINTING_CMD, queue->Name());
+   /* Clanker: this ran STOP_PRINTING_CMD, so Start Printing disabled */
+   command = QueueCommand(START_PRINTING_CMD, queue->Name());
    rc = queue->RunCommand(command, NULL, output);
    delete [] command;
    return rc;
@@ -343,10 +375,10 @@ int Queue::StartPrint(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 int Queue::StopPrint(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 {
    Queue *queue = (Queue *)obj;
-   char *command = new char[100];
+   char *command;
    int rc;
 
-   sprintf(command, STOP_PRINTING_CMD, queue->Name());
+   command = QueueCommand(STOP_PRINTING_CMD, queue->Name());
    rc = queue->RunCommand(command, NULL, output);
    delete [] command;
    return rc;
