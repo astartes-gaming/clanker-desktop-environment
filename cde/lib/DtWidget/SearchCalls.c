@@ -96,7 +96,7 @@ DtEditorInvokeSpellDialog(
 	Widget widget)
 {
     DtEditorWidget pPriv = (DtEditorWidget) widget;
-    char fileName[32], com[32 + 7], *string, newline[1];
+    char fileName[32], *com, *string, newline[1];
     char *line;
     FILE *fp;           /* pipe to read words from */
     int len = 0;        /* length of line read in */
@@ -139,8 +139,11 @@ DtEditorInvokeSpellDialog(
           fclose(fp);
 
           /* start spell command */
+          /* Clanker: the filter is a resource of any length (was com[39]) */
+          com = XtMalloc(strlen(M_spellFilter(pPriv)) + strlen(fileName) + 2);
           sprintf(com, "%s %s", M_spellFilter(pPriv), fileName);
           fp = popen(com, "r");
+          XtFree(com);
 
           if ( fp == (FILE *)NULL )
             error = DtEDITOR_SPELL_FILTER_FAILED;

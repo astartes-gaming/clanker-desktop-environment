@@ -832,7 +832,7 @@ PostSaveError(
 	char *saveName,
 	DtEditorErrorCode errorCode)
 {
-    char errorMsg[256], *errorReason;
+    char *errorMsg, *errorReason, *fmt;
 
     /* -----> determine the reason why save failed */
     switch(errorCode) {
@@ -876,11 +876,13 @@ PostSaveError(
 
     /* -----> format and display error messages containing the
      *        file name and reason why the save failed */
-    sprintf(errorMsg,
-	    (char *) GETMESSAGE(5, 30, "Unable to save %1$s.\n%2$s"),
-	    saveName,
-	    errorReason);
+    /* Clanker: sized from the strings (was errorMsg[256]) */
+    fmt = (char *) GETMESSAGE(5, 30, "Unable to save %1$s.\n%2$s");
+    errorMsg = XtMalloc(strlen(fmt) + strlen(saveName) +
+			strlen(errorReason) + 1);
+    sprintf(errorMsg, fmt, saveName, errorReason);
     Warning(pPad, errorMsg, XmDIALOG_ERROR);
+    XtFree(errorMsg);
     free(errorReason);
 
     if (pPad->fileStuff.pendingFileFunc == FileExitCB) {

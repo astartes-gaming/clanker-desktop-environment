@@ -387,17 +387,26 @@ fi
 # system ones of the same name.
 _dtm_autostart_files() {
   _dtm_seen=" "
+  _dtm_us=`printf '\037'`
   for _dtm_d in "${XDG_CONFIG_HOME:-$HOME/.config}/autostart" \
       `echo "${XDG_CONFIG_DIRS:-/etc/xdg}" | tr ':' ' ' |
        sed 's|\([^ ][^ ]*\)|\1/autostart|g'`; do
     for _dtm_f in "$_dtm_d"/*.desktop; do
       [ -f "$_dtm_f" ] || continue
-      _dtm_b=`basename "$_dtm_f"`
+      _dtm_b=${_dtm_f##*/}
       case "$_dtm_seen" in *" $_dtm_b "*) continue ;; esac
       _dtm_seen="$_dtm_seen$_dtm_b "
-      grep -i '^Hidden=true' "$_dtm_f" >/dev/null && continue
-      _dtm_only=`sed -n 's/^OnlyShowIn=//p' "$_dtm_f" | head -1`
-      _dtm_not=`sed -n 's/^NotShowIn=//p' "$_dtm_f" | head -1`
+      # one awk per file (was basename, grep, 2 sed, 2 head): hidden,
+      # OnlyShowIn and NotShowIn (the first of each), split by \037
+      _dtm_r=`awk '
+        tolower($0) ~ /^hidden=true/ { h = 1 }
+        /^OnlyShowIn=/ && !o { o = 1; os = substr($0, 12) }
+        /^NotShowIn=/ && !n { n = 1; ns = substr($0, 11) }
+        END { printf "%d\037%s\037%s\n", h, os, ns }' "$_dtm_f"`
+      [ "${_dtm_r%%$_dtm_us*}" = 1 ] && continue
+      _dtm_r=${_dtm_r#*$_dtm_us}
+      _dtm_only=${_dtm_r%%$_dtm_us*}
+      _dtm_not=${_dtm_r#*$_dtm_us}
       if [ -n "$_dtm_only" ]; then
         case ";$_dtm_only;" in *";CDE;"*) ;; *) continue ;; esac
       fi
@@ -505,16 +514,18 @@ if [ -r "$HOME/.dt/keyboard" ] && _dtm_have setxkbmap; then
   unset _dtm_l _dtm_v _dtm_o
 fi
 
-# Night light: warmer colors in the evening (Settings > Displays).
-if [ -x "$_dtm_bin/dtnightlight" ] && [ -f "$HOME/.dt/nightlight" ]; then
-  "$_dtm_bin/dtnightlight" start >/dev/null 2>&1
-fi
-
-# USB drives and discs: mounted and opened when plugged in (Settings >
-# Removable Media).
-if [ -x "$_dtm_bin/dtmedia" ]; then
-  "$_dtm_bin/dtmedia" start >/dev/null 2>&1
-fi
+# Night light (Settings > Displays) and USB drives and discs, mounted
+# and opened when plugged in (Settings > Removable Media).  Both only
+# start background helpers, so start them in the background and don't
+# hold up the login.
+(
+  if [ -x "$_dtm_bin/dtnightlight" ] && [ -f "$HOME/.dt/nightlight" ]; then
+    "$_dtm_bin/dtnightlight" start
+  fi
+  if [ -x "$_dtm_bin/dtmedia" ]; then
+    "$_dtm_bin/dtmedia" start
+  fi
+) >/dev/null 2>&1 &
 
 # Monitors: one plugged in while logged out is turned on, or the
 # arrangement remembered for these monitors comes back (dtwm does the

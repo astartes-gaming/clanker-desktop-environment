@@ -147,7 +147,9 @@ ScaleCPU (Display *dpy, int screen, XImage *in, int sw, int sh,
 {
     XImage *out;
     int x, y, depth = DefaultDepth (dpy, screen);
-    long srcX, srcY;
+    long srcX, srcY, prevY = -1;
+    int *xtab;
+    Boolean direct;
 
     out = XCreateImage (dpy, DefaultVisual (dpy, screen), depth, ZPixmap,
 			0, NULL, clip->w, clip->h, 32, 0);
@@ -159,17 +161,69 @@ ScaleCPU (Display *dpy, int screen, XImage *in, int sw, int sh,
 	XDestroyImage (out);
 	return;
     }
+    /* Clanker: the source column of each output column is the same on
+       every row, so work it out once; a row whose source row repeats
+       the previous one is copied; and when both images store pixels
+       the same way (bpp, depth, byte order) pixels are copied directly
+       instead of through XGetPixel/XPutPixel.  Other layouts keep the
+       generic path. */
+    xtab = (int *) malloc (sizeof (int) * (clip->w > 0 ? clip->w : 1));
+    if (!xtab)
+    {
+	XDestroyImage (out);
+	return;
+    }
+    for (x = 0; x < clip->w; x++)
+    {
+	srcX = ((long) (clip->x - r->x + x) * sw) / r->w;
+	if (srcX >= sw) srcX = sw - 1;
+	if (srcX < 0) srcX = 0;
+	xtab[x] = (int) srcX;
+    }
+    direct = (in->bits_per_pixel == out->bits_per_pixel &&
+	      in->depth == out->depth &&
+	      in->byte_order == out->byte_order &&
+	      in->format == ZPixmap &&
+	      (in->bits_per_pixel == 8 || in->bits_per_pixel == 16 ||
+	       in->bits_per_pixel == 32));
     for (y = 0; y < clip->h; y++)
     {
+	char *orow = out->data + (long) y * out->bytes_per_line;
+
 	srcY = ((long) (clip->y - r->y + y) * sh) / r->h;
 	if (srcY >= sh) srcY = sh - 1;
-	for (x = 0; x < clip->w; x++)
+	if (srcY < 0) srcY = 0;
+	if (y > 0 && srcY == prevY)
 	{
-	    srcX = ((long) (clip->x - r->x + x) * sw) / r->w;
-	    if (srcX >= sw) srcX = sw - 1;
-	    XPutPixel (out, x, y, XGetPixel (in, (int) srcX, (int) srcY));
+	    memcpy (orow, orow - out->bytes_per_line,
+		    (size_t) out->bytes_per_line);
+	    continue;
 	}
+	prevY = srcY;
+	if (direct)
+	{
+	    const char *irow = in->data + srcY * in->bytes_per_line;
+	    switch (in->bits_per_pixel)
+	    {
+	    case 8:
+		for (x = 0; x < clip->w; x++)
+		    orow[x] = irow[xtab[x]];
+		break;
+	    case 16:
+		for (x = 0; x < clip->w; x++)
+		    memcpy (orow + 2 * x, irow + 2 * xtab[x], 2);
+		break;
+	    default:
+		for (x = 0; x < clip->w; x++)
+		    memcpy (orow + 4 * x, irow + 4 * xtab[x], 4);
+		break;
+	    }
+	}
+	else
+	    for (x = 0; x < clip->w; x++)
+		XPutPixel (out, x, y, XGetPixel (in, xtab[x], (int) srcY));
     }
+    free (xtab);
     XPutImage (dpy, dst, gc, out, 0, 0, clip->x, clip->y, clip->w, clip->h);
     XDestroyImage (out);		/* frees out->data too */
 }

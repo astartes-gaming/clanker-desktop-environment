@@ -221,7 +221,6 @@ static void
 WaitForCommand(
         Window window )
 {
-    XtInputMask isThere;
     XEvent event;
     XPropertyEvent *pEvent=(XPropertyEvent *)&event;
     XtIntervalId	comTimerId;
@@ -235,23 +234,22 @@ WaitForCommand(
     comTimerId = XtAppAddTimeOut(smGD.appCon, smRes.saveYourselfTimeout,
 				 WaitTimeout, (XtPointer) window);
 
+    /* Clanker: XtAppPeekEvent blocks until an X event or a timer is
+       due (it was polled with XtAppPending, spinning a core for up to
+       saveYourselfTimeout per legacy client). */
     while((commandUpdated == False) && (commandTimeout == False))
     {
-	if((isThere = XtAppPending(smGD.appCon)) != 0)
+	if (XtAppPeekEvent(smGD.appCon, &event))
 	{
-	    if(isThere & XtIMXEvent)
+	    if (event.type==PropertyNotify&&pEvent->window==window&&
+		pEvent->atom==XA_WM_COMMAND)
 	    {
-		XtAppPeekEvent(smGD.appCon, &event);
-		if (event.type==PropertyNotify&&pEvent->window==window&&
-		    pEvent->atom==XA_WM_COMMAND)
-		{
-		    commandUpdated = True;
-		}
+		commandUpdated = True;
 	    }
-	    if(commandTimeout == False)
-	    {
-		XtAppProcessEvent(smGD.appCon, XtIMXEvent | XtIMTimer);
-	    }
+	}
+	if(commandTimeout == False)
+	{
+	    XtAppProcessEvent(smGD.appCon, XtIMXEvent | XtIMTimer);
 	}
     }
 

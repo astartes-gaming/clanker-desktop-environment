@@ -1083,6 +1083,9 @@ event_is_expose(XEvent *event)
 }
 
 
+#define SYNC_TICK_MS		25
+#define SYNC_QUIET_TICKS	4	/* 100 ms with no expose */
+
 static void
 sync_timeout_proc(
 			    XtPointer		clientData,
@@ -1098,8 +1101,10 @@ sync_timeout_proc(
 	return;
     }
 
+    /* Clanker: settled after SYNC_QUIET_TICKS ticks without an expose
+       (was 5 x 100 ms, so every load/import/message waited >= 0.5 s) */
     done =
-	((syncData->timeout_ticks - syncData->last_expose_ticks) >= 5);
+	((syncData->timeout_ticks - syncData->last_expose_ticks) >= SYNC_QUIET_TICKS);
 
     if (done)
     {
@@ -1135,7 +1140,7 @@ sync_timeout_proc(
     if (!(syncData->synced))
     {
         syncData->timerId = XtAppAddTimeOut(
-		XtWidgetToApplicationContext(AB_toplevel), 100, 
+		XtWidgetToApplicationContext(AB_toplevel), SYNC_TICK_MS, 
 		sync_timeout_proc, (XtPointer)clientData);
     }
 
@@ -1186,7 +1191,9 @@ ui_sync_display_of_widget(Widget widget)
     sync_widget = last_ancestor;
     syncData.window = XtWindow(sync_widget);
 
-    syncData.timerId = XtAppAddTimeOut(appContext, 100, 
+    /* get the server's pending exposes queued before counting */
+    XSync(syncData.display, False);
+    syncData.timerId = XtAppAddTimeOut(appContext, SYNC_TICK_MS, 
 				sync_timeout_proc, (XtPointer)&syncData);
 
     while (!synced)

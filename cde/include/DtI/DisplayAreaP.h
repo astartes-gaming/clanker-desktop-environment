@@ -122,6 +122,8 @@ typedef	struct	_DtHelpDAfontInfo {
 	int		struct_cnt;	/* the cur number of font_structs    */
 	int		set_cnt;	/* The cur number of font_sets	     */
 	long		def_idx;	/* The default index                 */
+	char		**bad_exact_fonts; /* exact fonts that failed to load
+					   (not asked for again; Clanker)    */
 } DtHelpDAFontInfo;
 
 /* 

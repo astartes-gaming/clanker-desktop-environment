@@ -1384,6 +1384,11 @@ _ttDtGetLocaleCB(
 	int n = numArgs / 2;
 	char **categories = (char **)tt_malloc( (n + 1) * sizeof(char *) );
 	char **locales    = (char **)tt_malloc( (n + 1) * sizeof(char *) );
+	if (categories == 0 || locales == 0) {	// Clanker
+		if (categories) tt_free( (caddr_t)categories );
+		if (locales) tt_free( (caddr_t)locales );
+		return (Tt_message)tt_error_pointer( TT_ERR_NOMEM );
+	}
 	categories[ n ]   = 0;
 	locales[    n ]   = 0;
 	//
@@ -1406,6 +1411,9 @@ _ttDtGetLocaleCB(
 		fuses += locales[i];
 	}
 	fuse = (caddr_t)0; // aborts message destruction
+	// Clanker: the callback owns the arrays now (_ttDtApplyLocale
+	// frees them); freeing them here as well was a double free
+	fuses.flush();
 	Ttdt_Get_Locale_msg_cb _cb = (Ttdt_Get_Locale_msg_cb)clientCB;
 	return (*_cb)( msg, clientData,
 		       (const char **)categories,

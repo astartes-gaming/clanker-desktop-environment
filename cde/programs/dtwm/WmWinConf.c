@@ -77,6 +77,9 @@
  * include extern functions
  */
 #include "WmWinConf.h"
+#include <sys/types.h>
+#include <sys/time.h>
+#include <sys/select.h>
 #include "WmSnap.h"
 #include "WmCDInfo.h"
 #include "WmCDecor.h"
@@ -1577,6 +1580,25 @@ void MoveOutline (int x, int y, unsigned int width, unsigned int height)
 
 
 
+/* Clanker: wait up to `ms` milliseconds for something to read on the
+   X connection, instead of spinning on round trips. */
+static void
+WaitForXInput (int ms)
+{
+    fd_set fds;
+    struct timeval tv;
+    int fd = ConnectionNumber (DISPLAY);
+
+    if (XPending (DISPLAY))
+	return;
+    FD_ZERO (&fds);
+    FD_SET (fd, &fds);
+    tv.tv_sec = 0;
+    tv.tv_usec = ms * 1000;
+    (void) select (fd + 1, &fds, NULL, NULL, &tv);
+}
+
+
 /*************************************<->*************************************
  *
  *  FlashOutline ()
@@ -1630,10 +1652,20 @@ void FlashOutline (int x, int y, unsigned int width, unsigned int height)
 			outline, SEGS_PER_FLASH);
     XSync(DISPLAY, FALSE);
 
-    while (!XtAppPending(wmGD.mwmAppContext)) {
-    	DrawSegments(DISPLAY, ACTIVE_ROOT, ACTIVE_PSD->xorGC, 
+    /* Clanker: this used to redraw with XSync in a tight loop until an
+       event came in (one core at 100%).  Flash at about 30 Hz instead,
+       sleeping on the X connection, for at most about half a second. */
+    {
+	int flashes;
+	for (flashes = 0; flashes < 16 &&
+			  !XtAppPending(wmGD.mwmAppContext); flashes++) {
+	    WaitForXInput (30);
+	    if (XtAppPending(wmGD.mwmAppContext))
+		break;
+	    DrawSegments(DISPLAY, ACTIVE_ROOT, ACTIVE_PSD->xorGC, 
 			outline, SEGS_PER_FLASH);
-	XSync(DISPLAY, FALSE);
+	    XSync(DISPLAY, FALSE);
+	}
     }
 } /* END OF FUNCTION  FlashOutline */
 
@@ -3767,6 +3799,7 @@ void GetConfigEvent (Display *display, Window window, unsigned long mask, int cu
 		}
 		else if (wmGD.freezeOnConfig)
 		{
+		    WaitForXInput (2);	/* Clanker: don't spin */
 		    if (!(--pollCount))
 		    {
 			/* 
@@ -3776,6 +3809,10 @@ void GetConfigEvent (Display *display, Window window, unsigned long mask, int cu
 			polling = False;
 			break; /* from while loop */ 
 		    }
+		}
+		else
+		{
+		    WaitForXInput (10);	/* Clanker: don't spin */
 		}
 	    }  /* end while */
 	}

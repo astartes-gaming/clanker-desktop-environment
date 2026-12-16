@@ -120,7 +120,9 @@ esac
 # ------------------------------------------------------------------
 
 if [ "$S" = 1 ]; then
-    xset -fp "$DIR" >/dev/null 2>&1
+    # (only if an earlier scale added it: a font path change makes
+    # the X server reload its font list)
+    [ -d "$DIR" ] && xset -fp "$DIR" >/dev/null 2>&1
     [ -f "$RES" ] && rm -f "$RES"
     [ -d "$DIR" ] && rm -f "$DIR"/* && rmdir "$DIR"
     exit 0

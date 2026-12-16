@@ -77,11 +77,16 @@ TYPE &ARRAY::bumpsize(long elt) \
 		if (max <= 0) \
 			max = 1; \
 		long omax = max; \
-		TYPE *narr = new TYPE[max = elt + (omax > BUMP ? BUMP : omax)]; \
+		/* Clanker: grow geometrically (was +BUMP, O(n^2) copying) */ \
+		long nmax = omax < BUMP ? BUMP : omax * 2; \
+		if (nmax <= elt) \
+			nmax = elt + 1; \
+		TYPE *narr = new TYPE[nmax]; \
 		for (long i = 0; i < len; i++) \
 			narr[i] = arr[i]; \
 		_DELETE_ARRAY(omax) arr; \
 		arr = narr; \
+		max = nmax; \
 	} \
 	if (elt >= len) \
 		len = elt + 1; \

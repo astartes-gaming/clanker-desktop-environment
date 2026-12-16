@@ -109,13 +109,24 @@ DrawerOpen(void)
 
 static void HideTimeout(XtPointer data, XtIntervalId *id);
 
+/* Clanker: retry delay while a drawer or menu keeps the panel up;
+ * it grows so an open drawer doesn't mean a poll every 0.9 s forever */
+static unsigned long retryDelay = HIDE_DELAY;
+
 static void
-StartTimer(void)
+ArmTimer(unsigned long ms)
 {
     if (timer)
         XtRemoveTimeOut(timer);
     timer = XtAppAddTimeOut(XtWidgetToApplicationContext(panel.shell),
-                            HIDE_DELAY, HideTimeout, NULL);
+                            ms, HideTimeout, NULL);
+}
+
+static void
+StartTimer(void)
+{
+    retryDelay = HIDE_DELAY;
+    ArmTimer(HIDE_DELAY);
 }
 
 static void
@@ -156,15 +167,22 @@ HideTimeout(XtPointer data, XtIntervalId *id)
     timer = 0;
     if (!enabled || hidden || !PanelGeometry(&x, &y, &w, &h))
         return;
-    /* still over the panel, a drawer or menu open, a button held:
-     * try again later */
-    if ((XQueryPointer(DISPLAY, XtWindow(panel.shell), &root, &child,
-                       &rx, &ry, &wx, &wy, &mask) &&
-         rx >= x && rx < x + w && ry >= y && ry < y + h) ||
-        DrawerOpen() || wmGD.menuActive ||
+    mask = 0;
+    if (!XQueryPointer(DISPLAY, XtWindow(panel.shell), &root, &child,
+                       &rx, &ry, &wx, &wy, &mask))
+        rx = ry = -1;
+    /* still over the panel: leaving it (LeaveNotify) starts the timer
+     * again, so stop polling (Clanker) */
+    if (rx >= x && rx < x + w && ry >= y && ry < y + h)
+        return;
+    /* a drawer or menu open, a button held: try again later, less and
+     * less often */
+    if (DrawerOpen() || wmGD.menuActive ||
         (mask & (Button1Mask | Button2Mask | Button3Mask)))
     {
-        StartTimer();
+        unsigned long d = retryDelay;
+        retryDelay = (retryDelay * 2 > 5000) ? 5000 : retryDelay * 2;
+        ArmTimer(d);
         return;
     }
     Hide();
