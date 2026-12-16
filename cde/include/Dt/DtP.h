@@ -159,6 +159,13 @@ extern void _DtLivePaletteSetHook(void (*hook)(const char *palette));
 extern void _DtLivePaletteSetColorsHook(void (*hook)(void));
 extern Pixel _DtLivePaletteMap(Pixel color, int role, Pixel bg);
 
+/*
+ * The mouse wheel scrolls any scrolled area, not only Motif's text,
+ * lists and scroll bars (WheelScroll.c).  DtInitialize() and Help
+ * windows call it; once per process.
+ */
+extern void _DtWheelScrollInitialize(Widget w);
+
 #ifdef __cplusplus
 }
 #endif

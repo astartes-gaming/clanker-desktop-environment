@@ -80,7 +80,8 @@ _DtCmUpdateAttributes(
 				srcattrs[i].name.num = 0;
 
 			if ((stat = _DtCmExtendNameTable(srcattrs[i].name.name,
-			    index > 0 ? index : 0, srcattrs[i].value->type,
+			    index > 0 ? index : 0,
+			    srcattrs[i].value ? srcattrs[i].value->type : 0,
 			    (caltbl == B_TRUE ? _DtCm_cal_name_tbl :
 			    _DtCm_entry_name_tbl),
 			    (caltbl == B_TRUE ? _DtCM_DEFINED_CAL_ATTR_SIZE :

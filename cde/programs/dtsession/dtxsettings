@@ -31,17 +31,24 @@ colors() {
 icons() {
     [ -f "$dt/icon-theme" ]
 }
+# Settings > Displays > Scale above 1: GTK's font DPI (dtscale -xsettings)
+scaled() {
+    sc=`dirname "$0"`/dtscale
+    [ -x "$sc" ] || sc=dtscale
+    scalelines=`"$sc" -xsettings 2>/dev/null`
+    [ -n "$scalelines" ]
+}
 wanted() {
-    colors || icons
+    colors || icons || scaled
 }
 stop() {
     running && kill "`cat $pidf`" 2>/dev/null
     rm -f "$pidf"
 }
 
-# Firefox (and LibreWolf) draw their tab strip, menus, dialogs and form
-# controls in the GTK theme's colors only with libadwaita's colors
-# turned off.  One marked pair of lines in each profile's user.js;
+# Firefox, LibreWolf and Thunderbird (the same Gecko engine) draw their
+# tab strip, menus, dialogs and form controls in the GTK theme's colors
+# only with libadwaita's colors turned off.  One marked pair of lines in each profile's user.js;
 # when the CDE theme is no longer wanted the pair sets Firefox's
 # default back (Firefox keeps user.js values in prefs.js, so removing
 # the line would not undo it).
@@ -50,7 +57,10 @@ ffprofiles() {
     for d in "$HOME/.mozilla/firefox" "$HOME/.librewolf" \
              "$HOME/.var/app/org.mozilla.firefox/.mozilla/firefox" \
              "$HOME/.var/app/io.gitlab.librewolf-community/.librewolf" \
-             "$HOME/snap/firefox/common/.mozilla/firefox"; do
+             "$HOME/snap/firefox/common/.mozilla/firefox" \
+             "$HOME/.thunderbird" \
+             "$HOME/.var/app/org.mozilla.Thunderbird/.thunderbird" \
+             "$HOME/snap/thunderbird/common/.thunderbird"; do
         for p in "$d"/*/; do
             [ -f "$p/prefs.js" ] && echo "${p%/}"
         done
@@ -77,24 +87,144 @@ firefox_prefs() {
     done
 }
 
-case $1 in
-    stop)   stop; exit 0 ;;
-    status) running; exit $? ;;
-    start|reload) ;;
-    *) echo "usage: dtxsettings start|reload|stop|status" >&2; exit 2 ;;
-esac
-
 # Chrome, Chromium, Brave, Edge... in GTK mode (dtbrowsertheme)
 browsers() {
     b=`dirname "$0"`/dtbrowsertheme
     [ -x "$b" ] && have python3 && "$b" "$1" >/dev/null 2>&1
 }
 
-if ! colors; then firefox_prefs off; browsers off; fi
+# Settings other desktops read too, written by dtstyle to ~/.dt/theming
+# (Settings > Color): qt5ct's and qt6ct's (Qt applications) and the GTK 4
+# user style sheet (libadwaita applications, which ignore the GTK theme).
+# They take the place of the user's own while CDE sessions run; the
+# user's are kept and put back by "leave" (or when the CDE colors are
+# turned off), so other desktops keep their look.  Changed in a CDE
+# session (with qt5ct, say), they stay until then.  Ours carry dtstyle's
+# marker.  Lines: name in ~/.dt/theming, then place under XDG_CONFIG_HOME.
+GENMARK=dtstyle_generated=true
+swapped() {
+    echo "qt5ct.conf qt5ct/qt5ct.conf"
+    echo "qt6ct.conf qt6ct/qt6ct.conf"
+    echo "gtk4-user.css gtk-4.0/gtk.css"
+}
+swap_on() {
+    [ -f "$dt/theming/env" ] || return 0
+    c=${XDG_CONFIG_HOME:-$HOME/.config}
+    swapped | while read -r n place; do
+        new=$dt/theming/$n
+        cur=$c/$place
+        keep=$dt/theming/$n.before
+        [ -f "$new" ] || continue
+        if { [ -f "$cur" ] || [ -h "$cur" ]; } &&
+           ! grep -q "$GENMARK" "$cur" 2>/dev/null; then
+            { [ -f "$keep" ] || [ -h "$keep" ]; } && continue
+            # moved, not copied: a link (theme tools make some) stays one
+            mv "$cur" "$keep" || continue
+        fi
+        mkdir -p "`dirname "$cur"`" && cp "$new" "$cur.dt$$" &&
+            mv "$cur.dt$$" "$cur"
+    done
+}
+swap_off() {
+    c=${XDG_CONFIG_HOME:-$HOME/.config}
+    swapped | while read -r n place; do
+        cur=$c/$place
+        keep=$dt/theming/$n.before
+        if [ -f "$keep" ] || [ -h "$keep" ]; then
+            mv "$keep" "$cur"
+        elif grep -q "$GENMARK" "$cur" 2>/dev/null; then
+            rm -f "$cur"
+        fi
+    done
+}
+
+# The session environment 0070.dtmodern shared with D-Bus and systemd
+# (QT_QPA_PLATFORMTHEME, XDG_CURRENT_DESKTOP...) is put back as it was
+# before the CDE session, from the list it saved: "VAR=value" lines for
+# variables that were set, "-VAR" for those that were not.  From another
+# desktop's login ("leave" outside CDE, after a CDE session that did
+# not end normally) only variables that desktop does not set are
+# cleared: the values it set are its own.
+before=$dt/theming/activation-before
+restore_env() {
+    [ -f "$before" ] || return 0
+    inCDE=
+    case ":$XDG_CURRENT_DESKTOP:" in *:CDE:*) inCDE=1 ;; esac
+    sysd=
+    have systemctl && systemctl --user show-environment >/dev/null 2>&1 &&
+        sysd=1
+    while IFS= read -r line; do
+        case $line in
+        -*) v=${line#-}
+            case $v in ''|*[!A-Za-z0-9_]*) continue ;; esac
+            # set by the desktop starting now: leave it
+            [ -z "$inCDE" ] && eval "[ -n \"\${$v+x}\" ]" && continue
+            # D-Bus cannot unset; empty counts as unset for GTK and Qt.
+            # dbus-daemon passes it on to systemd, so unset it there after.
+            have dbus-update-activation-environment &&
+                dbus-update-activation-environment "$v=" >/dev/null 2>&1
+            [ -n "$sysd" ] && systemctl --user unset-environment "$v" \
+                >/dev/null 2>&1 ;;
+        *=*) [ -n "$inCDE" ] || continue
+            if [ -n "$sysd" ]; then
+                dbus-update-activation-environment --systemd "$line" \
+                    >/dev/null 2>&1
+            else
+                dbus-update-activation-environment "$line" >/dev/null 2>&1
+            fi ;;
+        esac
+    done < "$before"
+    rm -f "$before"
+}
+
+# A browser still open when the session ends is switched back once it
+# has closed (dtbrowsertheme leaves running ones alone); give up after
+# a minute, and the next "leave" (another desktop's login) retries.
+browsers_later() {
+    b=`dirname "$0"`/dtbrowsertheme
+    [ -x "$b" ] && have python3 || return 0
+    [ -f "$dt/theming/chromium-before.json" ] || return 0
+    n=0
+    while [ $n -lt 12 ]; do
+        "$b" off >/dev/null 2>&1
+        [ -f "$dt/theming/chromium-before.json" ] || return 0
+        sleep 5
+        n=`expr $n + 1`
+    done
+}
+
+case $1 in
+    stop)   stop; exit 0 ;;
+    status) running; exit $? ;;
+    leave)
+        # The CDE session is over (dtsession at logout), or another
+        # desktop is starting (its XDG autostart): put back everything
+        # the CDE theme changed for programs that other desktops also
+        # run, so they look as they did there.  "start" at the next CDE
+        # login applies it again.
+        restore_env
+        swap_off
+        firefox_prefs off
+        browsers off
+        if [ -f "$dt/theming/chromium-before.json" ]; then
+            if have setsid; then
+                setsid sh "$0" leave-browsers </dev/null >/dev/null 2>&1 &
+            else
+                sh "$0" leave-browsers </dev/null >/dev/null 2>&1 &
+            fi
+        fi
+        exit 0 ;;
+    leave-browsers) browsers_later; exit 0 ;;
+    start|reload) ;;
+    *) echo "usage: dtxsettings start|reload|stop|status|leave" >&2; exit 2 ;;
+esac
+
+if ! colors; then firefox_prefs off; browsers off; swap_off; fi
 if ! wanted; then stop; exit 0; fi
 if colors; then
     firefox_prefs on
     browsers on
+    swap_on
 fi
 icon=
 if icons; then
@@ -119,7 +249,7 @@ fi
 
 have xsettingsd || exit 1
 if colors && [ ! -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
-    icons || exit 1
+    icons || scaled || exit 1
 fi
 pgrep -u "`id -u`" -x xfsettingsd >/dev/null 2>&1 && exit 1
 
@@ -132,13 +262,15 @@ if [ "$1" = reload ] && running &&
 fi
 {
     echo "# Written by dtxsettings (CDE session): GTK theme in the CDE palette,"
-    echo "# CDE's icons (Settings > Session > Icons)."
+    echo "# CDE's icons (Settings > Session > Icons), GTK's font DPI at the"
+    echo "# display scale (Settings > Displays > Scale)."
     if colors && [ -f "$themes/CDE/gtk-3.0/gtk.css" ]; then
         [ -e "$themes/CDE-B" ] || ln -s CDE "$themes/CDE-B"
         echo "Net/ThemeName \"$name\""
         echo "Gtk/OverlayScrolling 0"
     fi
     [ -n "$icon" ] && echo "Net/IconThemeName \"$icon\""
+    scaled && echo "$scalelines"
 } > "$conf"
 
 if running; then

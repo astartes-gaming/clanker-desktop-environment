@@ -311,11 +311,7 @@ Help(
  *****************************************************************************/
 
 static void
-#if defined(__aix) || defined(CSRG_BASED) || defined(__linux__)
 PanicSignal(int s)
-#else
-PanicSignal(void)
-#endif /* __aix */
 {
     int i;
 
@@ -348,11 +344,7 @@ PanicSignal(void)
  *****************************************************************************/
 
 static void
-#if defined(__aix) || defined(CSRG_BASED) || defined(__linux__)
 IgnoreSignal(int i)
-#else
-IgnoreSignal(void)
-#endif /* __aix */
 {
     /*
      * If the child is still in the same process group, it should be
@@ -390,11 +382,7 @@ IgnoreSignal(void)
  *****************************************************************************/
 
 static void
-#if defined(__aix) || defined(CSRG_BASED) || defined(__linux__)
 UrgentSignal(int i)
-#else
-UrgentSignal(void)
-#endif /* __aix */
 {
     /*
      * Set global so the central control point ( select() ) will
@@ -441,11 +429,7 @@ UrgentSignal(void)
  *
  *****************************************************************************/
 static void
-#if defined(__aix) || defined(CSRG_BASED) || defined(__linux__)
 SigCld(int i)
-#else
-SigCld(void)
-#endif /* __aix */
 {
     int exitStatus;
     pid_t pid;
@@ -1275,7 +1259,7 @@ main (
      */
     shutdownPhaseG = SDP_DONE_STARTING;	/* triggered with rediscoverSigCldG */
     timeoutShort.tv_sec  = 0;		/* in quick rediscovery mode */
-    timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT;
+    timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT * 1000L; /* ms -> us (Clanker: was 20 us, a busy spin) */
     timeoutLong.tv_sec  = 86400;	/* don't thrash on rediscovery */
     timeoutLong.tv_usec = 0;
 
@@ -1291,7 +1275,7 @@ main (
         */
 
        timeoutShort.tv_sec  = 0;               /* in quick rediscovery mode */
-       timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT;
+       timeoutShort.tv_usec = SHORT_SELECT_TIMEOUT * 1000L; /* ms -> us (Clanker: was 20 us, a busy spin) */
        timeoutLong.tv_sec  = 86400;    /* don't thrash on rediscovery */
        timeoutLong.tv_usec = 0;
 #endif
@@ -1527,11 +1511,7 @@ main (
 		 * a SIGCLD, give up and exit.
 		 */
 		if (rediscoverUrgentSigG > ((1000/SHORT_SELECT_TIMEOUT)*5) ) {
-#if defined(__aix) || defined(CSRG_BASED) || defined(__linux__)
 		    PanicSignal(0);
-#else
-		    PanicSignal();
-#endif
 		}
 	    }
 

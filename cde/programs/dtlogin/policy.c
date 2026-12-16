@@ -52,6 +52,9 @@
  */
 
 # include "dm.h"
+#if defined(__sun)
+# include <sys/loadavg.h>	/* getloadavg() lives here on Solaris */
+#endif
 
 static ARRAY8 noAuthentication = { (CARD16) 0, (CARD8Ptr) 0 };
 static ARRAY8 loopbackAddress  = { (CARD16) 0, (CARD8Ptr) 0 };
@@ -244,49 +247,28 @@ static char *
 WillingMsg( void )
 {
     static char retbuf[LINEBUFSIZE];
-    char	tmpbuf[LINEBUFSIZE * 8];
-    char	*cp;
-    char	tmpfilename[32];
-    FILE	*f;
 
+    /* Clanker: the load average for the chooser's status field, from
+     * getloadavg() instead of running "uptime | awk" through system()
+     * as root for every XDMCP query, cached for 30 seconds.  Systems
+     * without getloadavg() just say "Willing to Manage". */
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__) || \
+    defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__) || \
+    defined(__sun)
+    static time_t last;
+    time_t now = time((time_t *) NULL);
+    double la[3];
 
-    /* Return selected part from an 'uptime' to Server 	*/
-    /* for use in hosts status field when XDMCP broadcast is used */
-    /* (useful for selecting host to be managed by) 	*/
-
+    if (retbuf[0] != '\0' && now >= last && now - last < 30)
+        return (retbuf);
+    last = now;
+    if (getloadavg(la, 3) == 3) {
+        sprintf(retbuf, "load: %.2f, %.2f, %.2f",
+                la[0] < 999 ? la[0] : 999.0, la[1] < 999 ? la[1] : 999.0,
+                la[2] < 999 ? la[2] : 999.0);
+        return (retbuf);
+    }
+#endif
     strcpy(retbuf, "Willing to Manage");
-    
-    strcpy(tmpbuf,"uptime | ");
-    strcat(tmpbuf,"awk '{printf(\"%s %-.5s  load: %.3s, %.3s, %.3s\",$(NF-6),$(NF-5),$(NF-2),$(NF-1),$NF)}'");
-    strcat(tmpbuf," > ");
-
-    strcpy(tmpfilename, "/tmp/dtlogin_XXXXXX");
-    { int _tf = mkstemp(tmpfilename);
-      if (_tf >= 0) close(_tf);
-      else tmpfilename[0] = '\0';	/* Clanker: don't fall back to the
-					 * fixed template name in /tmp */
-    }
-    if ( tmpfilename[0] != '\0' ) {
-
-	strcat(tmpbuf,tmpfilename);
-
-	if(-1 == system(tmpbuf)) {
-            perror(strerror(errno));
-        }
-
-	if ((f = fopen(tmpfilename,"r")) != (FILE *) NULL) {
-	    fgets(tmpbuf,LINEBUFSIZE,f);
-	    if ( (cp = strchr(tmpbuf,'\n')) != NULL) 
-		*cp = '\0';
-
-	    if (strlen(tmpbuf) > 10) 	/* seems reasonable? */
-    		strcpy(retbuf, tmpbuf);
-
-	    fclose(f);
-	}
-	
-	unlink(tmpfilename);
-    }
-
     return (retbuf);
 }

@@ -794,7 +794,7 @@ set_id(char *id)
 		      case 'X':
 			// construct a suitable DISPLAY name from the id
 			// which should have the format "X <host> <server_num>"
-			if (sscanf((char *)id, "X %s %d", host, &svnum) != 2) {
+			if (sscanf((char *)id, "X %63s %d", host, &svnum) != 2) {
 				return(TT_ERR_SESSION);
 			}
 			/* We _cannot_ set _displayname based solely on host and svnum, 

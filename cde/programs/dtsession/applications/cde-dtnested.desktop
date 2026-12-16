@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Test Session
+Comment=Another desktop session in a window, with its own home folder, to try changes without logging out
+Exec=dtnested
+TryExec=dtnested
+Icon=Dtlogo
+Terminal=false
+Categories=System;
+Keywords=Xephyr;nested;test;session;
+OnlyShowIn=CDE;

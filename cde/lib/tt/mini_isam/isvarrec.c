@@ -516,6 +516,10 @@ Static int _istail_read(Fcb *fcb, long offset, char *buffer)
      */
      _cp_fromfile(fcb, fcb->varfd, frameheadbuf, offset, 2 * SHORTSIZE);
     taillen = ldshort(frameheadbuf + VR_TAILLEN_OFF);
+    /* Clanker: the length is from the file; check it before copying
+     * into the caller's record buffer, not after */
+    if (taillen < 0 || taillen > fcb->maxreclen - fcb->minreclen)
+	_isfatal_error("Corrupted file: too long variable length record");
      _cp_fromfile(fcb, fcb->varfd, buffer, offset + 2 * SHORTSIZE, taillen);
     
     return (taillen);

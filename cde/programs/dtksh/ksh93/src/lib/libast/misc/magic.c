@@ -180,7 +180,7 @@ typedef unsigned long Cctype_t;
 	Dt_t*		idtab;			/* identifier dict	*/ \
 	Dt_t*		infotab;		/* info keyword dict	*/
 
-#include <magic.h>
+#include "../include/magic.h"
 
 static Info_t		dict[] =		/* keyword dictionary	*/
 {

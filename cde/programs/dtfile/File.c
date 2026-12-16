@@ -5027,7 +5027,7 @@ DropOnRootCB (
    char * ptr;
    char ** file_set = NULL;
    char ** host_set = NULL;
-   FileMgrRec * file_mgr_rec;
+   FileMgrRec * file_mgr_rec = NULL;
    FileMgrData * file_mgr_data;
    char   *next;
    int i, j;

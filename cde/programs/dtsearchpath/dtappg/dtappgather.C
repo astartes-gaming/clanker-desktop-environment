@@ -74,6 +74,7 @@
 #include "Options.h"
 #include "dtappgather.h"
 #include "DirIterator.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -338,6 +339,33 @@ static void EnsureSharedDir(const char * path, mode_t mode)
         (void) chmod(path, mode);
 }
 
+/*
+ * Clanker: the session directories live in sticky, world-writable
+ * directories, so another user can create one first.  Only use one
+ * that is ours and that nobody else can write; never follow another
+ * user's directory (or a link).  "missingOk" says whether a missing one
+ * is acceptable (before we create it).
+ */
+static void
+RequireOwnSessionDir(const char * path, int missingOk)
+{
+    struct stat st;
+
+    if (lstat(path, &st) != 0) {
+        if (missingOk)
+            return;
+        std::cerr << "dtappgather: cannot create " << path << std::endl;
+        exit(1);
+    }
+    if (!S_ISDIR(st.st_mode) || st.st_uid != getuid() ||
+        (!missingOk && (st.st_mode & 022) != 0)) {
+        std::cerr << "dtappgather: " << path
+                  << " belongs to another user or is writable by others;"
+                  << " not gathering applications into it" << std::endl;
+        exit(1);
+    }
+}
+
 void LegacyCleanUp
 	(
 	CDEEnvironment * user
@@ -374,11 +402,18 @@ AppManagerDirectory::AppManagerDirectory
     // /var/dt/appconfig/appmanager: anything but a plain name ("/",
     // "..", shell characters) would let it reach elsewhere.
     if (userhostdir.isNull() || !SafeSessionName(userhostdir.data()))
-	userhostdir = "generic-display-0";
+    {
+	// Clanker: one per user, not a name every user shares
+	char generic[64];
+
+	sprintf(generic, "generic-uid%lu-0", (unsigned long) getuid());
+	userhostdir = generic;
+    }
 
     dirname_ = CDE_LOGFILES_TOP "/appconfig/appmanager/";
     dirname_ += userhostdir;
 
+    RequireOwnSessionDir(dirname_.data(), 1);
     if (user->OS()->isDirectory(dirname_) &&
         0 == user->OS()->isLink(dirname_)) {
 
@@ -428,6 +463,7 @@ AppManagerDirectory::AppManagerDirectory
 	user->OS()->MakeDirectory(dirname_,0755);
 	user->OS()->changeOwnerGroup(dirname_,"","");
     }
+    RequireOwnSessionDir(dirname_.data(), 0);
 
     // Make /var/dt/tmp directory if not present
 
@@ -439,11 +475,13 @@ AppManagerDirectory::AppManagerDirectory
     }
 
     tmp += userhostdir;
+    RequireOwnSessionDir(tmp.data(), 1);
     if (!user->OS()->isDirectory(tmp)) {  // does tmp/$DTUSERSESSION exist?
 	user->OS()->MakeDirectory(tmp, 0755);
 	user->OS()->changeOwnerGroup(tmp,"","");
 	user->OS()->changePermissions(tmp,0755);
     }
+    RequireOwnSessionDir(tmp.data(), 0);
 }
 
 

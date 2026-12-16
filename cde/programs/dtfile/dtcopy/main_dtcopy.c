@@ -57,6 +57,7 @@
 #include <stdio.h>
 #include <locale.h>
 #include <time.h>
+#include <sys/time.h>
 #include <errno.h>
 #include <X11/Intrinsic.h>
 #include <X11/StringDefs.h>
@@ -502,22 +503,37 @@ CheckForMap(
 }
 
 
+/* Clanker: milliseconds since the last call that returned True for
+ * this clock; lets the copy loop look at X and redraw ~10x a second
+ * instead of after every 2 KB / every file. */
+static Boolean
+Due(struct timeval *last, long ms)
+{
+  struct timeval now;
+  long d;
+
+  gettimeofday(&now, NULL);
+  d = (now.tv_sec - last->tv_sec) * 1000L +
+      (now.tv_usec - last->tv_usec) / 1000L;
+  if (d >= 0 && d < ms)
+    return False;
+  *last = now;
+  return True;
+}
+
 static int
 EventCheck(void)
 /* process X events until there are no more pending events queued */
 {
   XEvent event;
-  unsigned long pend_result;
 
   for (;;) {
     if (!G_pause_copy) {
-      /* check if there are any X events */
-      if (!(XtAppPending(app_context) & XtIMXEvent)) {
-        /* maybe more events are "in the pipe" */
-        XSync(XtDisplay(G_toplevel), False);
-        if (!(XtAppPending(app_context) & XtIMXEvent))
-          break;
-      }
+      /* check if there are any X events; flush our requests and read
+         whatever the server already sent (no XSync round trip) */
+      if (!(XtAppPending(app_context) & XtIMXEvent) &&
+          XEventsQueued(XtDisplay(G_toplevel), QueuedAfterFlush) == 0)
+        break;
     }
     /* get the next event and process it */
     XtAppNextEvent(app_context, &event);
@@ -530,6 +546,25 @@ EventCheck(void)
   else {
     return 1;
     }
+}
+
+/* periodicCallback during the copy: at most every 50 ms */
+static int
+CopyTick(void)
+{
+  static struct timeval last;
+
+  if (!Due(&last, 50))
+    return G_do_copy ? 0 : 1;
+  return EventCheck();
+}
+
+/* Wait for a dialog's answer, sleeping in Xt (was a busy loop) */
+static void
+WaitForInput(void)
+{
+  while (G_wait_on_input)
+    XtAppProcessEvent(app_context, XtIMAll);
 }
 
 
@@ -547,7 +582,7 @@ ErrorHandler(FileOp op, char *fname, int errnum)
   UpdateSummary();
 
   /* add error message to error_msgs */
-  sprintf(msg, "%s: %s\n", fname, strerror(errnum));
+  snprintf(msg, sizeof(msg), "%s: %s\n", fname, strerror(errnum));
   AppendErrorMsg(msg);
 
   XmUpdateDisplay(G_toplevel);
@@ -561,8 +596,7 @@ ErrorHandler(FileOp op, char *fname, int errnum)
        create_error_dialog(G_toplevel, LongFileOpNames[op], fname, errnum);
 
        G_wait_on_input = TRUE;
-       while (G_wait_on_input)
-          EventCheck();
+       WaitForInput();
     }
 
   return (G_error_status);
@@ -591,7 +625,7 @@ ConfirmHandler(
   if (op == op_sync)
   {
     ndirs++;
-    strcpy(last_dir, sname);
+    snprintf(last_dir, sizeof(last_dir), "%s", sname);
     UpdateSummary();
   }
   else if (op == op_copy || op == op_cplink || op == op_mklink)
@@ -605,13 +639,20 @@ ConfirmHandler(
     }
   }
 
-  /* display a message that tells the user what we are working on */
-  if (op == op_delete || op == op_mkdir)
-    UpdateStatus(LongFileOpNames[op], tname);
-  else
-    UpdateStatus(LongFileOpNames[op], sname);
+  /* display a message that tells the user what we are working on
+     (Clanker: ~10x a second, and always before a dialog asks) */
+  {
+    static struct timeval last_ui;
 
-  XmUpdateDisplay(G_toplevel);
+    if (Due(&last_ui, 100) || (is_overwrite && G_overwrite_confirm)) {
+      if (op == op_delete || op == op_mkdir)
+        UpdateStatus(LongFileOpNames[op], tname);
+      else
+        UpdateStatus(LongFileOpNames[op], sname);
+
+      XmUpdateDisplay(G_toplevel);
+    }
+  }
 
 
   if (is_overwrite)  {
@@ -628,8 +669,7 @@ ConfirmHandler(
       create_overwrite_dialog (G_toplevel, sname, tname, ttype & ft_isdir);
 
       G_wait_on_input = TRUE;
-      while (G_wait_on_input)
-        EventCheck();
+      WaitForInput();
 
     }
 
@@ -872,7 +912,7 @@ main(int argc, char *argv[])
   XtRemoveEventHandler(G_toplevel, XtAllEvents, True, CheckForMap, NULL);
 
   /* Set up the Callbacks for the copy operation */
-  periodicCallback     =  EventCheck;
+  periodicCallback     =  CopyTick;
   syncConfirmCallback  =  ConfirmHandler;
   syncErrorCallback    =  ErrorHandler;
 
@@ -880,7 +920,7 @@ main(int argc, char *argv[])
   app_args.sync.source = app_args.source_name;   /* source directory */
   app_args.sync.target = app_args.target_name;   /* target directory */
   app_args.sync.verbose++;
-  strcpy(last_dir, app_args.sync.source);
+  snprintf(last_dir, sizeof(last_dir), "%s", app_args.sync.source);
 
   /*
    * Call the Copy Function. This copy function will look at the

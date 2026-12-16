@@ -324,7 +324,7 @@ char *DtPrinterIcon::CreateActionFile()
          fprintf(fp, "        TYPE                    COMMAND\n");
          fprintf(fp, "        WINDOW_TYPE             NO_STDIO\n");
          fprintf(fp, "        EXEC_STRING             env LPDEST=%s \\\n", queue->Name());
-         fprintf(fp, "				/usr/dt/bin/dtaction Print %%(File)Arg_1%%\n");
+         fprintf(fp, "				" CDE_INSTALLATION_TOP "/bin/dtaction Print %%(File)Arg_1%%\n");
 	 sprintf(buf, MESSAGE(DefaultDescriptionL), queue->Name());
          fprintf(fp, "        DESCRIPTION             %s\n", buf);
          fprintf(fp, "}\n\n");
@@ -334,7 +334,7 @@ char *DtPrinterIcon::CreateActionFile()
          fprintf(fp, "        ARG_COUNT               0\n");
          fprintf(fp, "        TYPE                    COMMAND\n");
          fprintf(fp, "        WINDOW_TYPE             NO_STDIO\n");
-         fprintf(fp, "        EXEC_STRING             /usr/dt/bin/dtaction Dtprintinfo %s\n", queue->Name());
+         fprintf(fp, "        EXEC_STRING             " CDE_INSTALLATION_TOP "/bin/dtaction Dtprintinfo %s\n", queue->Name());
          fprintf(fp, "}\n");
          fflush(fp);
          fclose(fp);
@@ -456,8 +456,7 @@ void DtPrinterIcon::UpdateExpand()
 
 void DtPrinterIcon::Update()
 {
-   char *cmd = new char[200];
-   sprintf(cmd, GET_QUEUE_STATUS, queue->Name());
+   char *cmd = QueueCommand(GET_QUEUE_STATUS, queue->Name());
    Invoke *_thread = new Invoke(cmd);
    PrintQueueUp(_thread->status ? false : true);
    delete _thread;
@@ -465,7 +464,7 @@ void DtPrinterIcon::Update()
    int i;
    for (i = 0; i < n_devices; i++)
     {
-      sprintf(cmd, GET_DEVICE_STATUS, queue->Device(i));
+      delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Device(i));
       _thread = new Invoke(cmd);
       PrintDeviceUp(_thread->status ? false : true, i);
       delete _thread;
@@ -476,13 +475,13 @@ void DtPrinterIcon::Update()
       PrintDeviceUp(_print_queue_up);
    else
     {
-      sprintf(cmd, GET_DEVICE_STATUS, queue->Name());
+      delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Name());
       _thread = new Invoke(cmd);
       PrintDeviceUp(_thread->status ? false : true);
       delete _thread;
     }
 #else
-   sprintf(cmd, GET_DEVICE_STATUS, queue->Name());
+   delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Name());
    _thread = new Invoke(cmd);
    PrintDeviceUp(_thread->status ? false : true);
    delete _thread;

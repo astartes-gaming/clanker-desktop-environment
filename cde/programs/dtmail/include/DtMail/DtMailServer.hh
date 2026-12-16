@@ -114,9 +114,10 @@
   return PS_ERROR; \
 }
 
-#define		DTMAS_CONCAT_MAILRC_KEY(buf, pfx, key) \
-{ if (NULL==(pfx)) (void) sprintf((buf), "%s", (key)); \
-  else (void) sprintf((buf), "%s_%s", (pfx), (key)); }
+/* Clanker: bounded; the prefix is a folder path of any length */
+#define		DTMAS_CONCAT_MAILRC_KEY(buf, size, pfx, key) \
+{ if (NULL==(pfx)) (void) snprintf((buf), (size), "%s", (key)); \
+  else (void) snprintf((buf), (size), "%s_%s", (pfx), (key)); }
 
 typedef void	(*DtMailAppendCallback)(DtMailEnv&, char*, int, void*);
 

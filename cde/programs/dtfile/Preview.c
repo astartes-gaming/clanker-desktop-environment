@@ -26,6 +26,8 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <fcntl.h>
+#include <time.h>
 
 #include <Xm/Xm.h>
 #include <Xm/IconFileP.h>     /* XmeFlushIconFileCache */
@@ -174,6 +176,101 @@ FreeFull(Screen *scr, Pixmap p, Boolean picture)
  * Read `src` with Motif, shrink it to fit max_w x max_h and write it to
  * `dst` as XPM.  Returns True when `dst` was written.
  */
+
+/* Clanker: image size from the file header (PNG, GIF, JPEG, XPM).
+   Returns False when it can't be read.  *picture is set for PNGs
+   Motif can't read itself (anything but RGBA). */
+static Boolean
+ImageDims(const char *src, unsigned long *w, unsigned long *h,
+          Boolean *picture)
+{
+   FILE *f = fopen(src, "rb");
+   unsigned char b[32];
+   Boolean ok = False;
+   size_t n;
+
+   *picture = False;
+   if (f == NULL)
+      return False;
+   n = fread(b, 1, sizeof(b), f);
+   if (n >= 26 && memcmp(b, "\211PNG\r\n\032\n", 8) == 0 &&
+       memcmp(b + 12, "IHDR", 4) == 0)
+   {
+      *w = ((unsigned long) b[16] << 24) | ((unsigned long) b[17] << 16) |
+           ((unsigned long) b[18] << 8) | b[19];
+      *h = ((unsigned long) b[20] << 24) | ((unsigned long) b[21] << 16) |
+           ((unsigned long) b[22] << 8) | b[23];
+      *picture = (b[25] != 6);     /* 6: RGBA */
+      ok = True;
+   }
+   else if (n >= 10 && memcmp(b, "GIF8", 4) == 0)
+   {
+      *w = b[6] | ((unsigned long) b[7] << 8);
+      *h = b[8] | ((unsigned long) b[9] << 8);
+      ok = True;
+   }
+   else if (n >= 4 && b[0] == 0xFF && b[1] == 0xD8)
+   {
+      /* walk the JPEG markers to the first SOFn */
+      int c;
+      long len;
+      if (fseek(f, 2, SEEK_SET) == 0)
+         for (;;)
+         {
+            while ((c = getc(f)) != EOF && c != 0xFF)
+               ;
+            while (c == 0xFF)
+               c = getc(f);
+            if (c == EOF || c == 0xD9 || c == 0xDA)
+               break;
+            if (c >= 0xD0 && c <= 0xD7)
+               continue;            /* no length */
+            len = (long) getc(f) << 8;
+            len |= getc(f);
+            if (len < 2)
+               break;
+            if (c >= 0xC0 && c <= 0xCF && c != 0xC4 && c != 0xC8 &&
+                c != 0xCC)
+            {
+               unsigned char s[5];
+               if (fread(s, 1, 5, f) == 5)
+               {
+                  *h = ((unsigned long) s[1] << 8) | s[2];
+                  *w = ((unsigned long) s[3] << 8) | s[4];
+                  ok = True;
+               }
+               break;
+            }
+            if (fseek(f, len - 2, SEEK_CUR) != 0)
+               break;
+         }
+   }
+   else
+   {
+      /* XPM: the first string holds "width height colours cpp" */
+      char line[256];
+      int lines = 0;
+      rewind(f);
+      while (lines++ < 64 && fgets(line, sizeof(line), f))
+      {
+         char *q = strchr(line, '"');
+         long a, c;
+         if (q && sscanf(q + 1, "%ld %ld", &a, &c) == 2)
+         {
+            if (a > 0 && c > 0)
+            {
+               *w = a;
+               *h = c;
+               ok = True;
+            }
+            break;
+         }
+      }
+   }
+   fclose(f);
+   return ok;
+}
+
 static Boolean
 Shrink(Widget w, const char *src, const char *dst,
        int max_w, int max_h, Pixel background)
@@ -196,29 +293,15 @@ Shrink(Widget w, const char *src, const char *dst,
 
    /* Motif reads RGBA PNGs right but not RGB, palette or grey ones;
       CDE's picture loader reads those with libpng (without alpha). */
-   use_picture = False;
+   /* Clanker: read the size from the header before decoding, for
+      every format, and give up (generic icon) when it can't be read
+      or is too big; the check can't overflow. */
    {
-      FILE *f = fopen(src, "rb");
-      unsigned char h[26];
-      if (f)
-      {
-         if (fread(h, 1, sizeof(h), f) == sizeof(h) &&
-             memcmp(h, "\211PNG\r\n\032\n", 8) == 0 &&
-             memcmp(h + 12, "IHDR", 4) == 0)
-         {
-            unsigned long pw = ((unsigned long) h[16] << 24) | (h[17] << 16) |
-                               (h[18] << 8) | h[19];
-            unsigned long ph = ((unsigned long) h[20] << 24) | (h[21] << 16) |
-                               (h[22] << 8) | h[23];
-            if (pw == 0 || ph == 0 || pw * ph > MAX_PREVIEW_PIXELS)
-            {
-               fclose(f);
-               return False;
-            }
-            use_picture = (h[25] != 6);     /* 6: RGBA */
-         }
-         fclose(f);
-      }
+      unsigned long pw, ph;
+      if (!ImageDims(src, &pw, &ph, &use_picture) ||
+          pw == 0 || ph == 0 || pw > 32767 || ph > 32767 ||
+          pw > MAX_PREVIEW_PIXELS / ph)
+         return False;
    }
 
    if (use_picture)
@@ -393,13 +476,27 @@ PreviewOf(Widget w, const char *path, int max_w, int max_h, Pixel background)
 static char *
 DesktopIconKey(const char *path)
 {
-   FILE *f = fopen(path, "r");
+   FILE *f;
    char line[1024];
    Boolean in_entry = False;
    char *icon = NULL;
+   struct stat st;
+   int fd;
 
-   if (f == NULL)
+   /* Clanker: a FIFO or device named *.desktop hung dtfile.  Open
+      without blocking, then check the open file itself. */
+#ifndef O_NOCTTY
+#define O_NOCTTY 0
+#endif
+   fd = open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY);
+   if (fd < 0)
       return NULL;
+   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
+       st.st_size > 64 * 1024 || (f = fdopen(fd, "r")) == NULL)
+   {
+      close(fd);
+      return NULL;
+   }
    while (fgets(line, sizeof(line), f))
    {
       char *p = line, *e;
@@ -436,7 +533,7 @@ Exists(char *buf, size_t len, const char *fmt, const char *a,
 
 /* Look an icon name up in the hicolor theme and /usr/share/pixmaps. */
 static char *
-FindThemeIcon(const char *name, int want)
+FindThemeIconUncached(const char *name, int want)
 {
    static char found[1100];
    static const char *sizes_big[] = { "48x48", "64x64", "32x32", "96x96",
@@ -490,6 +587,73 @@ FindThemeIcon(const char *name, int want)
    return NULL;
 }
 
+/* Clanker: the lookup above can cost ~140 access() calls; remember
+   answers (misses too) for a minute.  Small fixed table, C89. */
+#define ICON_MEMO 128
+static struct
+{
+   char *name;                  /* XtMalloc'd; NULL: empty slot */
+   int small;
+   char *file;                  /* NULL: not found */
+   time_t when;
+} icon_memo[ICON_MEMO];
+
+static char *
+FindThemeIcon(const char *name, int want)
+{
+   int small = want <= 24;
+   unsigned i = (unsigned) (Hash(name, 0) % ICON_MEMO);
+   time_t now = time(NULL);
+   char *found;
+
+   if (icon_memo[i].name && icon_memo[i].small == small &&
+       strcmp(icon_memo[i].name, name) == 0 &&
+       now - icon_memo[i].when < 60)
+      return icon_memo[i].file;
+   found = FindThemeIconUncached(name, want);
+   XtFree(icon_memo[i].name);
+   XtFree(icon_memo[i].file);
+   icon_memo[i].name = XtNewString(name);
+   icon_memo[i].small = small;
+   icon_memo[i].file = found ? XtNewString(found) : NULL;
+   icon_memo[i].when = now;
+   return icon_memo[i].file;
+}
+
+/* Clanker: the Icon= key of each .desktop file, by path, size and
+   mtime, so redraws don't reopen and reparse every file. */
+#define KEY_MEMO 256
+static struct
+{
+   char *path;
+   off_t size;
+   time_t mtime;
+   char *icon;                  /* NULL: none */
+} key_memo[KEY_MEMO];
+
+static char *
+CachedDesktopIconKey(const char *path)
+{
+   struct stat st;
+   unsigned i;
+   char *icon;
+
+   if (stat(path, &st) != 0)
+      return NULL;
+   i = (unsigned) (Hash(path, 0) % KEY_MEMO);
+   if (key_memo[i].path && strcmp(key_memo[i].path, path) == 0 &&
+       key_memo[i].size == st.st_size && key_memo[i].mtime == st.st_mtime)
+      return key_memo[i].icon ? XtNewString(key_memo[i].icon) : NULL;
+   icon = DesktopIconKey(path);
+   XtFree(key_memo[i].path);
+   XtFree(key_memo[i].icon);
+   key_memo[i].path = XtNewString(path);
+   key_memo[i].size = st.st_size;
+   key_memo[i].mtime = st.st_mtime;
+   key_memo[i].icon = icon ? XtNewString(icon) : NULL;
+   return icon;
+}
+
 /* ---------------------------------------------------------------------
  * Entry point
  * ------------------------------------------------------------------- */
@@ -527,7 +691,7 @@ GetPreviewImage(Widget w, const char *dir, const char *name,
 
    if (HasSuffix(name, ".desktop"))
    {
-      char *icon = DesktopIconKey(path), *file = NULL;
+      char *icon = CachedDesktopIconKey(path), *file = NULL;
       char *result = NULL;
 
       if (icon == NULL)
@@ -610,7 +774,8 @@ ScaledIconFile(const char *path, int k)
 
    if (k < 2 || path == NULL || !HasSuffix(path, ".pm"))
       return NULL;
-   if (stat(path, &st) != 0 || st.st_size > 512 * 1024)
+   if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) ||
+       st.st_size > 512 * 1024)       /* Clanker: no FIFOs/devices */
       return NULL;
 
    snprintf(key, sizeof(key), "%s|%ld|%ld|x%d", path, (long) st.st_size,
@@ -638,7 +803,9 @@ ScaledIconFile(const char *path, int k)
 
       v = XpmStrings(text, &n);
       if (n >= 1 && sscanf(v[0], "%d %d %d %d", &w, &h, &nc, &cpp) == 4 &&
-          w > 0 && h > 0 && nc > 0 && cpp > 0 && n >= 1 + nc + h)
+          w > 0 && h > 0 && nc > 0 && cpp > 0 &&
+          /* Clanker: bound before any arithmetic */
+          w <= 1024 && h <= 1024 && cpp <= 8 && nc < n && h <= n - 1 - nc)
       {
          char tmp[1200];
          snprintf(tmp, sizeof(tmp), "%s.%ld.tmp", out, (long) getpid());
@@ -651,7 +818,7 @@ ScaledIconFile(const char *path, int k)
             for (i = 0; i < h; i++)
             {
                const char *row = v[1 + nc + i];
-               if ((int) strlen(row) < w * cpp)
+               if (strlen(row) < (size_t) w * cpp)
                   break;
                for (r = 0; r < k; r++)
                {
@@ -665,7 +832,10 @@ ScaledIconFile(const char *path, int k)
                   fputs(i == h - 1 && r == k - 1 ? "\"};\n" : "\",\n", f);
                }
             }
-            ok = (i == h) && fclose(f) == 0;
+            {
+               int cerr = fclose(f);      /* Clanker: always close */
+               ok = (i == h) && cerr == 0;
+            }
             if (ok)
                ok = rename(tmp, out) == 0;
             else

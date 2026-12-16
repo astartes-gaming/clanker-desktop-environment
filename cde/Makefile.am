@@ -21,6 +21,12 @@ if INSTALL_WAYLAND_SESSION
 waylandsessiondir = $(WAYLAND_SESSIONS_DIR)
 nodist_waylandsession_DATA = contrib/desktopentry/cde-xwayland.desktop
 endif
+# other desktops put back what a CDE session's theme changed
+# (configure --with-xdg-autostart-dir)
+if INSTALL_XDG_AUTOSTART
+xdgautostartdir = $(XDG_AUTOSTART_DIR)
+nodist_xdgautostart_DATA = contrib/desktopentry/dtthemerestore.desktop
+endif
 
 # SELinux (Fedora, openSUSE, RHEL...): dtlogin must be labeled like
 # other display managers, or every login returns to the login screen.
@@ -35,10 +41,17 @@ install-exec-hook:
 # Where this desktop was built, for dtupdate (the Style Manager's
 # "Update Desktop from Source"); only when installing straight onto
 # this system, since a package is updated by the package manager.
+# Also: the session files were just installed with CLDE's names; keep
+# the system's branding choice (dtbranding --system), if one was made.
 install-data-hook:
 	if test -z "$(DESTDIR)"; then \
 	    $(MKDIR_P) $(CDE_INSTALLATION_TOP)/config && \
 	    echo "$(abs_top_builddir)" > $(CDE_INSTALLATION_TOP)/config/source-dir; \
+	fi
+	if test -z "$(DESTDIR)" && test -f $(CDE_CONFIGURATION_TOP)/config/branding; then \
+	    DT_CONFIG_TOP=$(CDE_CONFIGURATION_TOP) \
+	    DTBRANDING_SESSION_DIRS="$(XSESSIONS_DIR) $(WAYLAND_SESSIONS_DIR)" \
+	    $(SHELL) $(srcdir)/programs/dtsession/dtbranding --system --reapply || :; \
 	fi
 uninstall-hook:
 	rm -f $(DESTDIR)$(CDE_INSTALLATION_TOP)/config/source-dir
@@ -47,6 +60,10 @@ uninstall-hook:
 # built from this source tree. Build the tree before creating the dist
 # directory so those generated files and helpers are available.
 dist: all
+
+.PHONY: install-terminfo
+install-terminfo:
+	$(MAKE) -C programs/dtterm install-terminfo
 
 if BUILD_DOCS
 SUBDIRS += doc

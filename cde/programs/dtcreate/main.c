@@ -1012,7 +1012,13 @@ Tt_callback_action IconEdit_tt_handler( Tt_message m, Tt_pattern p )
 #ifdef DEBUG
               printf("Mask file name = '%s'\n", tmpbuf); /* debug */
 #endif
-              tmpfd = open(tmpbuf, O_CREAT | O_WRONLY | O_NDELAY, 0666);
+              /* Clanker: fixed name in /tmp; never follow a planted link */
+              unlink(tmpbuf);
+              tmpfd = open(tmpbuf, O_CREAT | O_EXCL | O_WRONLY | O_NDELAY
+#ifdef O_NOFOLLOW
+                           | O_NOFOLLOW
+#endif
+                           , 0600);
               if (tmpfd == -1) {
 		 msgPtr =
 		     GETMESSAGE(5, 60, "Could not open the following file:");

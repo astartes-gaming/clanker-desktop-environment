@@ -686,6 +686,8 @@ TTmediaDepositContents(
 		(char *) NULL,		/* don't use temp file for xfer */
 		pPad->app_context,	/* we're the blocking application */
 		10 * TIMEOUT_FACTOR);	/* milliseconds to block for reply */
+    XtFree(contentRec.value.string);	/* Clanker: caller owns it */
+    contentRec.value.string = NULL;
 
     if (status == TT_OK) {
 	/* XXX - an inefficient way of marking contents as saved - 
@@ -696,6 +698,8 @@ TTmediaDepositContents(
 			&contentRec,
 			addNewlines,
 			True);		/* mark contents as saved */
+	if (errorCode == DtEDITOR_NO_ERRORS)
+	    XtFree(contentRec.value.string);
 	_DtTurnOffHourGlass(pPad->app_shell);
     } else {
 	_DtTurnOffHourGlass(pPad->app_shell);

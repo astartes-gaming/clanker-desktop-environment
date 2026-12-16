@@ -182,36 +182,26 @@ extern CSA_return_code
 _DtCmsAppendHTableByFD(int fd, uint size, char **names, int *types)
 {
 	CSA_return_code	stat;
-	char	*tptr, *buf, tmpbuf[BUFSIZ/4];
-	int	i, tcount, count = 15;	/* strlen("(entrytable )\n") + 1 */
+	struct logbuf	sb = { NULL, 0, 0 };
+	int	i;
 
-	if ((buf = malloc(BUFSIZ)) == NULL) return (CSA_E_INSUFFICIENT_MEMORY);
-	tcount = BUFSIZ;
-	strcpy(buf, "(entrytable ");
+	/* Clanker: attribute names come from clients; the old fixed
+	 * tmpbuf overflowed on a long one */
+	if (lb_printf(&sb, "(entrytable "))
+		goto nomem;
+	for (i = 1; i <= size; i++)
+		if (lb_printf(&sb, "(%d \"%s\" \"%s\")\n", i, names[i],
+		    tag_string[types[i]]))
+			goto nomem;
+	if (lb_printf(&sb, ")\n"))
+		goto nomem;
 
-	for (i = 1; i <= size; i++) {
-		sprintf(tmpbuf, "(%d \"%s\" \"%s\")\n", i, names[i],
-			tag_string[types[i]]);
-
-		count += strlen(tmpbuf);
-		if (tcount < count) {
-			if ((tptr = grow_n_concat(buf, tmpbuf, tcount + BUFSIZ))
-			    == NULL) {
-				free(buf);
-				return (CSA_E_INSUFFICIENT_MEMORY);
-			}
-			buf = tptr;
-			tcount += BUFSIZ;
-		} else
-			strcat(buf, tmpbuf);
-	}
-
-	strcat(buf, ")\n");
-
-	stat = append_log(fd, buf);
-
-	free(buf);
+	stat = append_log(fd, sb.s);
+	free(sb.s);
 	return (stat);
+nomem:
+	free(sb.s);
+	return (CSA_E_INSUFFICIENT_MEMORY);
 }
 
 extern CSA_return_code

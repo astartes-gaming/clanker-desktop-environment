@@ -194,6 +194,10 @@ container_desc::init_index_array(object_dict& dict,
          c_index_handler* idx_handler = 
             (c_index_handler*)dict.get_handler(idx_nm);
 
+         // Clanker: the position comes from the schema file
+         if ( (*idx_handler) -> bound_to() < 0 ||
+              (*idx_handler) -> bound_to() > 65535 )
+            throw(stringException("bad index position"));
          idx_array_sz = MAX(idx_array_sz, (*idx_handler) -> bound_to());
 
          tmp_index_array[i++] = idx_handler;

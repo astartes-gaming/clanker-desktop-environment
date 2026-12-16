@@ -48,12 +48,16 @@
 
 # include	<sys/types.h>
 # include	<sys/socket.h>
-# include	<sys/signal.h>
+# include	<signal.h>
 # include	<setjmp.h>
 # include       <errno.h>
 # include	<pwd.h>
 # include	"dm.h"
 # include	"vgmsg.h"
+
+#ifdef sun
+#include "solaris.h"
+#endif
 
 static int receivedUsr1;
 

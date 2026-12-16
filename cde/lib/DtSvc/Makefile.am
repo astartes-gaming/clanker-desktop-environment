@@ -10,8 +10,11 @@ libDtSvc_la_LDFLAGS = -version-info 3:0:1
 endif
 
 
+# Use the detected X11 client directory unless overridden by the packager.
+XBINDIR = $(or $(patsubst %/,%,$(dir $(XRDB))),/)
+
 # USe CPPFLAGS so it will apply to both C and C++ components
-libDtSvc_la_CPPFLAGS = -I./include -DMULTIBYTE -DNLS16 -I../include \
+libDtSvc_la_CPPFLAGS = -DX_BIN_PATH_STRING=\"$(XBINDIR)\" -I./include -DMULTIBYTE -DNLS16 -I../include \
 	@DT_INCDIR@ -DCDE_INSTALLATION_TOP=\"$(CDE_INSTALLATION_TOP)\" \
 	-DCDE_DATA_TOP=\"$(CDE_DATA_TOP)\" \
        -DCDE_CONFIGURATION_TOP=\"$(CDE_CONFIGURATION_TOP)\" \
@@ -169,23 +172,33 @@ libDtSvc_la_SOURCES = 	DtCodelibs/buf.C \
 	DtUtil2/SharedProcs.c \
 	DtUtil2/SmCreateDirs.c \
 	DtUtil2/SunDtHelp.c \
-	DtUtil2/SvcDbus.c \
 	DtUtil2/SvcTT.c \
 	DtUtil2/UErrNoBMS.c \
 	DtUtil2/Utility.c \
 	DtUtil2/XlationSvc.c \
 	DtUtil2/XmWrap.c \
-	DtUtil2/LivePalette.c
+	DtUtil2/LivePalette.c \
+	DtUtil2/WheelScroll.c
 
 libDtSvc_la_LIBADD =
 
+# PAM and the D-Bus session bus are used by dtsession, dtlogin and dtfile
+# only.  Kept out of libDtSvc, every other program skips loading libpam,
+# libdbus and what those pull in (libsystemd, libaudit, libcap...): less
+# memory and a faster start, which counts most on old machines.  Those
+# three programs link this static helper library instead.
+noinst_LTLIBRARIES = libDtSvcSys.la
+libDtSvcSys_la_SOURCES = DtUtil2/SvcDbus.c
+libDtSvcSys_la_CPPFLAGS = $(libDtSvc_la_CPPFLAGS)
+libDtSvcSys_la_LIBADD =
+
 if HAS_PAM_LIBRARY
-libDtSvc_la_SOURCES += DtUtil2/SvcPam.c
-libDtSvc_la_LIBADD += $(PAMLIB)
+libDtSvcSys_la_SOURCES += DtUtil2/SvcPam.c
+libDtSvcSys_la_LIBADD += $(PAMLIB)
 endif
 
 # Desktop services on the D-Bus session bus (optional)
 if HAVE_DBUS
-libDtSvc_la_CPPFLAGS += $(DBUS_CFLAGS)
-libDtSvc_la_LIBADD += $(DBUS_LIBS)
+libDtSvcSys_la_CPPFLAGS += $(DBUS_CFLAGS)
+libDtSvcSys_la_LIBADD += $(DBUS_LIBS)
 endif

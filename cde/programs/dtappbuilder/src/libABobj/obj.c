@@ -541,6 +541,10 @@ obj_get_unique_name_for_child(
     }
     objNumberStart = i + 1;
     objNumber = atoi(&(nameOutBuf[objNumberStart]));
+    if (objNumber < 0 || objNumber > 99999999)	/* Clanker: no overflow */
+    {
+	objNumber = 1;
+    }
 
     /*
      * Search for a unique name by incrementing trailing #
@@ -554,7 +558,23 @@ obj_get_unique_name_for_child(
 	    /* skip 1 - name w/no # is implied 1 */
 	    objNumber = 2;
 	}
-	sprintf(&(nameOutBuf[objNumberStart]), "%d", objNumber);
+	/* Clanker: when the number gains a digit, keep it inside the
+	 * buffer by moving it left over the name */
+	{
+	    char	num[16];
+	    int		numLen;
+	    sprintf(num, "%d", objNumber);
+	    numLen = strlen(num);
+	    if (objNumberStart + numLen > nameOutBufSize - 1)
+	    {
+		objNumberStart = nameOutBufSize - 1 - numLen;
+		if (objNumberStart < 0)
+		{
+		    break;
+		}
+	    }
+	    strcpy(&(nameOutBuf[objNumberStart]), num);
+	}
 	unique = !strlist_str_exists(namesList, nameOutBuf);
 	done = unique;
     }

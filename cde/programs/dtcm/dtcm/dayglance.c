@@ -86,6 +86,19 @@ static char sccsid[] = "@(#)dayglance.c 1.76 95/04/24 Copyr 1991 Sun Microsystem
 #endif
 #include <X11/Xos_r.h>
 
+/* Clanker: room for "    " + every line + " - " between them (was a
+ * fixed 324 bytes, overflowed by a long multi-line summary) */
+static int
+day_lines_len(Lines *l)
+{
+	int len = 5;
+
+	for (; l != NULL; l = l->next)
+		if (l->s != NULL)
+			len += cm_strlen(l->s) + 3;
+	return len;
+}
+
 extern int debug;
 
 
@@ -281,7 +294,7 @@ paint_dayview_appts(Calendar *c, Paint_cache *cache, int a_total, void *rect)
 				free(appt_str); appt_str = NULL;
 				curr_line++;
 				if (curr_line < maxlines && lines != NULL) {
-				 	appt_str = ckalloc(324);
+				 	appt_str = ckalloc(day_lines_len(lines));
 					cm_strcpy(appt_str, "    ");
 					while (lines != NULL) { 
 						if (lines->s != NULL) 
@@ -351,7 +364,7 @@ paint_dayview_appts(Calendar *c, Paint_cache *cache, int a_total, void *rect)
 				free(appt_str); appt_str = NULL;
 				curr_line++;
 				if (curr_line < maxlines && lines != NULL) {
-				 	appt_str = ckalloc(324);
+				 	appt_str = ckalloc(day_lines_len(lines));
 					cm_strcpy(appt_str, "    ");
 					while (lines != NULL) { 
 						if (lines->s != NULL) 

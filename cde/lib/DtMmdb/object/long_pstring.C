@@ -85,7 +85,9 @@ long_pstring::extract(int left, int right, char* sink)
 //debug(cerr, right);
 //debug(cerr, int(v_str_ptr.loc));
 
-   if ( left > right || right - left > (int) v_sz ) {
+   // Clanker: absolute bounds too (offsets come from the index file)
+   if ( left < 0 || left > right || right > (int) v_sz ||
+        right - left > (int) v_sz ) {
       throw(boundaryException(left, right, v_sz));
    }
   

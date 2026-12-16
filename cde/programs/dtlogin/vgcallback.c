@@ -841,9 +841,11 @@ MenuItemCB( Widget w, XtPointer client_data, XtPointer call_data )
                              logoFile);
            logoFile = NULL;
         }
-        i = 0;
-        XtSetArg(argt[i], XmNimageName, logoName); i++;
-        XtSetValues(logo_pixmap, argt, i);
+        if (!logo_is_clock) {
+            i = 0;
+            XtSetArg(argt[i], XmNimageName, logoName); i++;
+            XtSetValues(logo_pixmap, argt, i);
+        }
 
 	/*
 	 *  Clear Dt toggles...
@@ -1762,6 +1764,8 @@ SetDtLabelAndIcon(void)
         logoFile = NULL;
   }
 
+  if (logo_is_clock)		/* the clock stays */
+	return;
   i = 0;
   XtSetArg(argt[i], XmNimageName, logoName); i++;
   XtSetValues(logo_pixmap, argt, i);

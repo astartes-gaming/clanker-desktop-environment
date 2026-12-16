@@ -2079,7 +2079,7 @@ _DtTermParseSunMisc  /*  Misc sun esc seqs  */
   Position x,y;
   short   rows,columns;
   Dimension height,width;
-  char *fmt,*s,*title,*icon;
+
   int xOffset;
   int yOffset;
   int widthOffset;
@@ -2155,26 +2155,13 @@ _DtTermParseSunMisc  /*  Misc sun esc seqs  */
         (void) sendEscSequence(w, buf);
         break;
     case 20:
-      XtVaGetValues(sw,XmNiconName, &icon, NULL);
-      fmt = "\033]L%s\033\\";
-      if (strlen(icon) + strlen(fmt) + 1 >= sizeof(buf))
-	s = XtMalloc(strlen(icon) + strlen(fmt) + 1);
-      else 
-	s = buf;
-      sprintf(s, fmt, icon);
-      sendEscSequence(w,s) ;
-      if (s != buf) XtFree(s);
-      break ;
     case 21:
-      XtVaGetValues(sw,XmNtitle, &title, NULL);
-      fmt = "\033]l%s\033\\";
-      if (strlen(title) + strlen(fmt) + 1 >= sizeof(buf))
-	s = XtMalloc(strlen(title) + strlen(fmt) + 1);
-      else 
-	s = buf;
-      sprintf(s, fmt, title);
-      sendEscSequence(w,s) ;
-      if (s != buf) XtFree(s);
+      /* Report an empty icon label / title, as xterm does by default:
+       * any program can set the title, and echoing it back would type
+       * text of its choosing into the shell's input.
+       */
+      (void) sendEscSequence(w, ((context->parms[1] == 20) ?
+		"\033]L\033\\" : "\033]l\033\\"));
       break ;
    }
 }

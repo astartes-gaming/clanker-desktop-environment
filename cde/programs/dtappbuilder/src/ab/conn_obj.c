@@ -699,7 +699,7 @@ get_stdact_label(
 	(stdact_type <= AB_BUILTIN_ACTION_NUM_VALUES))
 	ret_val = stdact_labels[stdact_type];
     else
-	ret_val = stdact_labels[stdact_type];
+	ret_val = NULL;		/* out of range: "invalid" below */
 
     /*
      * This returns the "invalid" string

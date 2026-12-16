@@ -770,7 +770,8 @@ get_rcfile(char *name)
             else if (isval == 'f')
               {
                 sscanf(&line[3], "%s", tmp) ;
-                strcpy(v->fun_vals[i], convert(tmp)) ;
+                snprintf(v->fun_vals[i], sizeof(v->fun_vals[i]), "%s",
+                         convert(tmp)) ;
               }  
             else if (isval == 'r')
               {  
@@ -787,12 +788,13 @@ get_rcfile(char *name)
                   if (isval == 'c')
                     {
                       strcpy(tmp, make_number(v->MPcon_vals[i], TRUE)) ;
-                      sprintf(v->con_names[i], "%1d: %s [%s]",
-                              i, tmp, &line[n]) ;
+                      /* Clanker: number + comment can exceed MAXLINE */
+                      snprintf(v->con_names[i], sizeof(v->con_names[i]),
+                               "%1d: %s [%s]", i, tmp, &line[n]) ;
                     }
                   else
-                    sprintf(v->fun_names[i], "%1d: %s [%s]",
-                            i, tmp, &line[n]) ;
+                    snprintf(v->fun_names[i], sizeof(v->fun_names[i]),
+                             "%1d: %s [%s]", i, tmp, &line[n]) ;
                   break ;
                 }
           }

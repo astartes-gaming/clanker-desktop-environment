@@ -505,7 +505,7 @@ V3BodyPart::loadBody(DtMailEnv &)
 				_body_env->getHeader(lerror, "X-Sun-Text-Type", DTM_FALSE, value);
 				if (lerror.isNotSet()) {
                 cstmp = *(value[0]);
-	            strcpy(cs, cstmp);
+	            { delete [] cs; cs = new char[strlen(cstmp)+1]; strcpy(cs, cstmp); } // Clanker: any length
 				} else {
 				// We are not returning yet.  We'll be flexible here.
 				// Some mailers may not set this field.  We'll try to obtain charset
@@ -539,7 +539,7 @@ V3BodyPart::loadBody(DtMailEnv &)
 			_body_env->getHeader(lerror, "X-Sun-Text-Type", DTM_FALSE, value);
 			if (lerror.isNotSet()) {
             cstmp = *(value[0]);
-	        strcpy(cs, cstmp);
+	        { delete [] cs; cs = new char[strlen(cstmp)+1]; strcpy(cs, cstmp); } // Clanker: any length
 			} else {
 			// We are not returning yet.  We'll be flexible here.
 			// Some mailers may not set this field.  We'll try to obtain charset
@@ -563,7 +563,7 @@ V3BodyPart::loadBody(DtMailEnv &)
 	_body_env->getHeader(lerror, "X-Sun-Charset", DTM_FALSE, value);
 	if (lerror.isNotSet()) {
        cstmp = *(value[0]);
-	   strcpy(cs, cstmp);
+	   { delete [] cs; cs = new char[strlen(cstmp)+1]; strcpy(cs, cstmp); } // Clanker: any length
 	} else {    // No Charset
 	   // We'll be flexible here.  If Content-Type is missing or if Content-Type
 	   // is text, then we get charset but if charset is missing, we'll try to
@@ -576,9 +576,12 @@ V3BodyPart::loadBody(DtMailEnv &)
 		  NULL,
 		  NULL,
 		  &ret);
+	   // Clanker: sized to the locale name
+	   delete [] cs;
+	   cs = new char[(ret ? strlen(ret) : 0) + 9];
 	   strcpy(cs, "DEFAULT");
 	   strcat(cs, ".");
-	   strcat(cs, ret);
+	   if (ret) strcat(cs, ret);
            free( ret );
 	}
 	}  // If cstmp is NULL

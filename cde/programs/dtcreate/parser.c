@@ -875,8 +875,13 @@ int  done=FALSE, argfound=FALSE,promptfound=FALSE;
                                strncmp(argbuf,"%Args%",6) &&
                                strncmp(argbuf,"%Args\"",6)   )
                       {
-                           strncat(exec_args[0],argbuf,strlen(argbuf)-1);
-                           exec_args[0][strlen(exec_args[0])] = '\0';
+                           /* all but argbuf's last char; the result is
+                              a piece of cmd, so it fits exec_args[0] */
+                           size_t have = strlen(exec_args[0]);
+                           size_t take = strlen(argbuf);
+                           if (take > 0) take--;
+                           memcpy(exec_args[0] + have, argbuf, take);
+                           exec_args[0][have + take] = '\0';
                            s1=s2;
                            continue;
                       }
@@ -987,14 +992,17 @@ char    *s1,*tmp,*s2,buf[10],*cts;
         /* Skip all leading spaces */
         while( *s1 && isspace(*s1) )  s1++;
         /* Get the sStart value if any */
-/*
-        if( (s1 = strchr(cts,' ')) )
-*/
+        tmp=s1;		/* Clanker: token start, not cts */
         while( *s1 && !isspace(*s1) && *s1 != '\n') s1++;
-        if((s1-cts) > 0)
+        if((s1-tmp) >= (int)sizeof(buf))
         {
-           strncpy(buf,cts,(s1-cts));
-           buf[s1-cts]='\0';
+           free(cts);	/* longer than any number: buf[10] overflowed */
+           return (-1);
+        }
+        if((s1-tmp) > 0)
+        {
+           strncpy(buf,tmp,(s1-tmp));
+           buf[s1-tmp]='\0';
            pFtD->sStart=atoi(buf);
         }
         while( *s1 && isspace(*s1) )  s1++;
@@ -1006,6 +1014,11 @@ char    *s1,*tmp,*s2,buf[10],*cts;
         if ( (tmp = strchr(s1,' ')) )
 */
         while( *tmp && !isspace(*tmp) && *tmp != '\n') tmp++;
+        if((tmp-s1) >= (int)sizeof(buf))
+        {
+           free(cts);	/* not byte/string/long/short anyway */
+           return (-1);
+        }
         if((tmp-s1) > 0)
         {
            strncpy(buf,s1,(tmp-s1));

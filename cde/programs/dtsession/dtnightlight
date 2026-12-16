@@ -27,6 +27,41 @@ get() {     # get KEY DEFAULT (digits only)
     echo "${v:-$2}"
 }
 
+# All four settings in one pass, without forking (for the loop):
+# sets c_on c_from c_to c_temp; the last line for a key wins and only
+# its leading digits count (the file is written by Settings).
+readconf() {
+    c_on= c_from= c_to= c_temp=
+    if [ -r "$conf" ]; then
+        while IFS='=' read k v; do
+            v=${v%%[!0-9]*}
+            case $k in
+            on)   c_on=$v ;;
+            from) c_from=$v ;;
+            to)   c_to=$v ;;
+            temp) c_temp=$v ;;
+            esac
+        done < "$conf"
+    fi
+    c_on=${c_on:-0} c_from=${c_from:-20} c_to=${c_to:-7}
+    c_temp=${c_temp:-4000}
+}
+
+# In the night-light hours at hour $1 (from readconf's values)?
+night_at() {
+    h=${1#0}
+    if [ "$c_from" -le "$c_to" ]; then
+        [ "$h" -ge "$c_from" ] && [ "$h" -lt "$c_to" ]
+    else
+        [ "$h" -ge "$c_from" ] || [ "$h" -lt "$c_to" ]
+    fi
+}
+
+# The connected monitors (a change resets their gamma)
+outputs() {
+    have xrandr && xrandr --current 2>/dev/null | awk '/ connected/ { printf "%s ", $1 }'
+}
+
 running() { [ -f "$pidf" ] && kill -0 "`cat "$pidf"`" 2>/dev/null; }
 
 # In the night-light hours now?  (handles spans over midnight)
@@ -83,13 +118,19 @@ alive() {
 }
 
 loop() {
-    last=
+    last= lastouts=
     while alive; do
-        if [ "`get on 0`" = 1 ] && night; then want=`get temp 4000`; else want=6500; fi
-        # also after a monitor change, which resets the gamma
-        if [ "$want" != "$last" ] || [ "$want" != 6500 ]; then
+        readconf
+        if [ "$c_on" = 1 ] && night_at "`date +%H`"; then want=$c_temp
+        else want=6500; fi
+        # also after a monitor change, which resets the gamma (this used
+        # to re-apply every minute all night, forking ~20 processes)
+        outs=
+        [ "$want" != 6500 ] && outs=`outputs`
+        if [ "$want" != "$last" ] || [ "$outs" != "$lastouts" ]; then
             apply "$want"
             last=$want
+            lastouts=$outs
         fi
         sleep 60
     done

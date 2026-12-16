@@ -31,6 +31,7 @@
 #endif
 
 #include <errno.h>
+#include <ctype.h>
 
 #if defined(__linux__)
 #include <getopt.h>
@@ -4855,9 +4856,25 @@ exit(1);
 }
 
 
+/* Clanker: private directory for the work files, and its cleanup */
+static char *privDir = NULL;
+
+static void RemovePrivDir(void)
+{
+if (!privDir)
+    return;
+if (tempFileName) unlink(tempFileName);
+if (compFileName) unlink(compFileName);
+if (compZFileName) unlink(compZFileName);
+if (sortedIdxFileName) unlink(sortedIdxFileName);
+if (vstructFileName) unlink(vstructFileName);
+rmdir(privDir);
+}
+
 /*
  * A routine to pre-build all the input, output and intermediate file
  * names that we'll need.
+
 */
 static void MakeFileNames(void)
 {
@@ -4946,9 +4963,29 @@ tmpDir = getenv("TMPDIR");
 if (!tmpDir)
     tmpDir = TMPDIR;
 sprintf(pid, "%d", getpid());
-length = DOTSDLSIZ - 1 + strlen(tmpDir) + strlen(pid) + 1; 
+/* Clanker: the work files used to be $TMPDIR/sdl<pid>..., guessable
+ * names opened without O_EXCL (symlink attacks).  They now live in a
+ * private 0700 directory made here, removed at exit. */
+privDir = malloc(strlen(tmpDir) + 40);
+    {
+    int try;
+    for (try = 0; ; try++)
+	{
+	sprintf(privDir, "%s/htag2.%s.%d", tmpDir, pid, try);
+	if (mkdir(privDir, 0700) == 0)
+	    break;
+	if (errno != EEXIST || try > 1000)
+	    {
+	    fprintf(stderr, "%s: can't create %s: %s\n",
+		    progName, privDir, strerror(errno));
+	    exit(1);
+	    }
+	}
+    atexit(RemovePrivDir);
+    }
+length = strlen(privDir) + 1 + DOTSDLSIZ - 1 + strlen(pid) + 1;
 tempFileName = malloc(length);
-strcpy(tempFileName, tmpDir);
+strcpy(tempFileName, privDir);
 strcat(tempFileName, "/");
 strcat(tempFileName, dotSDL + 1); /* skip the "." */
 strcat(tempFileName, pid);
@@ -6555,12 +6592,34 @@ else
 if (pCharset)
     mb_charset = MakeMByteString(pCharset);
   
-strcpy(myLocale, mb_lang);
-if (mb_charset && *mb_charset)
+/* Clanker: LANGUAGE and CHARSET come from the help document; bound
+ * them, and allow only locale-name characters (the result goes into a
+ * shell command in BuildIndex).  Anything else falls back to "C". */
+{
+size_t lenLang = strlen(mb_lang);
+size_t lenCs = (mb_charset && *mb_charset) ? strlen(mb_charset) : 0;
+const char *p;
+int good = (lenLang + 1 + lenCs < sizeof(myLocale));
+
+if (good)
     {
-    strcat(myLocale, ".");
-    strcat(myLocale, mb_charset);
+    strcpy(myLocale, mb_lang);
+    if (lenCs)
+	{
+	strcat(myLocale, ".");
+	strcat(myLocale, mb_charset);
+	}
+    for (p = myLocale; *p; p++)
+	if (!(isalnum((unsigned char) *p) || *p == '_' || *p == '.' ||
+	      *p == '@' || *p == '-'))
+	    {
+	    good = 0;
+	    break;
+	    }
     }
+if (!good)
+    strcpy(myLocale, cString);
+}
 
 setlocale(LC_CTYPE, myLocale);
 mb_free(&operantLocale);

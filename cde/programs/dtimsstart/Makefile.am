@@ -4,9 +4,12 @@ MAINTAINERCLEANFILES = Makefile.in
 
 bin_PROGRAMS = dtimsstart
 
+# Honor the existing make-time X11 directory override.
+XRDB = $(if $(XBINDIR),$(XBINDIR)/xrdb,@XRDB@)
+
 dist_xsession_SCRIPTS = 0020.dtims
 
-dtimsstart_CFLAGS = -DNLS \
+dtimsstart_CFLAGS = -DNLS -DXRDB_PATH=\"$(XRDB)\" \
     -DCDE_INSTALLATION_TOP=\"$(CDE_INSTALLATION_TOP)\" \
     -DCDE_DATA_TOP=\"$(CDE_DATA_TOP)\" \
     -DCDE_CONFIGURATION_TOP=\"$(CDE_CONFIGURATION_TOP)\" \

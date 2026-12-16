@@ -65,6 +65,8 @@
 
 #if defined(sgi) || defined(CSRG_BASED)
 #include <getopt.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #endif
 
 #include <string.h>
@@ -122,6 +124,46 @@ mutex_t		garbage_run_in_process;
 
 int	_tt_auth_level;
 int	_tt_gidlen;
+
+/* Clanker: AUTH_UNIX credentials are only what the client claims.
+ * Trust them from this machine only, unless started with -r (for
+ * databases shared over NFS between hosts, as before). */
+static int allow_remote_unix_auth = 0;
+
+/* Is the caller on this machine?  Addresses that are not IP (local
+ * transports such as AF_UNIX, or TLI loopback ones) count as local. */
+static int
+caller_is_local(SVCXPRT *transp)
+{
+	struct sockaddr *sa;
+#if defined(OPT_TLI) || defined(OPT_TIRPC)
+	struct netbuf *nb = svc_getrpccaller(transp);
+
+	if (!nb || !nb->buf || nb->len < sizeof(sa->sa_family))
+		return 1;
+	sa = (struct sockaddr *) nb->buf;
+#else
+	sa = (struct sockaddr *) svc_getcaller(transp);
+	if (!sa)
+		return 1;
+#endif
+	if (sa->sa_family == AF_INET)
+		return (ntohl(((struct sockaddr_in *) sa)->sin_addr.s_addr)
+			>> 24) == 127;
+#ifdef AF_INET6
+	if (sa->sa_family == AF_INET6) {
+		const unsigned char *a =
+		    ((struct sockaddr_in6 *) sa)->sin6_addr.s6_addr;
+		static const unsigned char lo[16] =
+		    { 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1 };
+		static const unsigned char v4[12] =
+		    { 0,0,0,0, 0,0,0,0, 0,0,0xff,0xff };
+		return memcmp(a, lo, 16) == 0 ||
+		       (memcmp(a, v4, 12) == 0 && a[12] == 127);
+	}
+#endif
+	return 1;
+}
 
 keydesc				_tt_oid_keydesc;
 _Tt_oid_access_queue_ptr	_tt_oa_cache;
@@ -181,7 +223,7 @@ print_usage_and_exit()
 		_tt_syslog(errstr, LOG_ERR, "%s",
 			   catgets(_ttcatd, 5, 7,
 "Usage:\n"
-"rpc.ttdbserverd [-S] [-n] [-m DTMOUNTPOINT]\n"
+"rpc.ttdbserverd [-S] [-n] [-r] [-m DTMOUNTPOINT]\n"
 "rpc.ttdbserverd [-S] [-v]\n"
 "rpc.ttdbserverd -G\n"));
 
@@ -331,7 +373,7 @@ main(int argc, char** argv, char **envp)
 		int c;
 // remove authentication option
 //		int c = getopt(argc, argv, "vm:t:dna:");
-		while ((c = getopt(argc, argv, "vm:t:dnSG")) != -1) {
+		while ((c = getopt(argc, argv, "vm:t:dnrSG")) != -1) {
 			switch (c) {
 			      case 'v':
 				_TT_PRINT_VERSIONS(progname)
@@ -341,6 +383,9 @@ main(int argc, char** argv, char **envp)
 				break;
 			      case 'n':
 				access_checking = 0;
+				break;
+			      case 'r':
+				allow_remote_unix_auth = 1;
 				break;
 			      case 'a':
 				// this is now disabled (see comment above)
@@ -786,10 +831,20 @@ _tt_dbserver_prog_1(struct svc_req *rqstp, SVCXPRT *transp)
 				UNLOCK_RPC();
 				return;
 			}
+			if (!allow_remote_unix_auth &&
+			    !caller_is_local(transp)) {
+				svcerr_weakauth(transp);
+				UNLOCK_RPC();
+				return;
+			}
 			unix_cred = (struct authunix_parms*) rqstp->rq_clntcred;
 			_tt_uid = unix_cred->aup_uid;
 			_tt_gid = unix_cred->aup_gid;
 			_tt_gidlen = unix_cred->aup_len;
+			if (_tt_gidlen < 0)
+				_tt_gidlen = 0;
+			if (_tt_gidlen > NGROUPS)
+				_tt_gidlen = NGROUPS;
 			int i;
 			for (i = 0; i < _tt_gidlen; i++) {
 				_tt_gidlist[i] = unix_cred->aup_gids[i];

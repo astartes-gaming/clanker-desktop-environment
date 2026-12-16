@@ -102,17 +102,10 @@ int Client_Send_EOF(protocol_request_ptr prot);
 int Client_Channel_Termios(protocol_request_ptr prot);
 int Client_Enhanced_Spawn(protocol_request_ptr prot);
 
-#if defined(_AIX) || defined(__linux__)
-# define SA_HANDLER_INT_ARG
-#endif /* _AIX */
 
 void conditional_putenv(XeString env_str);
 void SPCD_Reply(SPC_Connection_Ptr connection, protocol_request_ptr prot, int retval, int errval );
-#ifdef SA_HANDLER_INT_ARG
-void SPCD_Alarm_Handler (int);
-#else
-void SPCD_Alarm_Handler (void);
-#endif /* SA_HANDLER_INT_ARG */
+void SPCD_Alarm_Handler(int);
 
 /* Global data */
 
@@ -512,7 +505,10 @@ int Client_Register(protocol_request_ptr prot)
   print_protocol_request((XeString)"--> REGISTER", prot);
   prot->channel=0;
 
-  READ_REGISTER(prot->dataptr, username, passwd, proto_ver, hostinfo);
+  /* a malformed request (missing user name or password) ends here */
+  if (READ_REGISTER(prot->dataptr, username, passwd, proto_ver, hostinfo)
+      == SPC_ERROR)
+    return(SPC_ERROR);
   
   if(strcmp(username, "") != 0) {
     SPC_Format_Log ( "+++> Starting authentication for user '%s'\n     from host '%s'.", 
@@ -1055,8 +1051,9 @@ int Client_Environ_Reset(protocol_request_ptr prot)
   int outlen, i;
 
   ret = NULL;
-  READ_ENVIRON_RESET(prot->dataptr, num_vars);
-  if(num_vars < 100)
+  if (READ_ENVIRON_RESET(prot->dataptr, num_vars) != 1)
+    num_vars = -1;
+  if(num_vars >= 0 && num_vars < 100)
     ret = envp;
 
   ret = SPC_Get_Multi_Packet(client_connection, prot,
@@ -1184,8 +1181,9 @@ int Client_Enhanced_Spawn(protocol_request_ptr prot)
   int return_value, outlen, i;
 
   ret = NULL;
-  READ_ENVIRON_RESET(prot->dataptr, num_vars);
-  if(num_vars < 100)
+  if (READ_ENVIRON_RESET(prot->dataptr, num_vars) != 1)
+    num_vars = -1;
+  if(num_vars >= 0 && num_vars < 100)
     ret = buf;
 
   ret = SPC_Get_Multi_Packet(client_connection, prot,
@@ -1194,6 +1192,11 @@ int Client_Enhanced_Spawn(protocol_request_ptr prot)
 
   if(ret == NULL)
     return(SPC_ERROR);
+  if (outlen < 4) {	/* path, directory and the two counts */
+    if (ret != buf)
+      free((char *)ret);
+    return(SPC_ERROR);
+  }
 
   channel->path = strdup(ret[0]);
   channel->context_dir  = strdup(ret[1]);
@@ -1260,11 +1263,7 @@ void SPCD_Reply(SPC_Connection_Ptr connection,
    * If sub-processes are running, return to select; 
    * otherwise exit.
    */
-#ifdef SA_HANDLER_INT_ARG
 void SPCD_Alarm_Handler(int not_used)
-#else
-void SPCD_Alarm_Handler()
-#endif /* SA_HANDLER_INT_ARG */
 /*----------------------------------------------------------------------+*/
 {
   int i;

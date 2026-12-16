@@ -2633,6 +2633,13 @@ validate_rfp(
 
 	if (r_buf) {
 		str_to_period(r_buf, &repeat_type, &repeat_nth);
+		/* Clanker: "Every 0 days" (imported text) divided by zero
+		   below; a repeat interval must be at least 1 */
+		if ((repeat_type == CSA_X_DT_REPEAT_EVERY_NDAY ||
+		     repeat_type == CSA_X_DT_REPEAT_EVERY_NWEEK ||
+		     repeat_type == CSA_X_DT_REPEAT_EVERY_NMONTH) &&
+		    repeat_nth <= 0)
+			return REPEAT_FOR_MISMATCH;
 		if (repeat_type == CSA_X_DT_REPEAT_MONTHLY_BY_WEEKDAY) {
 		        r_buf += strlen(periodstrings[6]);
 			while(*r_buf != '\0' && !isspace((u_char)*r_buf))

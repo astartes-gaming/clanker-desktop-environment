@@ -188,9 +188,13 @@ _TttkList2Free::operator +=(
 void
 _TttkList2Free::flush()
 {
+	// Clanker: items are stored from the top down (LIFO), so the
+	// filled slots are the last _num, not the first; clearing the
+	// first ones left the real items to be freed anyway
 	for (unsigned int i = 0; i < _num; i++) {
-		_item( i ) = (caddr_t)0;
+		_item( _max - i - 1 ) = (caddr_t)0;
 	}
+	_num = 0;
 }
 
 void

@@ -529,7 +529,8 @@ MenuBar::removeOnlyCommands(
 
 	    for (j=0; j<redundant_list->size(); j++) {
 		char name[200];
-		ButtonInterface::mapName((*redundant_list)[j]->name(), name);
+		ButtonInterface::mapName((*redundant_list)[j]->name(), name,
+					 sizeof(name));
 		if (strcmp(XtName(wid), name) == 0) {
 		    // The redundant item has been found.
 		    XtUnmanageChild(wid);
@@ -666,7 +667,7 @@ MenuBar::changeLabel(Widget pulldown,
     char wid_name[200];
     XmString label_string = XmStringCreateLocalized((char *)label);
 
-    ButtonInterface::mapName(button_name, wid_name);
+    ButtonInterface::mapName(button_name, wid_name, sizeof(wid_name));
 
     XtVaGetValues(pulldown,
 		  XmNnumChildren, &num_children,

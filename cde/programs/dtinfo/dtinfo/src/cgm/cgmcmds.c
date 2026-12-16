@@ -580,10 +580,14 @@ static int vdctype(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_typ
   
   return 1;
 }
+/* Clanker: precisions the reader can handle */
+#define GOOD_PREC(v) ((v) == 8 || (v) == 16 || (v) == 24 || (v) == 32)
 /* Integer Precision */
 static int intprec(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_type *cgm_s)
 {
-  cgm_s->intprec = b_gsint(&dat_ptr, cgm_s->intprec);
+  int v = b_gsint(&dat_ptr, cgm_s->intprec);
+  if (!GOOD_PREC(v)) return 0;	/* Clanker: from the file */
+  cgm_s->intprec = v;
   return 1;
 }
 /* Real Precision */
@@ -598,19 +602,25 @@ static int realprec(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_ty
 /* Index Precision */
 static int indexprec(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_type *cgm_s)
 {
-  cgm_s->indexprec = b_gsint(&dat_ptr, cgm_s->intprec);
+  int v = b_gsint(&dat_ptr, cgm_s->intprec);
+  if (!GOOD_PREC(v)) return 0;	/* Clanker: from the file */
+  cgm_s->indexprec = v;
   return 1;
 }
 /* Colour Precision */
 static int colprec(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_type *cgm_s)
 {
-  cgm_s->colprec = b_gsint(&dat_ptr, cgm_s->intprec);
+  int v = b_gsint(&dat_ptr, cgm_s->intprec);
+  if (!GOOD_PREC(v)) return 0;	/* Clanker: from the file */
+  cgm_s->colprec = v;
   return 1;
 }
 /* Colour Index Precision */
 static int cindprec(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_type *cgm_s)
 {
-  cgm_s->cindprec = b_gsint(&dat_ptr, cgm_s->intprec);
+  int v = b_gsint(&dat_ptr, cgm_s->intprec);
+  if (!GOOD_PREC(v)) return 0;	/* Clanker: from the file */
+  cgm_s->cindprec = v;
   return 1;
 }
 /* Maximum Colour Index */
@@ -639,6 +649,16 @@ static int mfellist(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_ty
 {
   int i;
   cgm_s->mfellist_s = b_gsint(&dat_ptr, cgm_s->intprec);
+  /* Clanker: the count is from the file; it must fit in this element */
+  /* (an old list may be shared with the defaults copy; not freed) */
+  cgm_s->mfellist = NULL;
+  if (cgm_s->mfellist_s == 0) return 1;
+  if (cgm_s->mfellist_s < 0 || cgm_s->indexprec <= 0 ||
+      (unsigned long) cgm_s->mfellist_s >
+      (unsigned long) cmd_ptr->p_len * 8 / (2 * cgm_s->indexprec)) {
+    cgm_s->mfellist_s = 0;
+    return 0;
+  }
   if (!(cgm_s->mfellist = (int *) malloc(sizeof(int) * 2 * 
 					 cgm_s->mfellist_s))) {
     burp(stderr, "couldn't get memory for MF ellement list\n");
@@ -2341,10 +2361,14 @@ static int coltab(unsigned char *dat_ptr, struct cmd_info_s *cmd_ptr, cgm_s_type
   first_index = b_guint(&dat_ptr, cgm_s->cindprec);
   
   /* how many entries do we have ? */
+  if (cgm_s->colprec <= 0) return 0;
   no_entries = (cmd_ptr->p_len * 8 - cgm_s->cindprec) / 
     (3 * cgm_s->colprec);
   
-  for (i=0; (i < no_entries) && ((i+first_index) < MAXCOLRS); ++i) {
+  /* Clanker: the index is from the file; keep it inside the table */
+  if (first_index < 0 || first_index >= MAXCOLRS) return 1;
+  if (no_entries < 0) no_entries = 0;
+  for (i=0; (i < no_entries) && (i < MAXCOLRS - first_index); ++i) {
     for (j=0; j<3; ++j) {
       iColrs[j] = b_guint(&dat_ptr, cgm_s->colprec);
     }

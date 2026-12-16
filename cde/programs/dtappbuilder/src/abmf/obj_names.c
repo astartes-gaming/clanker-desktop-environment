@@ -298,7 +298,7 @@ abmfP_get_c_name_in_subinst(ABObj obj)
 	return NULL;
     }
 
-    sprintf(name, "%s->%s",
+    snprintf(name, sizeof(name), "%s->%s",
 	abmfP_instance_ptr_var_name, 
 	fieldName);
     return name;
@@ -312,7 +312,7 @@ STRING
 abmfP_get_c_array_of_selected_bools_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
-    sprintf(name, "%s_selected", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_selected", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -325,7 +325,7 @@ STRING
 abmfP_get_c_array_of_strings_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
-    sprintf(name, "%s_strings", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_strings", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -336,7 +336,7 @@ STRING
 abmfP_get_c_array_of_names_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
-    sprintf(name, "%s_names", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_names", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -348,7 +348,7 @@ STRING
 abmfP_get_c_array_of_mnemonics_name(ABObj obj)
 {
     static char name[MAX_NAME_SIZE];
-    sprintf(name, "%s_mnemonics", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_mnemonics", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -360,7 +360,7 @@ STRING
 abmfP_get_c_array_of_widgets_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
-    sprintf(name, "%s_items", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_items", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -373,7 +373,7 @@ STRING
 abmfP_get_c_array_of_xmstrings_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
-    sprintf(name, "%s_xmstrings", obj_get_name(abmfP_parent(obj)));
+    snprintf(name, sizeof(name), "%s_xmstrings", obj_get_name(abmfP_parent(obj)));
     return_c_ident(name);
 }
 
@@ -399,7 +399,7 @@ abmfP_get_c_name(GenCodeInfo genCodeInfo, ABObj obj)
 		/* no IP structure pointer */
 		if (createObj == obj)
 		{
-		    sprintf(nameBuf, "(*%s)", abmfP_instance_ptr_var_name);
+		    snprintf(nameBuf, sizeof(nameBuf), "(*%s)", abmfP_instance_ptr_var_name);
 		    name = nameBuf;
 		}
 	    }
@@ -473,7 +473,7 @@ abmfP_get_c_struct_or_ptr_name(
 	    name = abmfP_instance_ptr_var_name;
 	    if (!wantPtr)
 	    {
-		sprintf(nameBuf, "(*%s)", name);
+		snprintf(nameBuf, sizeof(nameBuf), "(*%s)", name);
 		name = nameBuf;
 	    }
 	}
@@ -484,7 +484,7 @@ abmfP_get_c_struct_or_ptr_name(
         name = abmfP_get_c_struct_global_name(structObj);
 	if (wantPtr)
 	{
-	    sprintf(nameBuf, "&(%s)", name);
+	    snprintf(nameBuf, sizeof(nameBuf), "&(%s)", name);
 	    name = nameBuf;
 	}
     }
@@ -660,7 +660,7 @@ abmfP_get_c_substruct_global_name(ABObj obj)
     {
 	return NULL;
     }
-    sprintf(name, "%s.%s", structVar, structField);
+    snprintf(name, sizeof(name), "%s.%s", structVar, structField);
     return name;
 }
 
@@ -802,7 +802,7 @@ abmfP_get_widget_name(ABObj obj)
     if (   ObjWClassIsShellSubclass(obj)
 	|| ObjWClassIsShellSubclass(abmfP_parent(obj)))
     {
-	sprintf(nameBuf, "dtb_%s_%s", 
+	snprintf(nameBuf, sizeof(nameBuf), "dtb_%s_%s", 
 	    obj_get_name(obj_get_module(obj)),
 	    abmfP_get_c_field_name(obj));
 	name = nameBuf;
@@ -874,7 +874,7 @@ abmfP_get_widget_name_for_res_file(ABObj obj)
              || (ObjWClassIsShellSubclass(abmfP_parent(obj))) )
     {
 	/* name=Class*widget */
-	sprintf(name, "%s*%s",
+	snprintf(name, sizeof(name), "%s*%s",
 		abmfP_get_app_class_name(obj),
 		abmfP_get_widget_name(obj));
     }
@@ -930,7 +930,7 @@ abmfP_get_project_c_file_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
     ABObj	project= obj_get_project(obj);
-    sprintf(name, "%s.c", obj_get_name(project));
+    snprintf(name, sizeof(name), "%s.c", obj_get_name(project));
     return name;
 }
 
@@ -940,7 +940,7 @@ abmfP_get_project_header_file_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
     ABObj	project= obj_get_project(obj);
-    sprintf(name, "%s.h", obj_get_name(project));
+    snprintf(name, sizeof(name), "%s.h", obj_get_name(project));
     return name;
 }
 
@@ -965,7 +965,7 @@ STRING abmfP_get_stubs_c_file_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
     ABObj	module= obj_get_module(obj);
-    sprintf(name, "%s_stubs.c", obj_get_name(module));
+    snprintf(name, sizeof(name), "%s_stubs.c", obj_get_name(module));
     return name;
 }
 
@@ -975,7 +975,7 @@ abmfP_get_ui_c_file_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
     ABObj	module= obj_get_module(obj);
-    sprintf(name, "%s_ui.c", obj_get_name(module));
+    snprintf(name, sizeof(name), "%s_ui.c", obj_get_name(module));
     return name;
 }
 
@@ -985,7 +985,7 @@ abmfP_get_ui_header_file_name(ABObj obj)
 {
     static char	name[MAX_NAME_SIZE];
     ABObj	module= obj_get_module(obj);
-    sprintf(name, "%s_ui.h", obj_get_name(module));
+    snprintf(name, sizeof(name), "%s_ui.h", obj_get_name(module));
     return name;
 }
 

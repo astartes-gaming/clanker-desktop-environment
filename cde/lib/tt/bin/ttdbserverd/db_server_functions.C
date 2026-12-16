@@ -65,6 +65,10 @@
 #include "dm_access_cache.h"
 #include "dm/dm_recfmts.h"
 
+#ifdef OPT_GARBAGE_THREADS
+#include <thread.h>
+#endif
+
 
 #if !defined(OPT_GARBAGE_THREADS)
 #include <db/tt_db_client.h>
@@ -1717,7 +1721,8 @@ _tt_dequeue_messages_1 (_tt_dequeue_msgs_args *args,
 	}
 
 	// Reconstruct the message from the _TT_MSG_<ID#>_<PART#> properties
-	_Tt_string message(message_info->messageSize);
+	_Tt_string message(message_info->messageSize > 0 ?
+			   message_info->messageSize : 0);
 	for (int i=0; (results.results == TT_DB_OK) &&
 	              (i < message_info->numParts); i++) {
 	  // Construct the property name
@@ -1730,13 +1735,26 @@ _tt_dequeue_messages_1 (_tt_dequeue_msgs_args *args,
 						name,
 						accessPtr,
 						property);
+	  if (results.results == TT_DB_OK &&
+	      (property.is_null() || property->values.is_null() ||
+	       property->values->is_empty())) {
+	    results.results = TT_DB_ERR_ILLEGAL_MESSAGE;
+	  }
 	  if (results.results == TT_DB_OK) {
 	    _Tt_string message_bytes = (*property->values) [0];
+	    long part = message_bytes.len();
 
+	    // Each part must fit its slot in the buffer, which is
+	    // messageSize long: the parts come from the database file.
+	    if (part < 0 || part > ISMAXRECLEN ||
+		(long) i * ISMAXRECLEN + part > (long) message_info->messageSize) {
+	      results.results = TT_DB_ERR_ILLEGAL_MESSAGE;
+	      break;
+	    }
 	    // Copy each succesive part into a large buffer
 	    memcpy((char *)message+i*ISMAXRECLEN,
 		   (char *)message_bytes,
-		   message_bytes.len());
+		   part);
 	  }
 	}
 

@@ -44,6 +44,10 @@
 
 
 #include "utility/funcs.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include "misc/unique_id.h"
 
 #define X_INCLUDE_TIME_H
@@ -767,9 +771,7 @@ unsigned long disk_space(const char* path)
 Boolean writeToTmpFile(char* unique_nm, char* str, int size)
 {
     Boolean ok = false;
-    fstream *out = 0;
     char* tmp_dir_tbl[4];
-    int len;
     tmp_dir_tbl[0] = getenv("TMPDIR");
     tmp_dir_tbl[1] = (char*)"/tmp";
     tmp_dir_tbl[2] = (char*)"/usr/tmp";
@@ -777,17 +779,16 @@ Boolean writeToTmpFile(char* unique_nm, char* str, int size)
 
     int tmp_dir_tbl_size = 4;
 
-    const char* uid = unique_id();
-
     for ( int i=0; i<tmp_dir_tbl_size; i++ ) {
 
        if ( tmp_dir_tbl[i] == 0 )
           continue;
 
-       len = MIN(strlen(tmp_dir_tbl[i]) + strlen(uid) + 5, PATHSIZ - 1);
-       *((char *) memcpy(unique_nm,
-			 form("%s/tmp.%s", tmp_dir_tbl[i], uid),
-			 len) + len) = '\0';
+       // Clanker: mkstemp, not a guessable name opened with
+       // fstream (which followed symlinks planted in /tmp)
+       if ( strlen(tmp_dir_tbl[i]) + 12 > PATHSIZ - 1 )
+          continue;
+       snprintf(unique_nm, PATHSIZ, "%s/tmp.XXXXXX", tmp_dir_tbl[i]);
 
        mtry {
 //debug(cerr, tmp_dir_tbl[i]);
@@ -795,24 +796,29 @@ Boolean writeToTmpFile(char* unique_nm, char* str, int size)
           if ( disk_space(tmp_dir_tbl[i]) <= (unsigned long) size )
             continue;
 
-          out = new fstream(unique_nm, ios::out);
+          int fd = mkstemp(unique_nm);
 
-          if ( !(*out) ) {
-             delete out;
+          if ( fd < 0 )
+             continue;
+
+          const char* p = str;
+          int left = size;
+          while ( left > 0 ) {
+             ssize_t n = write(fd, p, left);
+             if ( n < 0 && errno == EINTR )
+                continue;
+             if ( n <= 0 )
+                break;
+             p += n;
+             left -= n;
+          }
+
+          if ( close(fd) != 0 || left > 0 ) {
+             unlink(unique_nm);
              continue;
           }
-   
-          if ( ! (out->write(str, size) ) ) {
-             out -> close();
-             delete out;
-             del_file(unique_nm);
-             continue;
-          } else {
-             ok = true;
-             out -> close();
-             delete out;
-             break;
-          }
+          ok = true;
+          break;
    
        }
        mcatch_any()

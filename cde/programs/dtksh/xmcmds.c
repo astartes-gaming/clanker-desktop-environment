@@ -176,10 +176,6 @@ static int Text_VarAndWidget(
                         Boolean varIsString,
                         int argc,
                         char *argv[]) ;
-static int Text_WidgetAndBoolean( 
-                        void (*func)(Widget w, char b),
-                        int argc,
-                        char *argv[]) ;
 static int Text_WidgetAndOneParam( 
                         Boolean (*func)(Widget, intptr_t),
                         Boolean returnBoolean,
@@ -578,8 +574,10 @@ toolkit_initialize(
 
 	ksh_eval("unset DTKSH_ARGV");
 	for (i = 0; i < newargc; i++) {
-		sprintf(envbuf, "DTKSH_ARGV[%d]=%s", i, newargv[i]);
-		env_set(envbuf);
+		/* Clanker: name and value apart; an argument longer than
+		   envbuf[2048] overflowed the stack */
+		sprintf(envbuf, "DTKSH_ARGV[%d]", i);
+		env_set_var(envbuf, newargv[i]);
 	}
 	return(0);
 }
@@ -4083,7 +4081,11 @@ do_XmTextGetString(
 
 static int
 Text_WidgetAndBoolean(
-        void (*func)(Widget w, char b),
+#if NeedWidePrototypes
+        void (*func)(Widget w, int b),
+#else
+        void (*func)(Widget w, Boolean b),
+#endif
         int argc,
         char *argv[] )
 {

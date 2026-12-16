@@ -1066,8 +1066,10 @@ send_failed (struct sockaddr *from, int fromlen, char *name, CARD32 sessionID, c
     XdmcpHeader	header;
     ARRAY8	status;
 
-    sprintf (buf, "Session %d failed for display %s: %s",
-	     sessionID, name, reason);
+    /* Clanker: the display name comes from a remote host's DNS entry;
+     * the precisions keep it inside buf even without snprintf */
+    sprintf (buf, "Session %lu failed for display %.150s: %.80s",
+	     (unsigned long) sessionID, name ? name : "", reason ? reason : "");
     Debug ("Send failed %d %s\n", sessionID, buf);
     status.length = strlen (buf);
     status.data = (CARD8Ptr) buf;

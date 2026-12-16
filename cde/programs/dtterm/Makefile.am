@@ -35,6 +35,7 @@ $(TRADCPP):
 
 cfgdir = $(CDE_DATA_TOP)/config
 dist_cfg_DATA = dtterm.ti
+EXTRA_DIST = terminfoChecklist terminfoCreate install-terminfo.sh
 
 Dtterm.ad: Dtterm.ad.src $(TRADCPP)
 	$(RM) $@
@@ -48,9 +49,21 @@ DtTermFallBackResources.c: DtTermFallBackResources.c.src
 	$(RM) $@
 	./mkfallbk < DtTermFallBackResources.c.src > $@
 
-dtterm.ti: terminfoChecklist $(TRADCPP)
+dtterm.ti: terminfoChecklist terminfoCreate $(TRADCPP)
 	$(RM) $@
-	CPP="$(GENCPP)" $(SHELL) terminfoCreate < terminfoChecklist > $@
+	CPP="$(GENCPP)" $(SHELL) "$(srcdir)/terminfoCreate" < "$<" > "$@"
+
+.PHONY: install-terminfo
+# Ports run this after "make install" (OpenBSD's with
+# TERMINFO=$(terminfodir)); that database is the one install-data-hook
+# below has already filled, so there is nothing left to do for it.
+install-terminfo: dtterm.ti
+	@if test "$(TERMINFO)" = "$(terminfodir)" && \
+	    test -d "$(DESTDIR)$(terminfodir)"; then \
+	    echo "install-terminfo: dtterm is already in $(terminfodir) (make install)"; \
+	else \
+	    $(SHELL) "$(srcdir)/install-terminfo.sh" "$(TIC)" "$(DESTDIR)" "$(TERMINFO)" "$<"; \
+	fi
 
 # The compiled terminfo entry (dtterm points TERMINFO_DIRS at it), for
 # systems whose terminfo database has no "dtterm".
@@ -66,7 +79,18 @@ uninstall-hook:
 	rm -rf $(DESTDIR)$(terminfodir)/d/dtterm $(DESTDIR)$(terminfodir)/64/dtterm
 
 install-exec-hook:
-if !HAS_UTEMPTER_LIBRARY
-	-chown root $(DESTDIR)$(bindir)/dtterm
-	-chmod 4755 $(DESTDIR)$(bindir)/dtterm
+if INSTALL_DTTERM_SETUID
+if REQUIRE_DTTERM_SETUID
+	chown root "$(DESTDIR)$(bindir)/dtterm"
+	chmod 4755 "$(DESTDIR)$(bindir)/dtterm"
+else
+	-chown root "$(DESTDIR)$(bindir)/dtterm" && chmod 4755 "$(DESTDIR)$(bindir)/dtterm"
 endif
+else
+	chmod 0755 "$(DESTDIR)$(bindir)/dtterm"
+endif
+
+# Clanker: setuid / network program; PIE where the compiler isn't PIE by
+# default (empty otherwise, see configure.ac)
+dtterm_CFLAGS += $(PIE_CFLAGS)
+dtterm_LDFLAGS = $(PIE_LDFLAGS)

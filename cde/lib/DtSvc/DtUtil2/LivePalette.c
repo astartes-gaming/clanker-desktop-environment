@@ -692,11 +692,11 @@ _DtLivePaletteInitialize(Widget w)
                     "bs %06lx sc %06lx\n", k + 1, sets[k].bg, sets[k].fg,
                     sets[k].ts, sets[k].bs, sets[k].sc);
 
-    db = ResourceString();
+    /* Clanker: Xlib already fetched RESOURCE_MANAGER when the display
+       was opened; don't download it again (Xlib owns this string). */
+    db = XResourceManagerString(lp_dpy);
     if (!PaletteName(db, lp_name, sizeof(lp_name)))
         lp_name[0] = '\0';
-    if (db)
-        XFree(db);
 
     /* Our PropertyNotify events on the root window go through Xt. */
     XGetWindowAttributes(lp_dpy, RootWindow(lp_dpy, 0), &wa);

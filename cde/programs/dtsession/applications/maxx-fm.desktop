@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ROX-Filer
+Comment=File manager of the MaXX Desktop
+Exec=dtmaxx fm
+TryExec=/opt/MaXX/bin/fm
+Icon=/opt/MaXX/share/icons/Irix/256X256/apps/file-manager.png
+Terminal=false
+Categories=System;FileManager;
+Keywords=files;folders;rox;MaXX;
+OnlyShowIn=CDE;

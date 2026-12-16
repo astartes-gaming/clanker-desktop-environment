@@ -92,6 +92,7 @@
 
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/param.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <grp.h>
@@ -240,6 +241,8 @@ extern void _DtFlushIconFileCache(String path);
  * Static Function Declarations
  *------------------------------------------------------------------*/
 
+static void UserActivityHook(Widget w, XtPointer cd, String action,
+                             XEvent *ev, String *params, Cardinal *np);
 static void TimerEvent(
                         XtPointer client_data,
                         XtIntervalId *id);
@@ -305,6 +308,13 @@ static int          directory_set_size = 0;
 static char       * positionFileName = NULL;
 static XtAppContext app_context = None;
 static int          tickTime = 0;
+/* Clanker: adaptive re-read interval.  Each check that finds nothing
+ * new doubles the delay, up to IDLE_MAX_SECS; a change or any user
+ * action (Xt action hook) goes back to tickTime. */
+#define IDLE_MAX_SECS 30
+static int          idleShift = 0;
+static XtIntervalId backoffTimer = 0;
+static Boolean      actionHookSet = False;
 static int          ticksBetweenLinkChecks = 0;
 static Boolean      timer_suspended = False;
 static int          tick_count = 0;
@@ -1935,15 +1945,19 @@ UpdateAllProcess(
       {
          if (strcmp(dp->d_name, old_data->file_name) == 0)
          {
-             char *tname;
+             char pbuf[MAXPATHLEN + 1], *tname = pbuf;
+             size_t need = strlen(full_directory_name)+strlen(dp->d_name)+2;
              struct stat sbuf;
  
-             /* check modified times */
-             tname = XtMalloc(strlen(full_directory_name)+strlen(dp->d_name)+2);
+             /* check modified times (Clanker: stack buffer, no malloc
+                per entry; very long paths still get a heap one) */
+             if (need > sizeof(pbuf))
+                 tname = XtMalloc(need);
              sprintf(tname,"%s/%s",full_directory_name,dp->d_name);
              if((lstat(tname,&sbuf)>=0)&&sbuf.st_mtime!=old_data->stat.st_mtime)
                  old_data = NULL;
-             XtFree(tname);
+             if (tname != pbuf)
+                 XtFree(tname);
              if(old_data == NULL)
                  break;
 
@@ -4244,12 +4258,14 @@ TimerPipeCallback(
       {
          DPRINTF(("TimerPipeCallback: %s link changed\n",
                   directory->directory_name));
+         idleShift = 0;		/* Clanker: something changed */
          ReadDirectoryFiles(NULL, directory);
       }
       else if (modify_time != directory->modify_time || directory->errnum != 0)
       {
          DPRINTF(("TimerPipeCallback: %s modified\n",
                   directory->directory_name));
+         idleShift = 0;		/* Clanker: something changed */
          directory->busy[activity_update_all] = True;
          ScheduleActivity(directory);
       }
@@ -4499,6 +4515,23 @@ CheckListCmp(
 }
 
 
+/* Clanker: the user did something; if the refresh timer has backed
+ * off, bring the next check forward to the normal interval. */
+static void
+UserActivityHook(Widget w, XtPointer cd, String action,
+                 XEvent *ev, String *params, Cardinal *np)
+{
+   if (idleShift == 0)
+      return;
+   idleShift = 0;
+   if (backoffTimer && tickTime > 0)
+   {
+      XtRemoveTimeOut(backoffTimer);
+      backoffTimer = XtAppAddTimeOut(app_context, tickTime * 1000,
+                                     TimerEvent, NULL);
+   }
+}
+
 static void
 TimerEvent(
         XtPointer client_data,
@@ -4510,6 +4543,9 @@ TimerEvent(
 
 
    DPRINTF2(("Directory::TimerEvent\n"));
+
+   if (id && *id == backoffTimer)
+      backoffTimer = 0;
 
    if (dragActive)
    {
@@ -4604,9 +4640,23 @@ TimerEvent(
       directory_set[i]->last_check = tick_count;
    }
 
-   /*  Reset the timeout for the next interval.  */
+   /*  Reset the timeout for the next interval (backing off when idle). */
+   if (!actionHookSet)
+   {
+      XtAppAddActionHook(app_context, UserActivityHook, NULL);
+      actionHookSet = True;
+   }
    if (SomeWindowMapped())
-      XtAppAddTimeOut(app_context, tickTime * 1000, TimerEvent, NULL);
+   {
+      unsigned long secs = (unsigned long) tickTime << idleShift;
+
+      if ((unsigned long) tickTime << (idleShift + 1) <= IDLE_MAX_SECS)
+         idleShift++;
+      if (backoffTimer)
+         XtRemoveTimeOut(backoffTimer);
+      backoffTimer = XtAppAddTimeOut(app_context, secs * 1000,
+                                     TimerEvent, NULL);
+   }
    else
       timer_suspended = True;
 }

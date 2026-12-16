@@ -1606,38 +1606,38 @@ WaitChildDeath( int i )
 static void
 TrimErrorlog( void )
 {
-    char        *savePath, 	/* common path element for all pathnames */
-		*checkPath1, 
-		*checkPath2;
+    char        savePath[MAXPATHLEN + 1],	/* common path element */
+		checkPath1[MAXPATHLEN + 1],
+		checkPath2[MAXPATHLEN + 1];
     struct stat buf;
     int len, status;
     char *home;
 
     /*
-     * Allocate the strings needed
+     * Clanker: fixed buffers; a path that doesn't fit (a very long $HOME)
+     * means no rotation.  The old code realloc'd the wrong pointer.
      */
-    savePath = (char *) SM_MALLOC(MAXPATHLEN + 1);
-    checkPath1 = (char *) SM_MALLOC(MAXPATHLEN + 1);
-    checkPath2 = (char *) SM_MALLOC(MAXPATHLEN + 1);
     if ((home=getenv("HOME")) == NULL)
         home="";
-    
-    len = strlen(home) + strlen(DtPERSONAL_CONFIG_DIRECTORY) + 2;
-    if (len > MAXPATHLEN) savePath = SM_REALLOC(savePath, len);
-    snprintf(savePath, len, "%s/%s", home, DtPERSONAL_CONFIG_DIRECTORY);
-    
+
+    len = snprintf(savePath, sizeof(savePath), "%s/%s", home,
+                   DtPERSONAL_CONFIG_DIRECTORY);
+    if (len < 0 || len >= (int) sizeof(savePath))
+        return;
+
     /*
      * If errorlog.old exists and it is not empty, delete
      * errorlog.older and then move errolog.old to 
      * errorlog.older
      */
-    if (len + strlen(DtOLDER_ERRORLOG_FILE) > MAXPATHLEN)
-      checkPath1 = SM_REALLOC(savePath, len + strlen(DtOLDER_ERRORLOG_FILE));
-    sprintf(checkPath1, "%s/%s", savePath, DtOLDER_ERRORLOG_FILE);
-
-    if (len + strlen(DtOLD_ERRORLOG_FILE) > MAXPATHLEN)
-      checkPath2 = SM_REALLOC(savePath, len + strlen(DtOLD_ERRORLOG_FILE));
-    sprintf(checkPath2, "%s/%s", savePath, DtOLD_ERRORLOG_FILE);
+    len = snprintf(checkPath1, sizeof(checkPath1), "%s/%s", savePath,
+                   DtOLDER_ERRORLOG_FILE);
+    if (len < 0 || len >= (int) sizeof(checkPath1))
+        return;
+    len = snprintf(checkPath2, sizeof(checkPath2), "%s/%s", savePath,
+                   DtOLD_ERRORLOG_FILE);
+    if (len < 0 || len >= (int) sizeof(checkPath2))
+        return;
 
     status = stat(checkPath2, &buf);
     if((status != -1) && (buf.st_size > 0))
@@ -1651,9 +1651,10 @@ TrimErrorlog( void )
      * If errorlog exists and it is not empty, move it to
      * errorlog.old
      */
-    if (len + strlen(DtERRORLOG_FILE) > MAXPATHLEN)
-      checkPath1 = SM_REALLOC(savePath, len + strlen(DtERRORLOG_FILE));
-    snprintf(checkPath1, len + strlen(DtERRORLOG_FILE), "%s/%s", savePath, DtERRORLOG_FILE);
+    len = snprintf(checkPath1, sizeof(checkPath1), "%s/%s", savePath,
+                   DtERRORLOG_FILE);
+    if (len < 0 || len >= (int) sizeof(checkPath1))
+        return;
 
     status = stat(checkPath1, &buf);
     if((status != -1) && (buf.st_size > 0))
@@ -1661,10 +1662,6 @@ TrimErrorlog( void )
         (void) link(checkPath1, checkPath2);
         (void) unlink(checkPath1);
     }
-
-    SM_FREE((char *) savePath);
-    SM_FREE((char *) checkPath1);
-    SM_FREE((char *) checkPath2);
 
     return;
 }
@@ -2287,9 +2284,9 @@ InitializeSpecificSession (
 			len = strlen(home) + 
 			  strlen(DtPERSONAL_CONFIG_DIRECTORY) +
 			  strlen(DtSM_SESSION_DIRECTORY) +
-			  strlen(SM_HOME_DIRECTORY);
+			  strlen(SM_HOME_DIRECTORY) + 3;	/* Clanker: the three slashes */
 
-			if (len > MAXPATHLEN)
+			if (len + 1 > MAXPATHLEN)
 			  alt_dir = XtRealloc(alt_dir, len + 1);
 
 			(void) sprintf (alt_dir, "%s/%s/%s/%s",
@@ -2339,12 +2336,12 @@ InitializeSpecificSession (
 				len = strlen(home) + 
 				  strlen(DtPERSONAL_CONFIG_DIRECTORY) +
 				  strlen(DtSM_SESSION_DIRECTORY) +
-				  strlen(SM_HOME_DIRECTORY);
+				  strlen(SM_HOME_DIRECTORY) + 3;	/* Clanker: the three slashes */
 
-				if (len > MAXPATHLEN)
+				if (len + 1 > MAXPATHLEN)
 				  alt_dir = XtRealloc(alt_dir, len + 1);
 
-				snprintf(alt_dir, len, "%s/%s/%s/%s",
+				snprintf(alt_dir, len + 1, "%s/%s/%s/%s",
                                          home,
                                          DtPERSONAL_CONFIG_DIRECTORY,
                                          DtSM_SESSION_DIRECTORY,

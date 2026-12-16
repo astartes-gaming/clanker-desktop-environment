@@ -171,7 +171,7 @@ IMAPServer::ptrans_msgsizes(int count, int *sizes)
 
     while (SockGets(buf, sizeof(buf), _sockfp))
     {
-	int num, size;
+	int num = 0, size;
 
 	if (strlen(buf) > 0 && buf[strlen(buf)-1] == '\n')
 	  buf[strlen(buf)-1] = '\0';
@@ -183,10 +183,10 @@ IMAPServer::ptrans_msgsizes(int count, int *sizes)
 
 	if (strstr(buf, "OK"))
 	  break;
-	else if (sscanf(buf, "* %d FETCH (RFC822.SIZE %d)", &num, &size) == 2)
+	/* Clanker: the server picks num; only believe it in range */
+	else if (sscanf(buf, "* %d FETCH (RFC822.SIZE %d)", &num, &size) == 2
+		 && num >= 1 && num <= count)
 	  sizes[num - 1] = size;
-	else
-	  sizes[num - 1] = -1;
     }
 
     return DTME_NoError;

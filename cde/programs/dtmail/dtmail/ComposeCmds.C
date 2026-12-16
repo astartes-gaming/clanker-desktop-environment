@@ -494,13 +494,15 @@ ReplyCmd::doit()
 	    value.clear();
 	    env->getHeader(error, DtMailMessageSubject, DTM_TRUE, value);
 	    if (error.isSet()) {
-		subject = new char[200];
-		strcpy(subject, "Re: ");
 		DtMailValueSeq sent;
 		env->getHeader(error,
 			       DtMailMessageSentTime,
 			       DTM_TRUE,
 			       sent);
+		// Clanker: sized to the Date header (was 200 bytes)
+		subject = new char[sizeof("Re: Your Message Sent on ") +
+				   (error.isSet() ? 0 : strlen(*(sent[0])))];
+		strcpy(subject, "Re: ");
 		if (error.isSet()) {
 		    strcat(subject, "Your Message");
 		}
@@ -643,13 +645,15 @@ ReplyAllCmd::doit()
 			   DTM_TRUE, 
 			   value);
 	    if ( error.isSet() ) {
-		subject = new char[200];
-		strcpy(subject, "Re: ");
 		DtMailValueSeq sent;
 		env->getHeader(error,
 			       DtMailMessageSentTime,
 			       DTM_TRUE,
 			       sent);
+		// Clanker: sized to the Date header (was 200 bytes)
+		subject = new char[sizeof("Re: Your Message Sent on ") +
+				   (error.isSet() ? 0 : strlen(*(sent[0])))];
+		strcpy(subject, "Re: ");
 		if (error.isSet()) {
 		    strcat(subject, "Your Message");
 		}

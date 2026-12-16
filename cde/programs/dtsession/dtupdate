@@ -28,8 +28,10 @@ LOG=${HOME:-/tmp}/.dt/update.log
 
 have() { command -v "$1" >/dev/null 2>&1; }
 # The checkout may belong to root (built with "sudo make"): git refuses
-# another user's repository unless told it is safe, for this command.
-git() { command git -c 'safe.directory=*' "$@"; }
+# another user's repository unless told it is safe.  Only this checkout
+# is marked safe ($top, once known), never every repository.
+SAFE=
+git() { command git ${SAFE:+-c "safe.directory=$SAFE"} "$@"; }
 say()  { printf '%s\n' "$*"; }
 die()  { say ""; say "dtupdate: $*"; exit 1; }
 
@@ -60,6 +62,8 @@ have make || die "make is not installed."
 
 # --- Where the desktop was built ------------------------------------
 build=${DT_SOURCE_DIR:-}
+# root never takes the build directory from the environment
+[ "`id -u`" = 0 ] && build=
 if [ -z "$build" ] && [ -r $DTTOP/config/source-dir ]; then
     build=`head -1 $DTTOP/config/source-dir`
 fi
@@ -76,8 +80,30 @@ if [ -z "$build" ] || [ ! -f "$build/Makefile" ]; then
     say "After that, this command updates it."
     exit 1
 fi
-top=`git -C "$build" rev-parse --show-toplevel 2>/dev/null` ||
+# Find the checkout's top without running git in it first.
+top=$build
+while [ ! -e "$top/.git" ] && [ "$top" != / ] && [ -n "$top" ]; do
+    top=`dirname "$top"`
+done
+[ -e "$top/.git" ] || die "$build is not a git checkout."
+
+# The checkout (and its .git) must be ours or root's, and not writable by
+# everyone: its Makefile runs as root for "make install".
+me=`id -un`
+for d in "$top" "$top/.git"; do
+    o=`ls -ld "$d" | awk '{print $3}'`
+    case $o in
+        root|"$me") ;;
+        *) die "$d belongs to $o; run dtupdate as $o." ;;
+    esac
+    case `ls -ld "$d" | cut -c9` in
+        w) die "$d is writable by every user; fix that first (chmod o-w)." ;;
+    esac
+done
+SAFE=$top
+top=`git -C "$top" rev-parse --show-toplevel 2>/dev/null` ||
     die "$build is not a git checkout."
+SAFE=$top
 
 # Work as the checkout's owner; root only for "make install".
 ROOT=
@@ -95,7 +121,7 @@ asroot() {
 }
 owner() {   # run as whoever may write the checkout
     if [ -w "$top/.git" ]; then "$@"
-    elif [ "$1" = git ]; then shift; asroot git -c 'safe.directory=*' "$@"
+    elif [ "$1" = git ]; then shift; asroot git -c "safe.directory=$top" "$@"
     else asroot "$@"; fi
 }
 

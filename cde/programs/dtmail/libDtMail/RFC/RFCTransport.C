@@ -1104,7 +1104,7 @@ RFCTransport::concatValue(DtMailValueSeq & value)
 {
     // Count the string sizes.
     //
-    int tot_size = 0;
+    int tot_size = 1;		// room for the null of an empty list
     int valueLength = value.length();
     for (int n = 0; n < valueLength; n++) {
 	tot_size += strlen(*(value[n]));

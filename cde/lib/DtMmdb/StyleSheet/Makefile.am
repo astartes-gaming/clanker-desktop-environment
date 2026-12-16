@@ -41,18 +41,29 @@ CLEANFILES = defParser.C \
 	     tokenStyle.C
 
 defParser.C: defParser.yy
-	$(YACC) $(AM_YFLAGS) -p defParser -b defParser $<
+	$(YACC) $(AM_YFLAGS) -p defParser -b defParser -o defParser.tab.c $<
 	mv defParser.tab.c $@
 
 defToken.C: defToken.ll
 	$(LEX) $(AM_LFLAGS) -P defParser -o $@ $<
 
 style.C: style.yy
-	$(YACC) $(AM_YFLAGS) -p style -b style $<
+	$(YACC) $(AM_YFLAGS) -p style -b style -o style.tab.c $<
 	mv style.tab.c style.C
 
 tokenStyle.C: tokenStyle.ll
 	$(LEX) $(AM_LFLAGS) -P style -o $@ $<
+
+# The scanners include the parsers' headers, which bison writes beside
+# the parser source.  Built first, so that a parallel make (make -jN)
+# never compiles a scanner before its header exists.
+BUILT_SOURCES = defParser.tab.h style.tab.h
+
+defParser.tab.h: defParser.C
+	@test -f $@ || { rm -f defParser.C; $(MAKE) $(AM_MAKEFLAGS) defParser.C; }
+
+style.tab.h: style.C
+	@test -f $@ || { rm -f style.C; $(MAKE) $(AM_MAKEFLAGS) style.C; }
 
 EXTRA_DIST = \
     defParser.yy \

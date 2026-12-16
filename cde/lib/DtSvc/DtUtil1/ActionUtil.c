@@ -109,16 +109,16 @@ char *
 _DtBasename( const char *s ) 
 {
 	char *basep;
-	char buf[MAXPATHLEN + MAXHOSTNAMELEN + 1];
-	char *p = buf;
+	char *buf = NULL;	/* Clanker: heap copy, any length */
+	char *ret_;
+	char *p;
 
 
         if (!s)
 		return NULL;
 
 	/* Work on a local copy of the original string */
-	*p = '\0';
-	(void)strcpy(p,s);
+	p = buf = XtNewString(s);
 
 #ifdef _Dt_HOST_COLON_PATH_SUPPORT
 	/* Chop off the "host:" if necessary */
@@ -131,11 +131,11 @@ _DtBasename( const char *s )
 #endif	/* _Dt_HOST_COLON_PATH_SUPPORT */
 
 	if ( (basep = DtStrrchr(p,'/')) == NULL )
-		return XtNewString(p);
+		{ ret_ = XtNewString(p); XtFree(buf); return ret_; }
 
 	
 	if (( basep == p) && (strlen(basep) == 1))
-		return XtNewString("/");
+		{ ret_ = XtNewString("/"); XtFree(buf); return ret_; }
 	
 	/*
 	 * check for trailing slash
@@ -145,15 +145,15 @@ _DtBasename( const char *s )
 	{
                 myassert( *basep == '/');
 		if ( basep == p )
-			return XtNewString(basep);
+			{ ret_ = XtNewString(basep); XtFree(buf); return ret_; }
 		*basep = '\0';	/* replace trailing slash */
 		if ( (basep = DtStrrchr(p,'/')) == NULL )
-			return XtNewString(p);
+			{ ret_ = XtNewString(p); XtFree(buf); return ret_; }
 	}
 
 	/* skip past '/' before returning basename */
 	basep++;
-	return XtNewString(basep);
+	{ ret_ = XtNewString(basep); XtFree(buf); return ret_; }
 
 }
 
@@ -203,13 +203,13 @@ _DtDirname( const char *s)
 {
 	char *slashp;
 	char *dirp;
-	char buf[MAXPATHLEN + MAXHOSTNAMELEN + 1];
-	char *p = buf;;
+	char *buf = NULL;	/* Clanker: heap copy, any length */
+	char *ret_;
+	char *p;
 
 
 	/* Work on a local copy of the original string */
-	*p = '\0';
-	(void)strcpy(p,s);
+	p = buf = XtNewString(s);
 
 #ifdef _Dt_HOST_COLON_PATH_SUPPORT
 	/* Chop off the "host:" if necessary */
@@ -230,7 +230,7 @@ _DtDirname( const char *s)
 		 * Special case '/' -- return '/'
 		 */
 		if ( slashp == p ) 
-			return XtNewString("/");
+			{ ret_ = XtNewString("/"); XtFree(buf); return ret_; }
 
 		/*
 		 * Is this a trailing slash ?
@@ -242,8 +242,10 @@ _DtDirname( const char *s)
 			break;
 	}
 	/* malformed path */
-	if (!slashp )
+	if (!slashp ) {
+		XtFree(buf);
 		return NULL;
+	}
 
 	/*
 	 * Replace the last '/' with a NULL to get the 
@@ -251,7 +253,7 @@ _DtDirname( const char *s)
 	 */
 	dirp = XtNewString(p);
 	*(dirp + (slashp - p)) = '\0';
-	return dirp;
+	{ ret_ = dirp; XtFree(buf); return ret_; }
 }
 
 /*****************************************************************************
@@ -279,8 +281,9 @@ _DtHostString( const char *s)
 {
 	char *slashp;
 	char *host;
-	char buf[MAXPATHLEN + MAXHOSTNAMELEN + 1];
-	char *p= buf;
+	char *buf = NULL;	/* Clanker: heap copy, any length */
+	char *ret_;
+	char *p;
 
 	if ( (slashp = DtStrchr((char *)s,'/')) == NULL )
 		return NULL;
@@ -289,8 +292,7 @@ _DtHostString( const char *s)
 	 * Make a local copy of the string to avoid problems modifying
 	 * "const" strings.
 	 */
-	*p = '\0';
-	(void) strcpy(p,s);
+	p = buf = XtNewString(s);
 
 	/* if ( (slashp > s) && (*(slashp -1) == ':' )) */
 	if ( (slashp > s) && (*DtPrevChar(s,slashp)  == ':' ))
@@ -298,9 +300,10 @@ _DtHostString( const char *s)
 		/* *(p + (slashp - s - 1)) = NULL; */
                 *(p + (DtPrevChar(s,slashp) - s)) = '\0';
 		host = XtNewString(p);
-		return host;
+		{ ret_ = host; XtFree(buf); return ret_; }
 	}
 
+	XtFree(buf);
 	return NULL;
 }
 
@@ -359,7 +362,8 @@ _DtGetDisplayHostName( Display *dp)
 		 * display host name.
 		 */
 		
-		strcpy(tmpName,DisplayString(dp));
+		XtFree(tmpName);	/* Clanker: any length */
+		tmpName = XtNewString(DisplayString(dp));
 		if (( tmp = DtStrrchr(tmpName,':') ))
 		{
 			*tmp = '\0';
@@ -374,7 +378,8 @@ _DtGetDisplayHostName( Display *dp)
 		 * DISPLAY environment variable.
 		 */
                 memset(tmpName, 0, (MAXHOSTNAMELEN + 5) + 1);
-                strncpy(tmpName, getenv("DISPLAY"), (MAXHOSTNAMELEN + 5));
+                if (getenv("DISPLAY"))	/* Clanker: may be unset */
+                    strncpy(tmpName, getenv("DISPLAY"), (MAXHOSTNAMELEN + 5));
 		if (( tmp = DtStrrchr(tmpName,':') ))
 		{
 			*tmp = '\0';
@@ -448,6 +453,9 @@ _DtGetLocalHostName( void )
  ******************************************************************************/
 
 
+#define HOSTCPY(d, src) \
+	(strncpy((d), (src), sizeof(d) - 1), (d)[sizeof(d) - 1] = '\0')
+
 int
 _DtIsSameHost(const char *host1, const char *host2)
 {
@@ -457,29 +465,35 @@ _DtIsSameHost(const char *host1, const char *host2)
 	_Xgethostbynameparams	host_buf;
 	char *tp;
 
+	/* Clanker: the names can come from a session file; one too long
+	 * for a host name is no host's name */
+	if ((host1 && strlen(host1) > MAXHOSTNAMELEN) ||
+	    (host2 && strlen(host2) > MAXHOSTNAMELEN))
+		return False;
+
 	/*
 	 * If either parameter is null; use the local host name in its stead
 	 */
 	if ( !host1 )
 	{
 		tp = _DtGetLocalHostName();
-		strcpy(hostName1,tp);
+		HOSTCPY(hostName1, tp);
 		XtFree(tp);
 	}
 	else
 	{
-		strcpy(hostName1,host1);
+		HOSTCPY(hostName1, host1);
 	}
 
 	if ( !host2)
 	{
 		tp = _DtGetLocalHostName();
-		strcpy(hostName2,tp);
+		HOSTCPY(hostName2, tp);
 		XtFree(tp);
 	}
 	else
 	{
-		strcpy(hostName2,host2);
+		HOSTCPY(hostName2, host2);
 	}
 
 	/*
@@ -507,7 +521,7 @@ _DtIsSameHost(const char *host1, const char *host2)
 	 * Save the data from gethostbyname() in "hostName1" so we can
 	 * call gethostbyname() again without losing it.
 	 */
-	strcpy(hostName1, host_ret->h_name);
+	HOSTCPY(hostName1, host_ret->h_name);
 	if ( (tp = DtStrchr(hostName1,'.')) != NULL )
 		*tp = '\0';
 
