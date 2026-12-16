@@ -116,10 +116,14 @@ int _DtHPrPrintStringData(
              options->echoCommand, options->echoArgs,
              options->foldCommand, options->foldArgs,
              options->prCommand, prOffsetArg, options->prArgs);
+   /* Clanker: data and title go through the environment; they came
+      from the help volume and could run commands */
+   _DtHPrSetEnv("DTHP_DATA", options->stringData);
+   _DtHPrSetEnv("DTHP_TITLE", options->topicTitle);
    sprintf(printCommand, cmdFormat,
-             options->stringData,                            /* echo */
+             "$DTHP_DATA",                                   /* echo */
              options->colsTextWidth, EMPTY_STR,		     /* fold */
-             options->topicTitle, options->rowsHeight, EMPTY_STR); /* pr */
+             "$DTHP_TITLE", options->rowsHeight, EMPTY_STR); /* pr */
 
    retval = _DtHPrGenFileOrPrint(options,"String",printCommand);
    free(printCommand);
@@ -176,10 +180,14 @@ int _DtHPrPrintDynamicStringData(
              options->echoCommand, options->echoArgs,
              options->foldCommand, options->foldArgs,
              options->prCommand, prOffsetArg, options->prArgs);
-    sprintf(printCommand, cmdFormat,
-             options->stringData,                            /* echo */
+    /* Clanker: data and title go through the environment; they came
+      from the help volume and could run commands */
+   _DtHPrSetEnv("DTHP_DATA", options->stringData);
+   _DtHPrSetEnv("DTHP_TITLE", options->topicTitle);
+   sprintf(printCommand, cmdFormat,
+             "$DTHP_DATA",                                   /* echo */
              options->colsTextWidth, EMPTY_STR,		     /* fold */
-             options->topicTitle, options->rowsHeight, EMPTY_STR); /* pr */
+             "$DTHP_TITLE", options->rowsHeight, EMPTY_STR); /* pr */
 
    retval = _DtHPrGenFileOrPrint(options,"String",printCommand);
    free(printCommand);
