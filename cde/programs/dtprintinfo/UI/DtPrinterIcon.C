@@ -456,8 +456,7 @@ void DtPrinterIcon::UpdateExpand()
 
 void DtPrinterIcon::Update()
 {
-   char *cmd = new char[200];
-   sprintf(cmd, GET_QUEUE_STATUS, queue->Name());
+   char *cmd = QueueCommand(GET_QUEUE_STATUS, queue->Name());
    Invoke *_thread = new Invoke(cmd);
    PrintQueueUp(_thread->status ? false : true);
    delete _thread;
@@ -465,7 +464,7 @@ void DtPrinterIcon::Update()
    int i;
    for (i = 0; i < n_devices; i++)
     {
-      sprintf(cmd, GET_DEVICE_STATUS, queue->Device(i));
+      delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Device(i));
       _thread = new Invoke(cmd);
       PrintDeviceUp(_thread->status ? false : true, i);
       delete _thread;
@@ -476,13 +475,13 @@ void DtPrinterIcon::Update()
       PrintDeviceUp(_print_queue_up);
    else
     {
-      sprintf(cmd, GET_DEVICE_STATUS, queue->Name());
+      delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Name());
       _thread = new Invoke(cmd);
       PrintDeviceUp(_thread->status ? false : true);
       delete _thread;
     }
 #else
-   sprintf(cmd, GET_DEVICE_STATUS, queue->Name());
+   delete [] cmd; cmd = QueueCommand(GET_DEVICE_STATUS, queue->Name());
    _thread = new Invoke(cmd);
    PrintDeviceUp(_thread->status ? false : true);
    delete _thread;

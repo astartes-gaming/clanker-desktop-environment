@@ -202,6 +202,10 @@ _DtHelpDisplayAreaDestroyCB (
 	_DtHelpCeFreeStringArray(pDAS->font_info.exact_fonts);
 	free(pDAS->font_info.exact_idx);
       }
+    if (pDAS->font_info.bad_exact_fonts != NULL)
+      {
+	_DtHelpCeFreeStringArray(pDAS->font_info.bad_exact_fonts);
+      }
     if (pDAS->font_info.font_structs != NULL)
       {
 	/*

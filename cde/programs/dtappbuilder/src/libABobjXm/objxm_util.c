@@ -218,39 +218,42 @@ objxm_pixmap_conversion_error_msg(
     char	buf2[BUF_SIZE];
     char	file_buf[BUF_SIZE];
 
+    /* Clanker: the file base comes from the .bil file; bound it all */
+#define APPEND(d, src) strncat((d), (src), sizeof(d) - strlen(d) - 1)
     if (obj != NULL)
-	sprintf(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 14,
+	snprintf(buf, sizeof(buf), CATGETS(OBJXM_MESSAGE_CATD, 203, 14,
 		"Warning: %s :\n"), util_strsafe(obj_get_name(obj)));
     else
 	strcpy(buf, "");
 
-    sprintf(buf2, CATGETS(OBJXM_MESSAGE_CATD, 203, 15,
+    snprintf(buf2, sizeof(buf2), CATGETS(OBJXM_MESSAGE_CATD, 203, 15,
 		"Graphic File base '%s'\ncould not be converted to a Pixmap because\n"), filebase);
-    strcat(buf, buf2);
+    APPEND(buf, buf2);
 
     if (status == ERR_BAD_PARAM2)
-	strcat(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 16,
+	APPEND(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 16,
 		"File base is an empty string."));
     else
     {
-	strcat(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 17,
+	APPEND(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 17,
 		"None of the following files could be converted to a Pixmap:\n"));
 
 	if ((int)(strlen(buf) + (4 * (strlen(filebase) + 4))) > LG_BUF_SIZE)
-	    strcat(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 18,
+	    APPEND(buf, CATGETS(OBJXM_MESSAGE_CATD, 203, 18,
 		"filenames too long to display\n"));
 	else
 	{
-    	    sprintf(file_buf,"%s.pm\n%s.xpm\n%s.bm\n%s.xbm\n",
+    	    snprintf(file_buf, sizeof(file_buf), "%s.pm\n%s.xpm\n%s.bm\n%s.xbm\n",
 		filebase, filebase, filebase, filebase);
 
-    	    strcat(buf, file_buf);
+    	    APPEND(buf, file_buf);
 	}
     }
 
     util_set_help_data(CATGETS(OBJXM_MESSAGE_CATD, 203, 20,
 	"The graphic file name specified could not be converted\ninto a pixmap. App Builder searches for a file of the\nform Filename.pm, Filename.xpm, Filename.bm, and\nFilename.xbm.\n\nEither none of those files exists in the directory specified\n(via the Graphic Filename field or if no path was specified,\nthen the current working directory), or a file exists but may\nbe corrupt."), NULL, NULL);
 
+#undef APPEND
     return(buf);
 }
 
@@ -468,22 +471,27 @@ objxm_accel_to_acceltext(
     if (util_strempty(accelstr))
 	return NULL;
 
-    strcpy(buf, accelstr);
+    /* Clanker: bounded copies (the string comes from the .bil file) */
+#define ACCEL_APPEND(src) \
+    strncat(acceltext, (src), sizeof(acceltext) - strlen(acceltext) - 1)
+    strncpy(buf, accelstr, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = 0;
 
     p = strtok(buf, "<");
     if (p != NULL)
     {
-	strcpy(acceltext, p);
+	acceltext[0] = 0;
+	ACCEL_APPEND(p);
         while(p != NULL)
     	{
 	    /* Replace any "<..>" with "+" */
     	    p = strtok(NULL, ">");
 	    if (p != NULL)
 	    {
-		strcat(acceltext,"+");
+		ACCEL_APPEND("+");
 	    	p = strtok(NULL, "<");
 	    	if (p != NULL)
-		    strcat(acceltext, p);
+		    ACCEL_APPEND(p);
 	    }
 	}
     }

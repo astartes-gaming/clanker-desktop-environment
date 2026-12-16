@@ -33,3 +33,7 @@ dtspcdenv: dtspcdenv.src
 	$(RM) $@
 	$(GENCPP) -P -DXCOMM=# $(LOCAL_CPP_DEFINES) $< > $@
 
+# Clanker: setuid / network program; PIE where the compiler isn't PIE by
+# default (empty otherwise, see configure.ac)
+dtspcd_CFLAGS += $(PIE_CFLAGS)
+dtspcd_LDFLAGS = $(PIE_LDFLAGS)

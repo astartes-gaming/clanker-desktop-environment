@@ -733,7 +733,7 @@ STRING
 ab_ident_from_name_and_label(STRING name, STRING label)
 {
     static char         new_name[256];
-    sprintf(new_name, "%s_%s", name, label);
+    snprintf(new_name, sizeof(new_name), "%s_%s", name, label); /* Clanker */
     return ab_make_valid_c_ident(new_name);
 }
 

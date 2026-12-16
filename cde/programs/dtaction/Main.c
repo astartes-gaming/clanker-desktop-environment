@@ -257,6 +257,26 @@ static DtActionInvocationID actionId;
 static Boolean exitAfterInvoked = False; 
 static int exitStatus = 0;
 
+/* Clanker: polling for the last dialog to go away every 10 ms kept
+ * dtaction busy while a prompt sat open; back off to 250 ms. */
+static unsigned long doneInterval = 10;
+
+static unsigned long
+FirstDoneInterval(void)
+{
+    doneInterval = 10;
+    return doneInterval;
+}
+
+static unsigned long
+NextDoneInterval(void)
+{
+    doneInterval *= 2;
+    if (doneInterval > 250)
+	doneInterval = 250;
+    return doneInterval;
+}
+
 /* ARGSUSED */
 void
 CheckForDone(
@@ -267,7 +287,7 @@ CheckForDone(
 	exit(exitStatus);
 
     XtAppAddTimeOut(appContext,
-	10, (XtTimerCallbackProc)CheckForDone,
+	NextDoneInterval(), (XtTimerCallbackProc)CheckForDone,
       NULL);
 }
 
@@ -383,7 +403,7 @@ main(
      */
     if ( !actionId)
 	    XtAppAddTimeOut(appContext,
-		10, (XtTimerCallbackProc)CheckForDone,
+		FirstDoneInterval(), (XtTimerCallbackProc)CheckForDone,
 			   NULL);
 
     XtAppMainLoop(appContext);
@@ -1248,13 +1268,13 @@ void actionStatusCallback(
 	     */
             if ( exitAfterInvoked )
 		    XtAppAddTimeOut(appContext,
-			10 , (XtTimerCallbackProc)CheckForDone,
+			FirstDoneInterval() , (XtTimerCallbackProc)CheckForDone,
 		      NULL);
             break;
 
         case DtACTION_DONE:
 	    XtAppAddTimeOut(appContext,
-		10 , (XtTimerCallbackProc)CheckForDone,
+		FirstDoneInterval() , (XtTimerCallbackProc)CheckForDone,
 	      NULL);
             break;
 
@@ -1262,7 +1282,7 @@ void actionStatusCallback(
         case DtACTION_CANCELED:
 	    exitStatus = 1;
 	    XtAppAddTimeOut(appContext,
-		10 , (XtTimerCallbackProc)CheckForDone,
+		FirstDoneInterval() , (XtTimerCallbackProc)CheckForDone,
 	      NULL);
             break;
 

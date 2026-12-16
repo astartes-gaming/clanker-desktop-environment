@@ -413,6 +413,8 @@ setup_drag(
 	GrabSuccess)
     {
 	fprintf(stderr, "Pointer grab failed.\n");
+	XSynchronize(display, False);	/* Clanker: else every later X
+					   call stays synchronous */
 	return;
     }
     if (XGrabKeyboard(display, root_win, False,

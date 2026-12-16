@@ -182,7 +182,13 @@ int linecount = 1;
 
 [a-zA-Z0-9_\-.$]+ 	{
          if ( replace_string[0] != 0 && yytext[0] == '$' ) {
-            strcpy(replace_string + replace_string_len, (char*)yytext+1);
+            {  /* Clanker: bounded to replace_string's size */
+               size_t room = PATHSIZ - 1 - replace_string_len;
+               size_t n = strlen((char*)yytext+1);
+               if ( n > room ) n = room;
+               memcpy(replace_string + replace_string_len, (char*)yytext+1, n);
+               replace_string[replace_string_len + n] = 0;
+            }
 	    schemalval.string = replace_string;
          } else
 	    schemalval.string = (char*)yytext;

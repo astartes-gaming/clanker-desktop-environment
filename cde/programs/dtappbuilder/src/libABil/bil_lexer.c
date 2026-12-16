@@ -211,7 +211,8 @@ get_ident(FILE *file, int lastChar)
     while ( ((c = fgetc(file)) != EOF) && ( isalnum(c) 
 	    || (c == '_') || (c == '.') || (c == '/')) )
     {
-        tokenText[tokenTextLen++] = c;
+        if (tokenTextLen < MAX_TOKEN_LEN)	/* Clanker: drop the rest */
+            tokenText[tokenTextLen++] = c;
     }
     tokenText[tokenTextLen] = 0;
     if (c != EOF)
@@ -238,7 +239,8 @@ get_keyword(FILE *file, int lastChar)
 	   && (((!isspace(iChar)) && (iChar != ')') && (iChar != '(')))
 	   )
     {
-	tokenText[tokenTextLen++]= iChar;
+	if (tokenTextLen < MAX_TOKEN_LEN)	/* Clanker: drop the rest */
+	    tokenText[tokenTextLen++]= iChar;
     }
     tokenText[tokenTextLen]= 0;
     if (iChar != EOF)
@@ -259,7 +261,7 @@ get_keyword(FILE *file, int lastChar)
 	 * file was invalid and could not be converted to a token.
 	 */
 	char	msg[256];
-	sprintf(msg, 
+	snprintf(msg, sizeof(msg),	/* Clanker: the token is up to 1023 */
 	    CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 35,
 	      "unknown keyword - %s"), 
 	    tokenText);
@@ -305,7 +307,8 @@ get_number(FILE *file, int lastChar)
 	    }
 	    dotSeen = TRUE;
 	}
-        tokenText[tokenTextLen++] = c;
+        if (tokenTextLen < MAX_TOKEN_LEN)	/* Clanker: drop the rest */
+            tokenText[tokenTextLen++] = c;
     }
     tokenText[tokenTextLen] = 0;
     if (c != EOF)
@@ -377,7 +380,7 @@ yyerror(const char *message)
 
     if (strlen(tokenText) > 0) 
     {
-	sprintf(tokenMsg, 
+	snprintf(tokenMsg, sizeof(tokenMsg),
 	  CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 37, ", near '%s'"),
 	  tokenText);
     }

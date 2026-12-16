@@ -126,6 +126,9 @@ int buffer::expand_chunk(const int newsz)
    if ( v_allocated == 0 )
       throw(stringException("expand a buffer with reference memory"));
 
+   if ( newsz < 0 )	// Clanker: sizes come from database files
+      throw(stringException("bad buffer size"));
+
    int cursz = buf_sz();
 
    if ( newsz <= cursz ) {
@@ -169,7 +172,7 @@ int buffer::expand_chunk(const int newsz)
 /***********************************************************/
 buffer& buffer::get(char *x, int sz)
 {
-   if ( sz + v_aptr > v_eptr ) {
+   if ( sz < 0 || sz > v_eptr - v_aptr ) {	// Clanker: sz < 0 too
       MESSAGE(cerr, "buffer::get(): underflow");
       throw ( CASTBNDEXCEPT boundaryException( long(v_aptr), long(v_eptr), long(sz + v_aptr) ));
    }

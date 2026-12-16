@@ -352,6 +352,7 @@ typedef struct
    Widget status_line;
    Widget search_form;           /* "Search:" box (App Manager) */
    Widget search_text;
+   XtIntervalId search_timer;    /* Clanker: debounced search redraw */
    Widget column_header;         /* Details view: clickable column titles */
    Widget scroll_window;
    Widget horizontal_scroll_bar;

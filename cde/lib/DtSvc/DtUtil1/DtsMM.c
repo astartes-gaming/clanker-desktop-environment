@@ -500,6 +500,7 @@ _DtDtsMMPathHash(DtDirPaths *dirs)
 	char	*suffix = ".dt";
 	int	i;
 	char	*cur_dir = getcwd(0,MAXPATHLEN);
+	size_t	slen = strlen(suffix);
 	struct	stat	buf;
 
 	_Xreaddirparams dirEntryBuf;
@@ -512,18 +513,24 @@ _DtDtsMMPathHash(DtDirPaths *dirs)
 			continue;
 		}
 		dirp = opendir (".");
+		if (dirp == NULL)
+			continue;
 		while ((result = _XReaddir(dirp, dirEntryBuf)) != NULL)
 		{
-			if ((int)strlen (result->d_name) >= (int)strlen(suffix))
+			size_t dlen = strlen (result->d_name);
+
+			/* Clanker: cheap byte test first, stat() only *.dt */
+			if (dlen >= slen &&
+			    strcmp(result->d_name + dlen - slen, suffix) == 0)
 			{
 				suffixLen = DtCharCount(suffix);
 				nameLen = DtCharCount(result->d_name);
 				file_suffix = (char *)_DtGetNthChar(result->d_name,
 						nameLen - suffixLen);
-				stat(result->d_name, &buf);
 				if (file_suffix &&
 					(strcmp(file_suffix, suffix) == 0) &&
-					(buf.st_mode&S_IFREG))
+					stat(result->d_name, &buf) == 0 &&
+					S_ISREG(buf.st_mode))
 				{
 					char *c = dirs->paths[i];
 					while(*c)
@@ -537,8 +544,11 @@ _DtDtsMMPathHash(DtDirPaths *dirs)
 		}
 		closedir(dirp);
 	}
-	chdir(cur_dir);
-	free(cur_dir);
+	if (cur_dir)
+	{
+		(void) chdir(cur_dir);
+		free(cur_dir);
+	}
 	return(pathhash);
 }
 
@@ -577,7 +587,10 @@ _DtDtsMMCacheName(int override)
 					 strlen(_DTDTSMMTEMPFILE) +
 					 32);
 		strcpy(tmpnam_buf, "/tmp/dtdts_XXXXXX");
-		{ int _tf = mkstemp(tmpnam_buf); if (_tf >= 0) close(_tf); }
+		/* only the unique name is needed; don't leave an empty
+		   /tmp/dtdts_* file behind in every process (Clanker) */
+		{ int _tf = mkstemp(tmpnam_buf);
+		  if (_tf >= 0) { close(_tf); unlink(tmpnam_buf); } }
 		sprintf(results, "%s/%s%s", _DTDTSMMTEMPDIR, _DTDTSMMTEMPFILE,
 			basename(tmpnam_buf));
 	}
@@ -690,9 +703,15 @@ _DtDtsMMExpandValue(const char *value)
 	{
 		return NULL;
 	}
-	newval = (char *)malloc(1024);
-
-	strcpy(newval, value);
+	/* Clanker: was malloc(1024) + strcpy, overflowing on long values;
+	   _DtDbFillVariables grows the buffer itself as needed */
+	{
+		size_t n = strlen(value) + 1;
+		newval = (char *)malloc(n > 1024 ? n : 1024);
+		if (!newval)
+			return NULL;
+		memcpy(newval, value, n);
+	}
 	_DtDbFillVariables(&newval);
 	return(newval);
 }

@@ -29,6 +29,7 @@
  */
 
 #include "PrintJob.h"
+#include "Queue.h"	// ShellQuote, QueueCommand
 
 // Object Class Name
 const char *PRINTJOB = "PrintJob";
@@ -115,13 +116,27 @@ PrintJob::~PrintJob()
 
 int PrintJob::CancelJob(BaseObj *obj, char **output, BaseObj * /*requestor*/)
 {
-   static char command[256];
    PrintJob *me = (PrintJob *) obj;
+   char *command;
+   int rc;
 
+   /* Clanker: printer name and job id are quoted (and no longer cut
+      or overflow a static 256-byte buffer) */
 #ifdef aix
-   sprintf(command, "enq -P%s -x%s", me->Parent()->Name(), me->_jobNumber);
+   char *qp = ShellQuote(me->Parent()->Name());
+   char *qj = ShellQuote(me->_jobNumber);
+   command = new char[strlen(qp) + strlen(qj) + 16];
+   sprintf(command, "enq -P%s -x%s", qp, qj);
+   delete [] qp;
+   delete [] qj;
 #else
-   sprintf(command, "cancel %s-%s", me->Parent()->Name(), me->_jobNumber);
+   char *job = new char[strlen(me->Parent()->Name()) +
+			strlen(me->_jobNumber) + 2];
+   sprintf(job, "%s-%s", me->Parent()->Name(), me->_jobNumber);
+   command = QueueCommand("cancel %s", job);
+   delete [] job;
 #endif
-   return me->RunCommand(command, NULL, output);
+   rc = me->RunCommand(command, NULL, output);
+   delete [] command;
+   return rc;
 }
