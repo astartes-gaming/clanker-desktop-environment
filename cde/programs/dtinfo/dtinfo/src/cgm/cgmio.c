@@ -153,10 +153,13 @@ unsigned char *get_b_cmd(struct cmd_info_s *cmd_ptr, _DtGrStream *stream)
   int data_left, new_len;
   
   /* if first time in, get the initial memory allocation */
-  if ((!mem_ptr) && (!(mem_ptr = (unsigned char *) malloc(INIT_MEM)))) {
-    burp(stderr, "couldn't allocate initial memory for get_b_cmd\n");
-    return(NULL);
-  } else mem_allocated = INIT_MEM;
+  if (!mem_ptr) {
+    if (!(mem_ptr = (unsigned char *) malloc(INIT_MEM))) {
+      burp(stderr, "couldn't allocate initial memory for get_b_cmd\n");
+      return(NULL);
+    }
+    mem_allocated = INIT_MEM;	/* Clanker: was reset on every call */
+  }
   
   /* get the next two bytes */
   if (!get_b_bytes(mem_ptr, 2, stream)) {
@@ -183,6 +186,17 @@ unsigned char *get_b_cmd(struct cmd_info_s *cmd_ptr, _DtGrStream *stream)
     data_left = 1;
     cmd_ptr->p_len = 0;			/* start fresh */
     while (data_left) {		/* some data still to get */
+      /* Clanker: the 2-byte header must fit too */
+      if (cmd_ptr->p_len + 2 > mem_allocated) {
+	unsigned char *tmp = (unsigned char *)
+	  realloc(mem_ptr, cmd_ptr->p_len + 2);
+	if (!tmp) {
+	  burp(stderr, "couldn't grow buffer in get_b_cmd\n");
+	  return(NULL);
+	}
+	mem_ptr = tmp;
+	mem_allocated = cmd_ptr->p_len + 2;
+      }
       /* need the next two bytes */
       if (!get_b_bytes(mem_ptr + cmd_ptr->p_len, 2, stream)) {
 	burp(stderr, "trouble with get_b_bytes\n");
@@ -195,13 +209,19 @@ unsigned char *get_b_cmd(struct cmd_info_s *cmd_ptr, _DtGrStream *stream)
       /* any more to come ? */
       data_left = (mem_ptr[cmd_ptr->p_len] >> 7) & 1;
       /* do we have enough room ? */
-      if ((cmd_ptr->p_len + new_len) > mem_allocated) {
-	if (!(mem_ptr = (unsigned char *)
-	      realloc(mem_ptr, 	mem_allocated = cmd_ptr->p_len + new_len))) {
+      if ((cmd_ptr->p_len + new_len + 2) > mem_allocated) {
+	/* Clanker: room for the next header too; keep the old block
+	 * if realloc fails */
+	unsigned char *tmp = (unsigned char *)
+	  realloc(mem_ptr, cmd_ptr->p_len + new_len + 2);
+	if (!tmp) {
 	  burp(stderr, "couldn't get %d bytes in get_b_cmd\n",
-	       mem_allocated);
+	       cmd_ptr->p_len + new_len + 2);
 	  return(NULL);
-	} else if (io_debug)
+	}
+	mem_ptr = tmp;
+	mem_allocated = cmd_ptr->p_len + new_len + 2;
+	if (io_debug)
 	  burp(stderr, "increasing to %d bytes allocated\n", mem_allocated);
       }
       /* get the bytes needed */

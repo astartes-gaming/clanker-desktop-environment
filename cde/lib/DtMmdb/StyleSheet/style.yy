@@ -39,7 +39,11 @@ const char* toUpperCase(unsigned char* string)
 {
    static char buffer[512];
    int j=0;
-   for ( int i=0; i<strlen((const char*)string); i++ ) 
+   // Clanker: bounded (long names are truncated), strlen once
+   size_t n = strlen((const char*)string);
+   if ( n > sizeof(buffer) - 1 )
+      n = sizeof(buffer) - 1;
+   for ( size_t i=0; i<n; i++ ) 
    {
 		 if (islower(string[i]))
 		   buffer[j] = toupper(string[i]) ;

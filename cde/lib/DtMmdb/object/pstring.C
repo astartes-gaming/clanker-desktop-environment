@@ -124,6 +124,8 @@ debug(cerr, v_str_ptr.loc);
 debug(cerr, f_oid);
 */
 
+      if ( v_sz >= 0x7fffffffU )	// Clanker: size from the file
+         throw(stringException("bad string size"));
       string_buffer.reset();
       string_buffer.expand_chunk(v_sz+1);
 

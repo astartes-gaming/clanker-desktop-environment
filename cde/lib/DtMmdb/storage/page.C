@@ -55,6 +55,22 @@
 
 #define SLOT_HEADER_SIZE (sizeof(mmdb_pos_t) + sizeof(unsigned int) + sizeof(int))
 
+// Clanker: the slot count, offsets and lengths come from the .mmdb
+// file; check them against the page buffer before use.
+static void check_slots(int count, int page_sz)
+{
+   if ( count < 0 ||
+        sizeof(count_t) + (unsigned long)count * SLOT_HEADER_SIZE >
+        (unsigned long)page_sz )
+      throw( boundaryException(0, page_sz, count) );
+}
+
+static void check_span(int ofst, int len, int page_sz)
+{
+   if ( ofst < 0 || len < 0 || (long)ofst + len > (long)page_sz )
+      throw( boundaryException(0, page_sz, ofst) );
+}
+
 spointer_t::spointer_t(char* page_base, int slot): swapped(false)
 {
    page_image = page_base + sizeof(count_t) + (slot-1)*SLOT_HEADER_SIZE;
@@ -190,6 +206,7 @@ spointer_t* page::get_spointer(int slot_num) const
    if ( !INRANGE(slot_num, 1, count()) ) {
       throw( boundaryException(1, count(), slot_num));
    }
+   check_slots(count(), buf_sz());
 
    return new spointer_t(v_base, slot_num);
 }
@@ -213,6 +230,7 @@ debug(cerr, bytes_to_read);
 
    if ( ! INRANGE(slot_num, 1, count()-1) ) 
       throw( boundaryException(1, count()-1, slot_num) );
+   check_slots(count(), buf_sz());
 
 
    spointer_t slot_info(v_base, slot_num); 
@@ -238,6 +256,7 @@ debug(cerr, bytes_to_read);
    }
 
    offset += slot_info.string_ofst();
+   check_span(offset, bytes_to_read, buf_sz());
 
 
 /*
@@ -335,12 +354,14 @@ debug(cerr, slot_num);
 
    if ( ! INRANGE(slot_num, 1, count()-1) ) 
       throw(boundaryException( 1, count()-1, slot_num));
+   check_slots(count(), buf_sz());
 
 
    spointer_t slot_info(v_base, slot_num) ;
 
    int ofst = slot_info.string_ofst() + offset;
    int leng = MIN(slot_info.string_leng(), source.content_sz());
+   check_span(ofst, leng, buf_sz());
 /*
 debug(cerr, ofst);
 debug(cerr, leng);
@@ -494,8 +515,11 @@ Boolean page::get_str_ptr( int slot_num, char*& str, int& len )
    if ( ! INRANGE(slot_num, 1, count()-1) ) 
       throw(boundaryException( 1, count()-1, slot_num));
 
+   check_slots(count(), buf_sz());
+
    spointer_t slot_info(v_base, slot_num);
 
+   check_span(slot_info.string_ofst(), slot_info.string_leng(), buf_sz());
    str = slot_info.string_ofst() + v_base;
    len = slot_info.string_leng();
 
