@@ -177,6 +177,12 @@ $ *
     Mod4<Key>Right		window			f.tile_right\n\
     Mod4<Key>Up		window			f.maximize\n\
     Mod4<Key>Down		window			f.untile\n\
+    Mod4 Shift<Key>Up		window			f.tile_top\n\
+    Mod4 Shift<Key>Down	window			f.tile_bottom\n\
+    Mod4 Ctrl<Key>Left		window			f.tile_top_left\n\
+    Mod4 Ctrl<Key>Right	window			f.tile_top_right\n\
+    Mod4 Ctrl Shift<Key>Left	window			f.tile_bottom_left\n\
+    Mod4 Ctrl Shift<Key>Right	window			f.tile_bottom_right\n\
     Mod4<Key>e			root|icon|window	f.exec "dtaction DtfileHome"\n\
     Mod4<Key>r			root|icon|window	f.exec "dtappfind"\n\
     Mod4<Key>t			root|icon|window	f.exec "dtterminal"\n\
@@ -243,6 +249,12 @@ $ *
     Mod4<Key>Right		window			f.tile_right\n\
     Mod4<Key>Up		window			f.maximize\n\
     Mod4<Key>Down		window			f.untile\n\
+    Mod4 Shift<Key>Up		window			f.tile_top\n\
+    Mod4 Shift<Key>Down	window			f.tile_bottom\n\
+    Mod4 Ctrl<Key>Left		window			f.tile_top_left\n\
+    Mod4 Ctrl<Key>Right	window			f.tile_top_right\n\
+    Mod4 Ctrl Shift<Key>Left	window			f.tile_bottom_left\n\
+    Mod4 Ctrl Shift<Key>Right	window			f.tile_bottom_right\n\
     Mod4<Key>e			root|icon|window	f.exec "dtaction DtfileHome"\n\
     Mod4<Key>r			root|icon|window	f.exec "dtappfind"\n\
     Mod4<Key>t			root|icon|window	f.exec "dtterminal"\n\

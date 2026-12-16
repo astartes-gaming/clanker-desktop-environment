@@ -13,6 +13,13 @@
 #define SNAP_ZONE_LEFT	1
 #define SNAP_ZONE_RIGHT	2
 #define SNAP_ZONE_TOP	3
+/* Keyboard-only zones (f.tile_top, f.tile_top_left, ...). */
+#define SNAP_ZONE_TOP_HALF	4
+#define SNAP_ZONE_BOTTOM_HALF	5
+#define SNAP_ZONE_TOP_LEFT	6
+#define SNAP_ZONE_TOP_RIGHT	7
+#define SNAP_ZONE_BOTTOM_LEFT	8
+#define SNAP_ZONE_BOTTOM_RIGHT	9
 
 /* Magnetic snapping: pull the frame rectangle (*pX, *pY, w, h) to monitor
  * edges and, if enabled, to edges of other windows within snapDistance. */
