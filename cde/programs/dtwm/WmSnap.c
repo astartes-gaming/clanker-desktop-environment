@@ -16,7 +16,8 @@
  *    top edge maximizes it.  Dragging a tiled window away restores its
  *    previous size.
  *
- *  - f.tile_left, f.tile_right, f.untile and f.toggle_maximize window
+ *  - f.tile_left, f.tile_right, f.tile_top, f.tile_bottom, the four
+ *    f.tile_<corner> quarters, f.untile and f.toggle_maximize window
  *    manager functions (bound to Super+arrows and title double-click in
  *    the default sys.dtwmrc).
  *
@@ -214,7 +215,7 @@ SnapZoneRect (ClientData *pcd, int zone, int ptrX, int ptrY,
 	      int *pX, int *pY, unsigned int *pW, unsigned int *pH)
 {
     SnapRect head;
-    int      half;
+    int      half, halfH;
 
     HeadRect (pcd, ptrX, ptrY, &head);
     half = head.w / 2;
@@ -222,7 +223,7 @@ SnapZoneRect (ClientData *pcd, int zone, int ptrX, int ptrY,
     /* Side tiles stop at the Front Panel when it runs along the top or
      * bottom of this monitor, so it stays visible (maximize keeps
      * CDE's whole-screen behavior). */
-    if (zone == SNAP_ZONE_LEFT || zone == SNAP_ZONE_RIGHT)
+    if (zone != SNAP_ZONE_TOP)
     {
 	int px, py, pw, ph;
 
@@ -240,21 +241,46 @@ SnapZoneRect (ClientData *pcd, int zone, int ptrX, int ptrY,
 	}
     }
 
-    *pY = head.y;
-    *pH = (unsigned int) head.h;
+    /* Columns: whole width, left half or right half. */
     switch (zone)
     {
 	case SNAP_ZONE_LEFT:
+	case SNAP_ZONE_TOP_LEFT:
+	case SNAP_ZONE_BOTTOM_LEFT:
 	    *pX = head.x;
 	    *pW = (unsigned int) half;
 	    break;
 	case SNAP_ZONE_RIGHT:
+	case SNAP_ZONE_TOP_RIGHT:
+	case SNAP_ZONE_BOTTOM_RIGHT:
 	    *pX = head.x + half;
 	    *pW = (unsigned int) (head.w - half);
 	    break;
-	default:		/* SNAP_ZONE_TOP: whole monitor */
+	default:		/* whole monitor width */
 	    *pX = head.x;
 	    *pW = (unsigned int) head.w;
+	    break;
+    }
+
+    /* Rows: whole height, top half or bottom half. */
+    halfH = head.h / 2;
+    switch (zone)
+    {
+	case SNAP_ZONE_TOP_HALF:
+	case SNAP_ZONE_TOP_LEFT:
+	case SNAP_ZONE_TOP_RIGHT:
+	    *pY = head.y;
+	    *pH = (unsigned int) halfH;
+	    break;
+	case SNAP_ZONE_BOTTOM_HALF:
+	case SNAP_ZONE_BOTTOM_LEFT:
+	case SNAP_ZONE_BOTTOM_RIGHT:
+	    *pY = head.y + halfH;
+	    *pH = (unsigned int) (head.h - halfH);
+	    break;
+	default:
+	    *pY = head.y;
+	    *pH = (unsigned int) head.h;
 	    break;
     }
 }

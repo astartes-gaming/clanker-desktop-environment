@@ -284,8 +284,10 @@ settings are in `~/.dt/search`.
   menu.
 - **Tiling**: drag a window to the left or right edge to fill that half,
   to the top to maximize. **Super+Left/Right** tiles, **Super+Up**
-  maximizes, **Super+Down** restores. Double-click a title bar to
-  maximize.
+  maximizes, **Super+Down** restores. **Super+Shift+Up/Down** fills the
+  top or bottom half; **Super+Ctrl+Left/Right** fills the top-left or
+  top-right quarter and **Super+Ctrl+Shift+Left/Right** the bottom ones.
+  Double-click a title bar to maximize.
 - **Switching windows**: hold **Alt** and press **Tab** to see the open
   windows; each Tab moves down (Shift+Tab up), releasing Alt switches,
   Escape cancels. A quick Alt+Tab goes back to the previous window.

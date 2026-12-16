@@ -54,6 +54,12 @@ extern Boolean F_Marquee_Selection (String args, ClientData *pCD, XEvent *event)
 extern Boolean F_Maximize (String args, ClientData *pCD, XEvent *event);
 extern Boolean F_Tile_Left (String args, ClientData *pCD, XEvent *event);
 extern Boolean F_Tile_Right (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Top (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Bottom (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Top_Left (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Top_Right (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Bottom_Left (String args, ClientData *pCD, XEvent *event);
+extern Boolean F_Tile_Bottom_Right (String args, ClientData *pCD, XEvent *event);
 extern Boolean F_Untile (String args, ClientData *pCD, XEvent *event);
 extern Boolean F_Toggle_Maximize (String args, ClientData *pCD, XEvent *event);
 extern Boolean F_Menu (String args, ClientData *pCD, XEvent *event);

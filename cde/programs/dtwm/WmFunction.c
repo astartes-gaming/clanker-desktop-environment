@@ -2217,9 +2217,10 @@ Boolean F_Maximize (String args, ClientData *pCD, XEvent *event)
 
 
 /*
- * F_Tile_Left / F_Tile_Right / F_Untile / F_Toggle_Maximize
+ * F_Tile_Left / F_Tile_Right / F_Tile_Top / F_Tile_Bottom / F_Tile_<corner>
+ * / F_Untile / F_Toggle_Maximize
  *
- * Tile a window to the left or right half of its monitor, restore it,
+ * Tile a window to a half or a quarter of its monitor, restore it,
  * or toggle maximize (for title-bar double-click).  See WmSnap.c.
  */
 Boolean F_Tile_Left (String args, ClientData *pCD, XEvent *event)
@@ -2234,6 +2235,54 @@ Boolean F_Tile_Right (String args, ClientData *pCD, XEvent *event)
 {
     if (pCD)
 	SnapTile (pCD, SNAP_ZONE_RIGHT, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Top (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_TOP_HALF, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Bottom (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_BOTTOM_HALF, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Top_Left (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_TOP_LEFT, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Top_Right (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_TOP_RIGHT, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Bottom_Left (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_BOTTOM_LEFT, -1, -1,
+		  GetFunctionTimestamp ((XButtonEvent *)event));
+    return (False);
+}
+
+Boolean F_Tile_Bottom_Right (String args, ClientData *pCD, XEvent *event)
+{
+    if (pCD)
+	SnapTile (pCD, SNAP_ZONE_BOTTOM_RIGHT, -1, -1,
 		  GetFunctionTimestamp ((XButtonEvent *)event));
     return (False);
 }
