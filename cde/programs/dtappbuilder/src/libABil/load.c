@@ -76,59 +76,62 @@ abil_loadmsg(STRING userMessage)
 	static char     msg[256];
 	char		tmpMsg[256];
 	int		lineNumber = abil_loadmsg_get_line_number();
+	/* Clanker: names come from the .bil file; bound every piece */
+#define APPEND(d, src) strncat((d), (src), sizeof(d) - strlen(d) - 1)
 	*msg= 0;
 	*tmpMsg= 0;
 
 	if (*File != 0)
 	{
-	    sprintf(tmpMsg, 
+	    snprintf(tmpMsg, sizeof(tmpMsg), 
 		CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 27, "file: %s"),
 		File);
-	    strcat(msg, tmpMsg);
+	    APPEND(msg, tmpMsg);
 	}
 	if (lineNumber > 0)
 	{
-	    sprintf(tmpMsg, 
+	    snprintf(tmpMsg, sizeof(tmpMsg), 
 		CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 28, ", line: %d"),
 		lineNumber);
-	    strcat(msg, tmpMsg);
+	    APPEND(msg, tmpMsg);
 	}
 	if (*Current_Object != 0)
 	{
-	    sprintf(tmpMsg, 
+	    snprintf(tmpMsg, sizeof(tmpMsg), 
 		CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET,29, ", object: %s"),
 		Current_Object);
-	    strcat(msg, tmpMsg);
+	    APPEND(msg, tmpMsg);
 	}
 	if (*Attribute != 0)
 	{
-	    sprintf(tmpMsg, 
+	    snprintf(tmpMsg, sizeof(tmpMsg), 
 		CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 30,
 		  ", attribute: %s"),
 		Attribute);
-	    strcat(msg, tmpMsg);
+	    APPEND(msg, tmpMsg);
 	}
 	if (*Action_Attr != 0)
 	{
-	    sprintf(tmpMsg, 
+	    snprintf(tmpMsg, sizeof(tmpMsg), 
 		CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 31,
 		   ", action-attribute: %s"),
 		Action_Attr);
-	    strcat(msg, tmpMsg);
+	    APPEND(msg, tmpMsg);
 	}
 
-	strcat(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 32, ", "));
+	APPEND(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 32, ", "));
 	if ( (userMessage == 0) || (*userMessage == 0) )
 	{
-	    strcat(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 33,
+	    APPEND(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 33,
 		"syntax error"));
 	}
 	else
 	{
-	    strcat(msg, userMessage);
+	    APPEND(msg, userMessage);
 	}
-	strcat(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 34, "\n"));
+	APPEND(msg, CATGETS(ABIL_MESSAGE_CATD, ABIL_MESSAGE_SET, 34, "\n"));
 
+#undef APPEND
 	return msg;
 }
 
@@ -141,7 +144,9 @@ move_string(STRING to, STRING from)
 	}
 	else
 	{
-		strcpy(to, from);
+		/* Clanker: every caller passes a MAX_NAME_LEN buffer */
+		strncpy(to, from, MAX_NAME_LEN - 1);
+		to[MAX_NAME_LEN - 1] = 0;
 	}
 	return 0;
 }
