@@ -239,6 +239,19 @@ void mgr_initialize( XEvent *report, XpPdmServiceRec *rec )
 	return;
     }
 
+    if ( list_cnt < 6 ) {
+	/*
+	 * Clanker: the property is the client's; it needs all six fields.
+	 */
+	XFreeStringList( list );
+	rec->pdm_exec_errorcode = g.pdm_start_error;
+
+	sprintf( buf, PDMD_MSG_7, g.prog_name );
+	rec->pdm_exec_errormessage = xpstrdup( buf );
+
+	return;
+    }
+
     /*
      * Fill in the PDM_MANAGER portion of the client record.
      */

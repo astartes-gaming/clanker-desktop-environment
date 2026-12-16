@@ -574,8 +574,10 @@ toolkit_initialize(
 
 	ksh_eval("unset DTKSH_ARGV");
 	for (i = 0; i < newargc; i++) {
-		sprintf(envbuf, "DTKSH_ARGV[%d]=%s", i, newargv[i]);
-		env_set(envbuf);
+		/* Clanker: name and value apart; an argument longer than
+		   envbuf[2048] overflowed the stack */
+		sprintf(envbuf, "DTKSH_ARGV[%d]", i);
+		env_set_var(envbuf, newargv[i]);
 	}
 	return(0);
 }
