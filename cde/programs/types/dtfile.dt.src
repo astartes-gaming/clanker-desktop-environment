@@ -34,7 +34,7 @@ XCOMM
 XCOMM ###########################################################
 DATA_ATTRIBUTES TRASH_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON            DtdirR
         MEDIA           FILE_NAME
         MOVE_TO_ACTION  FILESYSTEM_MOVE
@@ -66,7 +66,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES OPEN_PARENT_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		Dtdirup
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -75,7 +75,7 @@ DATA_ATTRIBUTES OPEN_PARENT_FOLDER
 }
 DATA_ATTRIBUTES PARENT_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		Dtdirup
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -109,7 +109,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES OPEN_CURRENT_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		DtdirB
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -118,7 +118,7 @@ DATA_ATTRIBUTES OPEN_CURRENT_FOLDER
 }
 DATA_ATTRIBUTES CURRENT_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		DtdirB
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -152,7 +152,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES DOT_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		DtdirB
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -186,7 +186,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES FOLDER_LOCK
 {
-	ACTIONS         OpenInPlace,OpenNewView,Print
+	ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		Dtdirlk
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -207,7 +207,7 @@ DATA_CRITERIA FOLDER_LOCK2
 }
 DATA_ATTRIBUTES OPEN_NON_WRITABLE_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON            DtdirBO
         MEDIA           FILE_NAME
         MOVE_TO_ACTION  FILESYSTEM_MOVE
@@ -216,7 +216,7 @@ DATA_ATTRIBUTES OPEN_NON_WRITABLE_FOLDER
 }
 DATA_ATTRIBUTES NON_WRITABLE_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON            Dtdirnw
         MEDIA           FILE_NAME
         MOVE_TO_ACTION  FILESYSTEM_MOVE
@@ -249,7 +249,7 @@ XCOMM ###########################################################
 
 DATA_ATTRIBUTES OPEN_FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		DtdirBO
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -258,7 +258,7 @@ DATA_ATTRIBUTES OPEN_FOLDER
 }
 DATA_ATTRIBUTES FOLDER
 {
-        ACTIONS         OpenInPlace,OpenNewView,Print
+        ACTIONS         OpenInPlace,OpenNewView,OpenTerminalHere,Print
         ICON		DtdirB
         MEDIA           FILE_NAME
         MOVE_TO_ACTION	FILESYSTEM_MOVE
@@ -658,6 +658,22 @@ ACTION OpenNewView
         LABEL           %|nls-9-#Open New View#|
         TYPE            MAP
 	MAP_ACTION      Open
+}
+
+XCOMM #####
+
+XCOMM  Open a terminal whose shell starts in the folder.  The folder
+XCOMM  name is quoted by the action service, so any name is safe.
+ACTION OpenTerminalHere
+{
+        LABEL           Open Terminal Here
+        ICON            Dtterm
+        TYPE            COMMAND
+        WINDOW_TYPE     NO_STDIO
+        EXEC_STRING     /bin/sh -c 'cd -- "%(File)Arg_1%" && \
+                        exec CDE_INSTALLATION_TOP/bin/dtterminal'
+        DESCRIPTION     Opens a Terminal window whose shell starts in \
+                        this folder.
 }
 
 XCOMM #####
