@@ -712,22 +712,44 @@ Repaint_Tablet(
         int width,
         int height )
 {
-  int i, j, lx, ly;
-  XImage *scratch_img;
+  int i, lx, ly;
+  int k, lx0, lx1, ly0, ly1;
+  XImage *scratch_img = NULL;
+  unsigned long pixel, last_pixel = 0;
+  Boolean have_last = False;
 
-  scratch_img = XGetImage(dpy, color_icon, 0, 0, icon_width, icon_height,
-                AllPlanes, ZPixmap);
 #ifdef DEBUG
   if (debug)
     stat_out("****** Repaint_Tablet: x,y=%d,%d w,h=%d,%d\n", x,y,width,height);
 #endif
 
-  for (i=x; i<x+width+MagFactor; i+=MagFactor)
-    for (j=y; j<y+height+MagFactor; j+=MagFactor) {
-      Icon_Coords(i, j, &lx, &ly);
-      if ((lx >= 0) && (lx < icon_width) &&
-          (ly >= 0) && (ly < icon_height)) {
-        XSetForeground(dpy, scratch_gc, XGetPixel(scratch_img, lx, ly));
+  /* Clanker: the old loop stepped i from x by MagFactor while
+   * i < x+width+MagFactor (same for j) and drew icon pixel i/MagFactor.
+   * Draw exactly that range, fetching only those pixels from the
+   * server (was the whole icon per expose) and changing the GC only
+   * when the colour changes. */
+  k = (width + MagFactor + MagFactor - 1) / MagFactor;	/* iterations */
+  lx0 = x / MagFactor;  lx1 = (x + (k - 1) * MagFactor) / MagFactor;
+  k = (height + MagFactor + MagFactor - 1) / MagFactor;
+  ly0 = y / MagFactor;  ly1 = (y + (k - 1) * MagFactor) / MagFactor;
+  if (lx0 < 0) lx0 = 0;
+  if (ly0 < 0) ly0 = 0;
+  if (lx1 > icon_width - 1)  lx1 = icon_width - 1;
+  if (ly1 > icon_height - 1) ly1 = icon_height - 1;
+
+  if (lx0 <= lx1 && ly0 <= ly1)
+    scratch_img = XGetImage(dpy, color_icon, lx0, ly0,
+			    lx1 - lx0 + 1, ly1 - ly0 + 1, AllPlanes, ZPixmap);
+
+  if (scratch_img != NULL)
+    for (lx = lx0; lx <= lx1; lx++)
+      for (ly = ly0; ly <= ly1; ly++) {
+        pixel = XGetPixel(scratch_img, lx - lx0, ly - ly0);
+        if (!have_last || pixel != last_pixel) {
+          XSetForeground(dpy, scratch_gc, pixel);
+          last_pixel = pixel;
+          have_last = True;
+        }
         XFillRectangle(dpy, tablet_win, scratch_gc,
         lx*MagFactor, ly*MagFactor, MagFactor, MagFactor);
         if (hotSpot)
@@ -737,7 +759,6 @@ Repaint_Tablet(
             XDrawLine(dpy, tablet_win, Grid_gc,
             lx*MagFactor, ly*MagFactor, lx*MagFactor+MagFactor, ly*MagFactor+MagFactor);
           }
-       } /* if */
      } /* for */
 
   Quantize(&x, &y, False);
@@ -755,7 +776,8 @@ Repaint_Tablet(
    }
 
 
-  XDestroyImage(scratch_img);
+  if (scratch_img != NULL)
+    XDestroyImage(scratch_img);
 }
 
 
