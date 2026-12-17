@@ -94,10 +94,11 @@ class Queue : public BaseObj {
 #endif
    char *remote_server;
    char *remote_printer;
+   char *_preloaded;	// attribute line from the queue listing, or NULL
 
  public:
 
-   Queue(BaseObj *parent, char *name);
+   Queue(BaseObj *parent, char *name, const char *attrs = NULL);
    virtual ~Queue();
 
    const char *Server();

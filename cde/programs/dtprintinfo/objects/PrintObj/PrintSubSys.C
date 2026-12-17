@@ -36,13 +36,25 @@
 #ifdef aix
 const char *LIST_QUEUES = "lsallq | grep -v '^bsh$' | sort";
 #else
+// One line per queue: name, then the fields Queue's GET_ATTRS gives
+// (device, remote host, remote printer), separated by tabs, so opening
+// a queue does not run lpstat again.
 const char *LIST_QUEUES = "LANG=C lpstat -v | "
 			    "nawk '"
 			    " $2 == \"for\" "
 			    "   { "
 			    "      x = match($3, /:/); "
-			    "      print substr($3, 1, x-1)"
-			    "   }' | sort";
+			    "      q = substr($3, 1, x-1); "
+			    "      if (q == \"\") next; "
+			    "      if (!(q in seen)) { seen[q] = 1; order[n++] = q } "
+			    "      if ($1 == \"device\") dev[q] = $4; "
+			    "      else if ($1 == \"system\") { "
+			    "         rh[q] = $4; y = match($7, /\\)/); "
+			    "         rp[q] = (y == 0) ? q : substr($7, 1, y - 1) } "
+			    "   } "
+			    " END { for (i = 0; i < n; i++) { q = order[i]; "
+			    "         print q, dev[q], rh[q], rp[q] } }' "
+			    "OFS='\t' | sort";
 #endif
 
 // Object Class Name
@@ -69,12 +81,25 @@ void PrintSubSystem::InitChildren()
     }
    else
     {
+#ifdef aix
       char *queue = strtok(std_out, " \n");
       while (queue && *queue)
        {
          new Queue(this, queue);
          queue = strtok(NULL, " \n");
        }
+#else
+      char *line = std_out, *next, *tab;
+      for (; line && *line; line = next)
+       {
+         if ((next = strchr(line, '\n')) != NULL)
+            *next++ = '\0';
+         if ((tab = strchr(line, '\t')) == NULL || tab == line)
+            continue;
+         *tab++ = '\0';
+         new Queue(this, line, tab);
+       }
+#endif
     }
    delete std_out;
 }
