@@ -290,6 +290,10 @@ settings are in `~/.dt/search`.
   top or bottom half; **Super+Ctrl+Left/Right** fills the top-left or
   top-right quarter and **Super+Ctrl+Shift+Left/Right** the bottom ones.
   Double-click a title bar to maximize.
+- **Window positions**: an application's window opens where you last
+  closed it (unless it chooses its own place, or another of its windows
+  is open). Kept in `~/.dt/dtwm-positions`; `Dtwm*rememberPositions:
+  False` in `~/.Xdefaults` turns it off.
 - **Switching windows**: hold **Alt** and press **Tab** to see the open
   windows; each Tab moves down (Shift+Tab up), releasing Alt switches,
   Escape cancels. A quick Alt+Tab goes back to the previous window.

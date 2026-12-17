@@ -1415,6 +1415,16 @@ XtResource wmScreenResources[] =
     },
 
     {
+	WmNrememberPositions,
+	WmCRememberPositions,
+	XtRBoolean,
+	sizeof (Boolean),
+	XtOffsetOf (WmScreenData, rememberPositions),
+	XtRImmediate,
+	(XtPointer)True
+    },
+
+    {
 	WmNhelpResources,
 	WmCHelpResources,
 	XtRString,
@@ -5625,6 +5635,7 @@ SetStdScreenResourceValues (WmScreenData *pSD)
     pSD->snapDistance = 10;
     pSD->snapToWindows = True;
     pSD->edgeTiling = True;
+    pSD->rememberPositions = True;
 
 } /* END OF FUNCTION SetStdScreenResourceValues */
 
