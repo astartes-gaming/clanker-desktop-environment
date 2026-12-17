@@ -38,9 +38,22 @@ const char *LIST_QUEUES = "lsallq | grep -v '^bsh$' | sort";
 #else
 // One line per queue: name, then the fields Queue's GET_ATTRS gives
 // (device, remote host, remote printer), separated by tabs, so opening
-// a queue does not run lpstat again.
-const char *LIST_QUEUES = "LANG=C lpstat -v | "
+// a queue does not run lpstat again.  Network printers that CUPS 2.2+
+// found on its own (IPP Everywhere, AirPrint) have no queue yet, so
+// "lpstat -v" omits them; "lpstat -e" lists them too, and CUPS makes
+// the queue when the first job is sent.  Older systems reject -e and
+// add nothing.
+const char *LIST_QUEUES = "{ LANG=C lpstat -v; "
+			    "LANG=C lpstat -e 2>/dev/null | "
+			    "sed 's/^/dest-e /'; } | "
 			    "nawk '"
+			    " $1 == \"dest-e\" "
+			    "   { "
+			    "      q = $2; "
+			    "      if (q == \"\" || (q in seen)) next; "
+			    "      seen[q] = 1; order[n++] = q; dev[q] = \"driverless\"; "
+			    "      next "
+			    "   } "
 			    " $2 == \"for\" "
 			    "   { "
 			    "      x = match($3, /:/); "

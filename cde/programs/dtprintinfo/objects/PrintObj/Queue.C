@@ -61,10 +61,21 @@ const char *GET_QUEUE_STATUS = "LANG=C lpstat -a%s | awk '"
 			       "{if ($2 == \"not\") {exit 1} else {exit 0}}'";
 const char *GET_DEVICE_STATUS = "LANG=C lpstat -p%s | "
 			        "awk '/disabled/ {exit 1}'";
-const char *START_QUEUE_CMD = "/usr/sbin/accept %s";
-const char *STOP_QUEUE_CMD = "/usr/sbin/reject %s";
-const char *START_PRINTING_CMD = "enable %s";
-const char *STOP_PRINTING_CMD = "disable %s";
+// CUPS 1.4+ renamed accept/reject/enable/disable to cupsaccept etc.
+// (and "enable" is a shell builtin in bash), so try those first and
+// the System V names after.
+#define LP_ADMIN(cups, sysv) \
+   "for c in /usr/sbin/" cups " /usr/bin/" cups " /usr/local/sbin/" cups \
+   " " sysv "; do if [ -x $c ]; then exec $c %s; fi; done; " \
+   "echo 'no " cups " command found' >&2; exit 127"
+const char *START_QUEUE_CMD = LP_ADMIN("cupsaccept",
+				"/usr/sbin/accept /usr/lib/accept");
+const char *STOP_QUEUE_CMD = LP_ADMIN("cupsreject",
+				"/usr/sbin/reject /usr/lib/reject");
+const char *START_PRINTING_CMD = LP_ADMIN("cupsenable",
+				"/usr/bin/enable /usr/sbin/enable /usr/lib/enable");
+const char *STOP_PRINTING_CMD = LP_ADMIN("cupsdisable",
+				"/usr/bin/disable /usr/sbin/disable /usr/lib/disable");
 #endif
 
 // Object Class Name

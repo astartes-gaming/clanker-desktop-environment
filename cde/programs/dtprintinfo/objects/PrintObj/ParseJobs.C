@@ -78,6 +78,8 @@ extern "C" { int rresvport(int *); }
 #include "ParseJobs.h"
 #include "Invoke.h"
 
+char *ShellQuote(const char *s);	// Queue.C
+
 static int G_AIX_LOCAL = 0;
 
 int RemotePrintJobs(char *server, char *printer, char **job_list, int *n_jobs)
@@ -725,11 +727,14 @@ void LocalPrintJobs(char *printer, char **return_job_list, int *return_n_jobs)
    static char *job_list = NULL;
    static int prev_buf_size = 0;
 
+   // The name can come from the network (lpstat -e), so quote it.
+   char *qp = ShellQuote(printer);
 #if defined(__linux__) || defined(__OpenBSD__) || defined(__NetBSD__)
-   snprintf(buf, 1000, "LANG=C lpq -P%s", printer);
+   snprintf(buf, 1000, "LANG=C lpq -P%s", qp);
 #elif defined(__FreeBSD__)
-   snprintf(buf, 1000, "LANG=C /usr/local/bin/lpq -P%s", printer);
+   snprintf(buf, 1000, "LANG=C /usr/local/bin/lpq -P%s", qp);
 #endif
+   delete [] qp;
 
    Invoke *_thread = new Invoke(buf, &output);
 
