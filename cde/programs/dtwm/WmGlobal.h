@@ -1284,6 +1284,7 @@ typedef struct _WmScreenData
     int         snapDistance;                   /* magnetic snap px, 0=off */
     Boolean     snapToWindows;                  /* snap to other frames too */
     Boolean     edgeTiling;                     /* drag to edge tiles window */
+    Boolean     rememberPositions;              /* reopen apps where they were */
 
     /* pixel set info (from color object) */
     XmPixelSet	*pPixelData;		/* all pixel data */
