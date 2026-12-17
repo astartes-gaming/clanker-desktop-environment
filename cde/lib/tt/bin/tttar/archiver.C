@@ -51,6 +51,40 @@
 #include "archiver.h"
 
 /*
+ * Clanker: file names reach system() below; quote each one for the
+ * shell ('...' with ' written as '\'') so spaces and shell characters
+ * in a name stay part of the name.
+ */
+static _Tt_string
+_tt_shq( const _Tt_string &s )
+{
+	const char *p = (const char *)s;
+	size_t n = 3;
+	const char *q;
+	for (q = p ? p : ""; *q; q++) {
+		n += (*q == '\'') ? 4 : 1;
+	}
+	char *buf = (char *)malloc( n );
+	if (buf == NULL) {
+		return _Tt_string( "''" );
+	}
+	char *o = buf;
+	*o++ = '\'';
+	for (q = p ? p : ""; *q; q++) {
+		if (*q == '\'') {
+			*o++ = '\''; *o++ = '\\'; *o++ = '\''; *o++ = '\'';
+		} else {
+			*o++ = *q;
+		}
+	}
+	*o++ = '\'';
+	*o = '\0';
+	_Tt_string r( buf );
+	free( buf );
+	return r;
+}
+
+/*
  * External variables
  */
 
@@ -184,22 +218,23 @@ do_tar( _Tt_string tttardir, bool_t do_tttarfile )
 		     && (_mode == EXTRACT)
 		     && (_tarfile_arg[0] != '/'))
 		{
-			cmd = cmd.cat( curdir ).cat( "/" );
+			cmd = cmd.cat( _tt_shq( _Tt_string( curdir ).cat( "/" ).cat( _tarfile_arg ) ) );
+		} else {
+			cmd = cmd.cat( _tt_shq( _tarfile_arg ) );
 		}
-		cmd = cmd.cat( _tarfile_arg );
 	}
 	_Tt_string_list_cursor pathc( _paths2tar );
 	switch (_mode) {
 	    case CREATE:
 		while (pathc.next()) {
-			cmd = cmd.cat( " " ).cat( *pathc );
+			cmd = cmd.cat( " " ).cat( _tt_shq( *pathc ) );
 		}
 		/*
 		 * Have tar dip into our temporary directory and
 		 * pick up the tttarfile.
 		 */
 		if (do_tttarfile) {
-			cmd = cmd.cat( " -C " ).cat( tttardir ).
+			cmd = cmd.cat( " -C " ).cat( _tt_shq( tttardir ) ).
 				cat( " tttarfile" );
 		}
 		break;
@@ -234,11 +269,11 @@ do_tar( _Tt_string tttardir, bool_t do_tttarfile )
 				} else {
 					fprintf( fp, "tttarfile\n" );
 					fclose( fp );
-					cmd = cmd.cat( " " ).cat( exclude_file );
+					cmd = cmd.cat( " " ).cat( _tt_shq( exclude_file ) );
 				}
 			}
 			while (pathc.next()) {
-				cmd = cmd.cat( " " ).cat( *pathc );
+				cmd = cmd.cat( " " ).cat( _tt_shq( *pathc ) );
 			}
 		}
 		break;

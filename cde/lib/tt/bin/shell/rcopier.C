@@ -32,6 +32,7 @@
  *
  */
 
+#include <stdlib.h>
 #include "tt_options.h"
 #include <string.h>
 #include <osfcn.h>
@@ -43,6 +44,40 @@
 #include <util/tt_enumname.h>
 #include <util/copyright.h>
 #include "rcopier.h"
+
+/*
+ * Clanker: file names reach system() below; quote each one for the
+ * shell ('...' with ' written as '\'') so spaces and shell characters
+ * in a name stay part of the name.
+ */
+static _Tt_string
+_tt_shq( const _Tt_string &s )
+{
+	const char *p = (const char *)s;
+	size_t n = 3;
+	const char *q;
+	for (q = p ? p : ""; *q; q++) {
+		n += (*q == '\'') ? 4 : 1;
+	}
+	char *buf = (char *)malloc( n );
+	if (buf == NULL) {
+		return _Tt_string( "''" );
+	}
+	char *o = buf;
+	*o++ = '\'';
+	for (q = p ? p : ""; *q; q++) {
+		if (*q == '\'') {
+			*o++ = '\''; *o++ = '\\'; *o++ = '\''; *o++ = '\'';
+		} else {
+			*o++ = *q;
+		}
+	}
+	*o++ = '\'';
+	*o = '\0';
+	_Tt_string r( buf );
+	free( buf );
+	return r;
+}
 
 /*
  * External variables
@@ -119,7 +154,7 @@ do_rcp()
 	_Tt_string_list_cursor	arg_cursor( _args );
 
 	while (arg_cursor.next()) {
-		cmd = cmd.cat( " " ).cat( *arg_cursor );
+		cmd = cmd.cat( " " ).cat( _tt_shq( *arg_cursor ) );
 	}
 	printf( "Invoking: %s\n", (char *)cmd );
 	int sys_status = system( (char *)cmd );
@@ -159,20 +194,20 @@ do_ttrcp()
 		rpath_ptr      	rp = *from_path_cursor;
 
 		if (rp->host().len() >= 0) {
-			cmd = cmd.cat( "rsh ").cat( rp->host()).cat( " -l ")
-				 .cat( _username ).cat( " " );
+			cmd = cmd.cat( "rsh ").cat( _tt_shq( rp->host() )).cat( " -l ")
+				 .cat( _tt_shq( _username ) ).cat( " " );
 		}
-		cmd = cmd.cat( "tttar cfhL - " ).cat( rp->path()).cat(" | ");
+		cmd = cmd.cat( "tttar cfhL - " ).cat( _tt_shq( rp->path() )).cat(" | ");
 		if (_to_path->host().len() >= 0) {
-			cmd = cmd.cat( "rsh ").cat( _to_path->host())
-				 .cat( " -l ").cat( _username ).cat( " " );
+			cmd = cmd.cat( "rsh ").cat( _tt_shq( _to_path->host() ))
+				 .cat( " -l ").cat( _tt_shq( _username ) ).cat( " " );
 		}
 		cmd = cmd.cat( "tttar xfL" );
 		if (_preserve) {
 			cmd = cmd.cat( "p" );
 		}
-		cmd = cmd.cat( " - -rename " ).cat( rp->path())
-			 .cat( _to_path->path());
+		cmd = cmd.cat( " - -rename " ).cat( _tt_shq( rp->path() ))
+			 .cat( " " ).cat( _tt_shq( _to_path->path() ));
 		printf( "Invoking: %s\n", (char *)cmd );
 		int sys_status = system( (char *)cmd );
 		if (WIFEXITED(sys_status)) {
