@@ -6065,17 +6065,26 @@ PreprocessConfigFile (void)
 	    /*
 	     * Build up the command line.
 	     */
-	    strcpy (pchCmd, wmGD.cppCommand);
-	    strcat (pchCmd, " ");
-	    strcat (pchCmd, pConfigStackTop->fileName);
-	    strcat (pchCmd, " ");
-	    strcat (pchCmd, pConfigStackTop->cppName);
-
-	    /*
-	     * Run the config file through the converter program
-	     * and send the output to a temp file. 
-	     */
-	    SystemCmd (pchCmd);
+	    /* Clanker: built with a length check (strcpy/strcat overran
+	       pchCmd with a long command or config path).  When it does
+	       not fit, the temp file is dropped and the config file is
+	       read as it is, without the preprocessor. */
+	    if (snprintf (pchCmd, sizeof(pchCmd), "%s %s %s",
+			  wmGD.cppCommand, pConfigStackTop->fileName,
+			  pConfigStackTop->cppName) < (int) sizeof(pchCmd))
+	    {
+		/*
+		 * Run the config file through the converter program
+		 * and send the output to a temp file. 
+		 */
+		SystemCmd (pchCmd);
+	    }
+	    else
+	    {
+		(void) unlink (pConfigStackTop->cppName);
+		XtFree (pConfigStackTop->cppName);
+		pConfigStackTop->cppName = NULL;
+	    }
 	}
     }
 }
