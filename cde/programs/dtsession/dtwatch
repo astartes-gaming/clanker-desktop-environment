@@ -1,0 +1,161 @@
+#!/bin/sh
+#####################################################################
+##  dtwatch - warn when the disk is nearly full or the battery is low.
+##
+##  dtwatch start   at login (0070.dtmodern): run in the background
+##                  until the display goes away
+##  dtwatch check   one check now (prints what it would warn about)
+##
+##  Every DT_WATCH_INTERVAL seconds (default 120) it looks at the free
+##  space of your home folder and of / and, on a laptop, at the
+##  battery.  It warns once when:
+##    - a disk has less than 1 GB free or is 98% full (again only after
+##      it has recovered);
+##    - the battery, running on battery, falls to 10% and again at 5%.
+##  The warning is a desktop notification (notify-send) or, without one,
+##  a CDE dialog.  DT_NO_WATCH=1 in ~/.dtprofile turns it off.
+##
+##  Linux (/sys/class/power_supply), FreeBSD (hw.acpi.battery), OpenBSD
+##  and NetBSD (apm / envstat); df -P everywhere.
+##  Bourne shell only (no $(...)).
+##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+#####################################################################
+
+PATH=$PATH:/usr/dt/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+
+have() {
+    case $1 in
+        /*) [ -x "$1" ] ;;
+        *)  command -v "$1" >/dev/null 2>&1 ;;
+    esac
+}
+
+warn() {	# warn TITLE MESSAGE
+    if [ "$MODE" = check ]; then
+        echo "$1: $2"
+        return
+    fi
+    if have notify-send; then
+        notify-send -u critical -i dialog-warning "$1" "$2" >/dev/null 2>&1 &&
+            return
+    fi
+    if have dterror.ds; then
+        (dterror.ds "$2" "$1" "OK" >/dev/null 2>&1 &)
+    fi
+}
+
+# --- disks ----------------------------------------------------------
+# state per mount point: "low" once warned, cleared when it recovers
+DISK_WARNED=" "
+
+check_disk() {	# check_disk PATH
+    line=`df -P -k "$1" 2>/dev/null | awk 'NR==2 {print $4, $5, $6}'`
+    [ -n "$line" ] || return
+    set -- $line
+    avail=$1; pct=`echo "$2" | tr -d '%'`; mnt=$3
+    case $avail$pct in *[!0-9]*) return ;; esac
+    if [ "$avail" -lt 1048576 ] || [ "$pct" -ge 98 ]; then
+        case "$DISK_WARNED" in *" $mnt "*) return ;; esac
+        DISK_WARNED="$DISK_WARNED$mnt "
+        mb=`expr $avail / 1024`
+        warn "Disk almost full" \
+             "$mnt has only $mb MB free ($pct% used). Delete or move some files to avoid losing work."
+    else
+        DISK_WARNED=`echo "$DISK_WARNED" | sed "s| $mnt | |"`
+    fi
+}
+
+# --- battery --------------------------------------------------------
+# prints "PERCENT discharging|charging", or nothing without a battery
+battery() {
+    for b in ${DT_WATCH_SYSFS:-/sys/class/power_supply}/*; do
+        [ -r "$b/capacity" ] || continue
+        [ "`cat "$b/type" 2>/dev/null`" = Battery ] || continue
+        # a mouse's or keyboard's battery is not the computer's
+        [ "`cat "$b/scope" 2>/dev/null`" = Device ] && continue
+        cap=`cat "$b/capacity" 2>/dev/null`
+        st=`cat "$b/status" 2>/dev/null`
+        case $st in Discharging) st=discharging ;; *) st=charging ;; esac
+        echo "$cap $st"
+        return
+    done
+    if have sysctl && cap=`sysctl -n hw.acpi.battery.life 2>/dev/null` &&
+       [ -n "$cap" ] && [ "$cap" -ge 0 ] 2>/dev/null; then
+        ac=`sysctl -n hw.acpi.acline 2>/dev/null`
+        [ "$ac" = 0 ] && echo "$cap discharging" || echo "$cap charging"
+        return
+    fi
+    if have apm && cap=`apm -l 2>/dev/null` && [ "$cap" -ge 0 ] 2>/dev/null &&
+       [ "$cap" -le 100 ]; then
+        ac=`apm -a 2>/dev/null`
+        [ "$ac" = 0 ] && echo "$cap discharging" || echo "$cap charging"
+    fi
+}
+
+BAT_LEVEL=100	# lowest level already warned about (10, 5)
+
+check_battery() {
+    set -- `battery`
+    [ $# -eq 2 ] || return
+    case $1 in ''|*[!0-9]*) return ;; esac
+    if [ "$2" != discharging ]; then
+        BAT_LEVEL=100
+        return
+    fi
+    if [ "$1" -le 5 ] && [ $BAT_LEVEL -gt 5 ]; then
+        BAT_LEVEL=5
+        warn "Battery critically low" \
+             "The battery is at $1%. Plug in the charger now or save your work."
+    elif [ "$1" -le 10 ] && [ $BAT_LEVEL -gt 10 ]; then
+        BAT_LEVEL=10
+        warn "Battery low" "The battery is at $1%. Plug in the charger soon."
+    fi
+}
+
+check_all() {
+    check_disk "${HOME:-/}"
+    check_disk /
+    check_battery
+}
+
+display_alive() {
+    have xprop || return 0
+    xprop -root -len 0 _XROOTPMAP_ID >/dev/null 2>&1 ||
+        xprop -root -len 0 >/dev/null 2>&1
+}
+
+MODE=${1:-start}
+case $MODE in
+check)
+    check_all
+    ;;
+start)
+    [ -z "$DT_NO_WATCH" ] || exit 0
+    [ -n "$HOME" ] && [ -d "$HOME/.dt" ] || exit 0
+    # one per display
+    tag=`echo "${DISPLAY:-none}" | tr -c 'A-Za-z0-9\n' '_'`
+    pidf="$HOME/.dt/dtwatch-$tag.pid"
+    if [ -f "$pidf" ] && pid=`cat "$pidf" 2>/dev/null` &&
+       [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        exit 0
+    fi
+    interval=${DT_WATCH_INTERVAL:-120}
+    case $interval in ''|*[!0-9]*|0) interval=120 ;; esac
+    (
+        trap 'rm -f "$pidf"; exit 0' HUP INT TERM
+        sleep 30		# let the session settle
+        while display_alive; do
+            check_all
+            sleep $interval
+        done
+        rm -f "$pidf"
+    ) >/dev/null 2>&1 </dev/null &
+    echo $! > "$pidf"
+    ;;
+*)
+    echo "usage: dtwatch start | check" >&2
+    exit 2
+    ;;
+esac
+exit 0

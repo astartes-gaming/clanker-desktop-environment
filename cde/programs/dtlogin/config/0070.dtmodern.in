@@ -443,6 +443,10 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
         sleep 5
         "${DT_BINPATH:-/usr/dt/bin}/dtclipboard" start >/dev/null 2>&1
       fi
+      # warnings: disk almost full, battery low (DT_NO_WATCH=1: off)
+      if [ -x "${DT_BINPATH:-/usr/dt/bin}/dtwatch" ]; then
+        "${DT_BINPATH:-/usr/dt/bin}/dtwatch" start >/dev/null 2>&1
+      fi
     ) &
   fi
   unset _dtm_autostart
