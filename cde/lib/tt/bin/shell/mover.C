@@ -52,6 +52,40 @@
 #include "mover.h"
 
 /*
+ * Clanker: file names reach system() below; quote each one for the
+ * shell ('...' with ' written as '\'') so spaces and shell characters
+ * in a name stay part of the name.
+ */
+static _Tt_string
+_tt_shq( const _Tt_string &s )
+{
+	const char *p = (const char *)s;
+	size_t n = 3;
+	const char *q;
+	for (q = p ? p : ""; *q; q++) {
+		n += (*q == '\'') ? 4 : 1;
+	}
+	char *buf = (char *)malloc( n );
+	if (buf == NULL) {
+		return _Tt_string( "''" );
+	}
+	char *o = buf;
+	*o++ = '\'';
+	for (q = p ? p : ""; *q; q++) {
+		if (*q == '\'') {
+			*o++ = '\''; *o++ = '\\'; *o++ = '\''; *o++ = '\'';
+		} else {
+			*o++ = *q;
+		}
+	}
+	*o++ = '\'';
+	*o = '\0';
+	_Tt_string r( buf );
+	free( buf );
+	return r;
+}
+
+/*
  * External variables
  */
 
@@ -96,7 +130,7 @@ do_mv()
 	_Tt_string_list_cursor	arg_cursor( _args );
 
 	while (arg_cursor.next()) {
-		cmd = cmd.cat( " " ).cat( *arg_cursor );
+		cmd = cmd.cat( " " ).cat( _tt_shq( *arg_cursor ) );
 	}
 	//printf( "Invoking: %s\n", (char *)cmd );
 	int sys_status = system( (char *)cmd );
