@@ -378,6 +378,8 @@
 /* Flags to force special processing of filenames */
 #define _DTAct_TT_VTYPE  1 << 0
 #define _DTAct_TT_ARG    1 << 1
+/* The piece is a shell command line: quote file arguments for it. */
+#define _DTAct_SHELL     1 << 2
 
 /* Structure used to hold the components of a message */
 
