@@ -4921,8 +4921,11 @@ RoamMenuWindow::newMailIndicators(void)
 	if (error.isNotSet()) {
 	    struct stat stat;
 	    if (SafeStat("/usr/bin/audioplay", &stat) == 0) {
-		char *play_str = new char[1500];
-		sprintf(play_str, "/usr/bin/audioplay %s", val);
+		// Clanker: sized to the setting (a long one overflowed
+		// the fixed 1500 bytes).
+		size_t len = strlen(val) + sizeof("/usr/bin/audioplay ");
+		char *play_str = new char[len];
+		snprintf(play_str, len, "/usr/bin/audioplay %s", val);
 		system(play_str);
 		delete [] play_str;
 	    }
