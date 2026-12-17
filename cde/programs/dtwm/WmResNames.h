@@ -130,6 +130,7 @@
 #define WmNsnapDistance                 "snapDistance"
 #define WmNsnapToWindows                "snapToWindows"
 #define WmNedgeTiling                   "edgeTiling"
+#define WmNrememberPositions            "rememberPositions"
 #define WmNframeStyle			"frameStyle"
 
 /* conponent appearance resources: */
@@ -298,6 +299,7 @@
 #define WmCSnapDistance                 "SnapDistance"
 #define WmCSnapToWindows                "SnapToWindows"
 #define WmCEdgeTiling                   "EdgeTiling"
+#define WmCRememberPositions            "RememberPositions"
 #define WmCFrameStyle			"FrameStyle"
 #define WmCWorkspaceList	        "WorkspaceList"
 #define WmCWorkspaceCount	        "WorkspaceCount"

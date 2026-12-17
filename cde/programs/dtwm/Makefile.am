@@ -31,6 +31,7 @@ dtwm_SOURCES = WmCDInfo.c      WmCDecor.c      WmCEvent.c \
                WmProtocol.c    WmResCvt.c      WmResParse.c \
                WmResource.c    WmSignal.c      WmWinConf.c \
                WmSnap.c        WmSnap.h \
+               WmRemember.c    WmRemember.h \
                WmWinInfo.c     WmWinList.c     WmWinState.c \
                WmMultiHead.c   Button.c        Callback.c \
                Clock.c         DataBaseLoad.c  PanelS.c \

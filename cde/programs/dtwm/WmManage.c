@@ -61,6 +61,7 @@
 #include "WmProperty.h"
 #include "WmProtocol.h"
 #include "WmWinInfo.h"
+#include "WmRemember.h"
 #include "WmWinList.h"
 #include "WmWinState.h"
 #include "WmPresence.h"
@@ -778,6 +779,8 @@ ManageWindow (WmScreenData *pSD, Window clientWindow, long manageFlags)
 
 void UnManageWindow (ClientData *pCD)
 {
+    RememberRecord (pCD);	/* where this application's window was */
+
     if (pCD->pECD)
     {
 	WmFpEmbeddedClientData *pECD;

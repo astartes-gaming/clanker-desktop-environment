@@ -52,6 +52,7 @@
  * include extern functions
  */
 #include "WmWinInfo.h"
+#include "WmRemember.h"
 #include "WmCDInfo.h"
 #include "WmCDecor.h"
 #include "WmCPlace.h"
@@ -2826,7 +2827,16 @@ InitClientPlacement (ClientData *pCD, long manageFlags)
 	}
 	else
 	{
-	    FindClientPlacement (pCD);
+	    int rx, ry;
+
+	    /* reopen where the application's window last was */
+	    if (RememberLookup (pCD, &rx, &ry))
+	    {
+		pCD->clientX = rx;
+		pCD->clientY = ry;
+	    }
+	    else
+		FindClientPlacement (pCD);
 	    autoPlaced = True;
 	}
     }
