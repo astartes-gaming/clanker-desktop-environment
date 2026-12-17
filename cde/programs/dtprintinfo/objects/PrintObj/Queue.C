@@ -46,6 +46,8 @@ const char *GET_DEVICE_STATUS = "LANG=C enq -As -P%s | "
 const char *START_QUEUE_CMD = "enq -U -P%s";
 const char *STOP_QUEUE_CMD = "enq -D -P%s";
 #else
+// Fields are separated by tabs: a device URI (ipp://host:631/...) has
+// colons in it.
 const char *GET_ATTRS = "LANG=C lpstat -v %s 2>&1 | nawk '"
 			    "BEGIN { device=\"\"; rhost=\"\"; rp=\"\" } "
                             "/device for/ { device = $4 } "
@@ -54,7 +56,7 @@ const char *GET_ATTRS = "LANG=C lpstat -v %s 2>&1 | nawk '"
                             "                  rp = substr($3, 1, match($3, /:/) - 1); "
                             "               else "
                             "                  rp = substr($7, 1, x - 1) } "
-                            "END { print device,rhost,rp }' OFS=:";
+                            "END { print device,rhost,rp }' OFS='\t'";
 const char *GET_QUEUE_STATUS = "LANG=C lpstat -a%s | awk '"
 			       "{if ($2 == \"not\") {exit 1} else {exit 0}}'";
 const char *GET_DEVICE_STATUS = "LANG=C lpstat -p%s | "
@@ -82,9 +84,11 @@ const char *PRINTER_QUEUE          = "PrinterQueue";
 const char *QUEUE_DEVICE           = "QueueDevice";
 
 Queue::Queue(BaseObj *parent,
-	     char *_name)
+	     char *_name,
+	     const char *attrs)
 	: BaseObj(parent, _name)
 {
+   _preloaded = attrs ? strdup(attrs) : NULL;
  if (getenv("DO_ADMIN"))
   {
    AddAction(&Queue::Start, START_QUEUE, MESSAGE(StartChoiceL),
@@ -132,33 +136,49 @@ Queue::~Queue()
 #endif
    delete remote_server;
    delete remote_printer;
+   free(_preloaded);
 }
 
 void Queue::LoadAttributes(int /*n_attrs*/, Attribute **attrs)
 {
-   char *command = QueueCommand(GET_ATTRS, Name());
-   char *output;
-   RunCommand(command, &output);
-   delete [] command;
-
-   char *s = output, *s1;
-   char *dollar[3];
-   int i;
-   for (i = 0; i < 3; i++)
-    {
-      if (s1 = strchr(s, ':'))
-         *s1++ = '\0';
-      else if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
-      dollar[i] = s;
-      s = s1;
-    }
-   i = 0;
+   int i = 0;
    attrs[i]->Value = strdup(Name());
    attrs[i]->DisplayValue = strdup(Name());
    i++;
    if (_loaded_attributes == false)
     {
+#ifdef aix
+      const char sep = ':';
+#else
+      const char sep = '\t';
+#endif
+      char *output = NULL;
+      if (_preloaded)	// from the queue listing: no lpstat run
+       {
+         output = strdup(_preloaded);	// malloc'd, as RunCommand's
+       }
+      else
+       {
+         char *command = QueueCommand(GET_ATTRS, Name());
+         RunCommand(command, &output);
+         delete [] command;
+       }
+
+      char empty[1] = { '\0' };
+      char *s = output ? output : empty, *s1;
+      char *dollar[3];
+      for (int k = 0; k < 3; k++)
+       {
+         if ((s1 = strchr(s, sep)) != NULL)
+            *s1++ = '\0';
+         else if ((s1 = strchr(s, '\n')) != NULL)
+            *s1++ = '\0';
+         else
+            s1 = s + strlen(s);	// no more fields: the rest are empty
+         dollar[k] = s;
+         s = s1;
+       }
+
       if (*dollar[2]) // It's a remote printer
        {
 #ifdef aix
@@ -228,8 +248,8 @@ void Queue::LoadAttributes(int /*n_attrs*/, Attribute **attrs)
 	  }
        }
       _loaded_attributes = true;
+      free(output);	// malloc'd by RunCommand (Invoke) or strdup
     }
-   delete output;
 }
 
 #ifdef aix
