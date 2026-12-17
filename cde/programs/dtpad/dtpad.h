@@ -217,6 +217,7 @@ typedef struct {
          *lastIncludeName,
 	 pathDir[512],		/* dir in specified path */
 	 includePathDir[512];	/* dir in specified path */
+    char *recentPick;		/* file chosen from Open Recent */
     FileWidgets fileWidgets;
     XmString openTitle,
 	     includeTitle,
@@ -532,6 +533,18 @@ extern void FileOpenCB(
         Widget w,
         caddr_t client_data,
         caddr_t call_data);
+extern void FileOpenRecentCB(
+        Widget w,
+        caddr_t client_data,
+        caddr_t call_data);
+extern void RecentCascadingCB(
+        Widget w,
+        XtPointer client_data,
+        XtPointer call_data);
+/* recent.c */
+extern int RecentRead(char **names, int max);
+extern void RecentFree(char **names, int n);
+extern void RecentAdd(const char *name);
 extern void FileIncludeCB(
         Widget w,
         caddr_t client_data,

@@ -15,4 +15,4 @@ dtpad_SOURCES = dtpad.c         editCB.c        fileCB.c \
 		helpCB.c        helpDlg.c       main.c \
 		optionsCB.c     printJob.c      printOutput.c \
 		printSetup.c    session.c       ttMsgSupport.c \
-		ttSaveSupport.c
+		ttSaveSupport.c	recent.c

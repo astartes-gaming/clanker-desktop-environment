@@ -62,6 +62,8 @@
 
 #include <Xm/XmPrivate.h> /* _XmStringUngenerate */
 
+#include <string.h>
+#include <Xm/PushBG.h>
 #include "dtpad.h"
 
 extern int numActivePads;  /* declared in main.c */
@@ -182,6 +184,134 @@ FileOpenCB(
     pStuff->pendingFileFunc = FileOpenOkCB;	/* FSB XmNokCallback */
     pStuff->pendingFileHelpFunc = HelpOpenDialogCB;  /* FSB XmNhelpCallback */
     GetFileName(pPad, pStuff->openTitle, OPEN);
+}
+
+
+/************************************************************************
+ * Open Recent: RecentCascadingCB lists the recent files each time the
+ *	cascade opens; picking one saves unsaved changes (as Open does)
+ *	and loads it.
+ ************************************************************************/
+#define RECENT_SHOWN 10
+
+static void
+RecentItemCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    Editor *pPad = (Editor *)client_data;
+    XtPointer name = NULL;
+
+    XtVaGetValues(w, XmNuserData, &name, NULL);
+    if (name == NULL)
+	return;
+    XtFree(pPad->fileStuff.recentPick);
+    pPad->fileStuff.recentPick = XtNewString((char *) name);
+    FileOpenRecentCB(w, (caddr_t) pPad, (caddr_t) call_data);
+}
+
+static void
+RecentItemDestroyCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    XtPointer name = NULL;
+
+    XtVaGetValues(w, XmNuserData, &name, NULL);
+    XtFree((char *) name);
+}
+
+/*
+ * The pane holds RECENT_SHOWN file buttons and a "(no recent files)"
+ * label, created once; opening the cascade relabels them and shows the
+ * ones in use (recreating children while the menu posts leaves it blank).
+ */
+void
+RecentCascadingCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    Editor *pPad = (Editor *)client_data;
+    Widget pane = NULL;
+    WidgetList kids;
+    Cardinal nkids = 0;
+    char *names[RECENT_SHOWN];
+    int n, i;
+    XmString str;
+
+    XtVaGetValues(w, XmNsubMenuId, &pane, NULL);
+    if (pane == NULL)
+	return;
+    XtVaGetValues(pane, XmNchildren, &kids, XmNnumChildren, &nkids, NULL);
+    if (nkids == 0)
+    {
+	Widget b;
+
+	for (i = 0; i < RECENT_SHOWN; i++)
+	{
+	    b = XtVaCreateWidget("recentFile", xmPushButtonGadgetClass,
+				 pane, XmNuserData, (XtPointer) NULL, NULL);
+	    XtAddCallback(b, XmNactivateCallback, RecentItemCB,
+			  (XtPointer) pPad);
+	    XtAddCallback(b, XmNdestroyCallback, RecentItemDestroyCB, NULL);
+	}
+	str = XmStringCreateLocalized("(no recent files)");
+	XtVaCreateWidget("recentNone", xmPushButtonGadgetClass, pane,
+			 XmNlabelString, str, XmNsensitive, False, NULL);
+	XmStringFree(str);
+	XtVaGetValues(pane, XmNchildren, &kids, XmNnumChildren, &nkids,
+		      NULL);
+    }
+    if ((int) nkids != RECENT_SHOWN + 1)
+	return;
+
+    n = RecentRead(names, RECENT_SHOWN);
+    XtUnmanageChildren(kids, nkids);
+    for (i = 0; i < RECENT_SHOWN; i++)
+    {
+	XtPointer old = NULL;
+
+	XtVaGetValues(kids[i], XmNuserData, &old, NULL);
+	XtFree((char *) old);
+	if (i < n)
+	{
+	    str = XmStringCreateLocalized(names[i]);
+	    XtVaSetValues(kids[i], XmNlabelString, str,
+			  XmNuserData, (XtPointer) XtNewString(names[i]),
+			  NULL);
+	    XmStringFree(str);
+	}
+	else
+	    XtVaSetValues(kids[i], XmNuserData, (XtPointer) NULL, NULL);
+    }
+    if (n > 0)
+	XtManageChildren(kids, (Cardinal) n);
+    else
+	XtManageChild(kids[RECENT_SHOWN]);
+    RecentFree(names, n);
+}
+
+/* ARGSUSED */
+void
+FileOpenRecentCB(
+        Widget w,
+        caddr_t client_data,
+        caddr_t call_data )
+{
+    Editor *pPad = (Editor *)client_data;
+    FileStuff *pStuff = &pPad->fileStuff;
+    char *name;
+
+    if (pStuff->recentPick == NULL)
+	return;
+    if (SaveUnsaved(pPad, FileOpenRecentCB))
+	return;		/* called again once the user has answered */
+
+    name = pStuff->recentPick;
+    pStuff->recentPick = NULL;
+
+    if (pPad->ttEditReq.contract && pPad->ttEditReq.op != TTME_INSTANTIATE)
+	TTmediaReply(pPad);	/* reply/close ToolTalk media request */
+
+    XtFree(pStuff->fileName);
+    pStuff->fileName = name;
+    ExtractAndStoreDir(pPad, name, OPEN);
+    LoadFile(pPad, NULL);
+    ChangeMainWindowTitle(pPad);
 }
 
 

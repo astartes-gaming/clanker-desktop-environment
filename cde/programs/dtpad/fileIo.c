@@ -205,6 +205,7 @@ LoadFile(
  
     if (fileLoaded) {
 	pPad->fileStuff.fileExists = True;
+	RecentAdd(pPad->fileStuff.fileName);
     } else {
 	pPad->fileStuff.fileExists = False;
 

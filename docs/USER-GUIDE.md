@@ -91,6 +91,9 @@ see the [README](../README.md).
 - **File Manager**, **Text Editor**, **Terminal**, **Calendar**,
   **Mail**, **Help**: CDE's own applications, or Xfce's if you choose
   (see [Using Xfce applications](#using-xfce-applications)).
+- **Open Recent**: the Text Editor's File menu lists the last ten files
+  you opened (kept in `~/.dt/dtpad-recent`, readable only by you; files
+  in temporary folders are left out).
 
 ## Starting up
 
