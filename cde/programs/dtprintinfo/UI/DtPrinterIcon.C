@@ -49,6 +49,24 @@ const char *PRINTERS_PERSONAL_DIR = ".dt/.Printers";
 
 char DtPrinterIcon::homeDir[300] = "";
 
+// Like "mkdir -p path", without a shell.
+static void MakeDirs(char *path)
+{
+   struct stat st;
+   char *p;
+
+   if (stat(path, &st) == 0)
+      return;
+   for (p = path + 1; *p; p++)
+      if (*p == '/')
+       {
+         *p = '\0';
+         mkdir(path, 0755);
+         *p = '/';
+       }
+   mkdir(path, 0755);
+}
+
 DtPrinterIcon::DtPrinterIcon(DtMainW *mainW, AnyUI *parent, Queue *que, 
 			     PrinterApplicationMode _app_mode)
 	: IconObj((char *) que->ObjectClassName(), parent,
@@ -67,40 +85,37 @@ DtPrinterIcon::DtPrinterIcon(DtMainW *mainW, AnyUI *parent, Queue *que,
    if (app_mode == INITIALIZE_PRINTERS)
       return;
 
-   char *buf = new char[sizeof(DtPrinterIcon::homeDir) + 32];
+   // Clanker: sized for the longest path built below; folders are made
+   // with mkdir(2) instead of "mkdir -p" through a shell, which split a
+   // home folder at spaces and ran any shell characters in it.
+   size_t bufLen = sizeof(DtPrinterIcon::homeDir) +
+                   strlen(PRINTERS_PERSONAL_DIR) + strlen(queue->Name()) + 32;
+   char *buf = new char[bufLen];
    struct stat statbuff;
    if (*homeDir == '\0')
     {
-      struct passwd * pwInfo;
-      char *home = getenv("HOME");
-      if (home == NULL || strlen(home) == 0)
+      const char *home = getenv("HOME");
+      if (home == NULL || *home == '\0')
        {
-         pwInfo = getpwuid(getuid());
-         home = pwInfo->pw_dir;
+         struct passwd *pwInfo = getpwuid(getuid());
+         home = (pwInfo && pwInfo->pw_dir) ? pwInfo->pw_dir : "/";
        }
-      strcpy(homeDir, home);
-      sprintf(buf, "%s/%s", homeDir, PRINTERS_PERSONAL_DIR);
-      if (stat(buf, &statbuff) < 0)
-       {
-         sprintf(buf, "mkdir -p %s/%s", homeDir, PRINTERS_PERSONAL_DIR);
-         system(buf);
-       }
-      sprintf(buf, "%s/.dt/types", homeDir);
-      if (stat(buf, &statbuff) < 0)
-       {
-         sprintf(buf, "mkdir -p %s/.dt/types", homeDir);
-         system(buf);
-       }
+      snprintf(homeDir, sizeof(homeDir), "%s", home);
+      snprintf(buf, bufLen, "%s/%s", homeDir, PRINTERS_PERSONAL_DIR);
+      MakeDirs(buf);
+      snprintf(buf, bufLen, "%s/.dt/types", homeDir);
+      MakeDirs(buf);
       DtDbReloadNotify(&DtPrinterIcon::ReloadNotifyCB, this);
     }
-   sprintf(buf, "%s/%s/%s_Print", homeDir, PRINTERS_PERSONAL_DIR,
-	   queue->Name());
+   snprintf(buf, bufLen, "%s/%s/%s_Print", homeDir, PRINTERS_PERSONAL_DIR,
+	    queue->Name());
    if (stat(buf, &statbuff) < 0)
     {
       int fd = creat(buf, 0755);
-      close(fd);
+      if (fd >= 0)
+         close(fd);
     }
-   else if (statbuff.st_mode != 0755)
+   else if ((statbuff.st_mode & 07777) != 0755)
       chmod(buf, 0755);
    mainw = mainW;
    props = NULL;
