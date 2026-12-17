@@ -51,6 +51,7 @@ shortcuts, and can be run from a terminal too.
 | `dtscreenshot [-window]` | Screenshot of the screen or the focused window (**Print**, **Alt+Print**). |
 | `dtdisplays next` | Switches between display layouts (**Windows+P**). |
 | `dtclipboard show` | Clipboard history (**Windows+V**). |
+| `dtwatch start` / `dtwatch check` | Warns when a disk is almost full or the battery is low (started at login). |
 | `dthwkeys` | Brightness and volume keys. |
 | `dttouchpad`, `dtaccess`, `dticontheme` | Touchpad settings, accessibility settings, CDE's icons as a freedesktop icon theme. |
 | `dtfplist` | Prints the Front Panel's controls. |

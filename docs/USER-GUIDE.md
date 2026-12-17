@@ -93,6 +93,10 @@ see the [README](../README.md).
   (see [Using Xfce applications](#using-xfce-applications)).
 - **Open Terminal Here**: right-click a folder in the File Manager and
   choose *Open Terminal Here* for a Terminal that starts in that folder.
+- **Warnings**: a notification tells you when your home folder's disk
+  or `/` has less than 1 GB free (or is 98% full), and when a laptop's
+  battery falls to 10% and to 5% while unplugged. `DT_NO_WATCH=1` in
+  `~/.dtprofile` turns them off.
 
 ## Starting up
 
