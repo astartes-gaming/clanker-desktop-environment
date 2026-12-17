@@ -91,6 +91,8 @@ see the [README](../README.md).
 - **File Manager**, **Text Editor**, **Terminal**, **Calendar**,
   **Mail**, **Help**: CDE's own applications, or Xfce's if you choose
   (see [Using Xfce applications](#using-xfce-applications)).
+- **Open Terminal Here**: right-click a folder in the File Manager and
+  choose *Open Terminal Here* for a Terminal that starts in that folder.
 
 ## Starting up
 
