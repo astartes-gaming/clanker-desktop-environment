@@ -97,6 +97,9 @@ see the [README](../README.md).
   or `/` has less than 1 GB free (or is 98% full), and when a laptop's
   battery falls to 10% and to 5% while unplugged. `DT_NO_WATCH=1` in
   `~/.dtprofile` turns them off.
+- **Open Recent**: the Text Editor's File menu lists the last ten files
+  you opened (kept in `~/.dt/dtpad-recent`, readable only by you; files
+  in temporary folders are left out).
 
 ## Starting up
 

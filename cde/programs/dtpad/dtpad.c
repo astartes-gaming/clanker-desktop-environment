@@ -519,6 +519,24 @@ CreateFileMenu(
     free(mnemonic);
     XmStringFree(tmpStr);
 
+    /* -----> create "Open Recent" cascade (filled when it opens) */
+    {
+	Widget recent_pane = XmCreatePulldownMenu (file_pane, "recentMenu",
+						   NULL, 0);
+
+	tmpStr = XmStringCreateLocalized("Open Recent");
+	ac = 0;
+	XtSetArg(al[ac], XmNlabelString, tmpStr); ac++;
+	XtSetArg(al[ac], XmNmnemonic, 'R'); ac++;
+	XtSetArg(al[ac], XmNsubMenuId, recent_pane); ac++;
+	WidgList[count++] = XmCreateCascadeButtonGadget (file_pane,
+							 "openRecent", al, ac);
+	XtAddCallback (WidgList[count-1], XmNcascadingCallback,
+		       RecentCascadingCB, (XtPointer) pPad);
+	XmStringFree(tmpStr);
+	RecentCascadingCB (WidgList[count-1], (XtPointer) pPad, NULL);
+    }
+
     /* -----> create "Include..." push button */
     mnemonic = strdup(((char *)GETMESSAGE(11, 21, "I")));
     tmpStr = XmStringCreateLocalized(((char *)GETMESSAGE(11, 22, "Include...")));
