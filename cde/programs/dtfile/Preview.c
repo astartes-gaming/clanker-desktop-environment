@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <time.h>
+#include <pwd.h>
 
 #include <Xm/Xm.h>
 #include <Xm/IconFileP.h>     /* XmeFlushIconFileCache */
@@ -105,20 +106,50 @@ RememberFailure(const char *path)
       failed[n_failed++] = XtNewString(path);
 }
 
+/* Clanker: the cache lives in the user's own folders only.  Without
+   HOME, the password database's home (never a shared /tmp folder,
+   where another user could own the cache and plant links). */
+static const char *
+HomeDir(void)
+{
+   const char *home = getenv("HOME");
+   struct passwd *pw;
+
+   if (home && *home == '/')
+      return home;
+   if ((pw = getpwuid(getuid())) != NULL && pw->pw_dir &&
+       *pw->pw_dir == '/')
+      return pw->pw_dir;
+   return NULL;
+}
+
+/* "<cache>/dtfile/<leaf>", or NULL without a home folder. */
+static Boolean
+CachePath(char *dir, size_t len, const char *leaf)
+{
+   const char *xdg = getenv("XDG_CACHE_HOME");
+   const char *home;
+
+   if (xdg && *xdg == '/')
+      return snprintf(dir, len, "%s/dtfile/%s", xdg, leaf) < (int) len;
+   if ((home = HomeDir()) == NULL)
+      return False;
+   return snprintf(dir, len, "%s/.cache/dtfile/%s", home, leaf) < (int) len;
+}
+
 static char *
 CacheDir(void)
 {
    static char dir[1024];
-   const char *xdg = getenv("XDG_CACHE_HOME");
-   const char *home = getenv("HOME");
+   static Boolean tried;
 
-   if (dir[0])
-      return dir;
-   if (xdg && *xdg)
-      snprintf(dir, sizeof(dir), "%s/dtfile/thumbs", xdg);
-   else
-      snprintf(dir, sizeof(dir), "%s/.cache/dtfile/thumbs", home ? home : "/tmp");
-   return dir;
+   if (!tried)
+   {
+      tried = True;
+      if (!CachePath(dir, sizeof(dir), "thumbs"))
+         dir[0] = '\0';
+   }
+   return dir[0] ? dir : NULL;
 }
 
 static void
@@ -133,6 +164,35 @@ MakeDirs(char *path)
          *p = '/';
       }
    mkdir(path, 0700);
+}
+
+/* Clanker: create dir if needed and use it only when it is a real
+   folder of ours that nobody else can write to (temporary files in it
+   have predictable names).  The answer is remembered per folder. */
+static Boolean
+PrivateDir(const char *dir)
+{
+   static char okDir[2][1024];
+   struct stat st;
+   char d[1024];
+   int i;
+
+   for (i = 0; i < 2; i++)
+      if (okDir[i][0] && strcmp(okDir[i], dir) == 0)
+         return True;
+   if (snprintf(d, sizeof(d), "%s", dir) >= (int) sizeof(d))
+      return False;
+   MakeDirs(d);
+   if (lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode) ||
+       st.st_uid != geteuid() || (st.st_mode & (S_IWGRP | S_IWOTH)))
+      return False;
+   for (i = 0; i < 2; i++)
+      if (!okDir[i][0])
+      {
+         snprintf(okDir[i], sizeof(okDir[i]), "%s", dir);
+         break;
+      }
+   return True;
 }
 
 /* 64-bit FNV-1a */
@@ -450,15 +510,11 @@ PreviewOf(Widget w, const char *path, int max_w, int max_h, Pixel background)
    h = Hash(key, 0);
 
    dir = CacheDir();
+   if (dir == NULL || !PrivateDir(dir))
+      return NULL;
    snprintf(out, sizeof(out), "%s/%016llx-%dx%d.pm", dir, h, max_w, max_h);
    if (access(out, R_OK) == 0)
       return Intern(out);
-
-   {
-      char d[1024];
-      snprintf(d, sizeof(d), "%s", dir);
-      MakeDirs(d);
-   }
    if (!Shrink(w, path, out, max_w, max_h, background))
    {
       RememberFailure(path);
@@ -781,13 +837,9 @@ ScaledIconFile(const char *path, int k)
    snprintf(key, sizeof(key), "%s|%ld|%ld|x%d", path, (long) st.st_size,
             (long) st.st_mtime, k);
    {
-      const char *home = getenv("HOME");
-      const char *xdg = getenv("XDG_CACHE_HOME");
       char dir[1024];
-      if (xdg && *xdg)
-         snprintf(dir, sizeof(dir), "%s/dtfile/icons", xdg);
-      else
-         snprintf(dir, sizeof(dir), "%s/.cache/dtfile/icons", home ? home : "/tmp");
+      if (!CachePath(dir, sizeof(dir), "icons") || !PrivateDir(dir))
+         return NULL;
       snprintf(out, sizeof(out), "%s/%016llx.pm", dir, Hash(key, 0));
       if (access(out, R_OK) == 0)
          return XtNewString(out);
