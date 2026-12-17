@@ -48,6 +48,7 @@ extern void ComputeGadgetRectangles (ClientData *pcd);
 extern void GetSystemMenuPosition (ClientData *pcd, int *px, int *py, unsigned int height, Context context);
 extern void ShowActiveClientFrame (ClientData *pcd);
 extern void ShowInactiveClientFrame (ClientData *pcd);
+extern void RecolorDecorations (void);
 extern void RegenerateClientFrame (ClientData *pcd);
 extern void BevelSystemButton (RList *prTop, RList *prBot, int x, int y, unsigned int width, unsigned int height);
 extern void BevelMinimizeButton (RList *prTop, RList *prBot, int x, int y, unsigned int height);
