@@ -581,6 +581,24 @@ that folder is missing, it is copied from MaXX's template the first
 time. CDE does not run MaXX's own first-login script, since that one
 also moves your `.Xdefaults`, `.xinitrc` and other files aside.
 
+## Printing
+
+The Print Manager (the printer on the Front Panel) and the desktop's
+**Print** action use CUPS:
+
+- **Network printers that need no driver** (IPP Everywhere, AirPrint,
+  Mopria; most printers sold since about 2015) appear on their own,
+  next to the printers you set up. CUPS 2.2 or later finds them on the
+  network, and the first job sent to one sets it up.
+- **Default printer**: `LPDEST`, then `PRINTER`, then the CUPS default
+  (`lpoptions -d NAME` sets yours).
+- **Start/Stop** in the Print Manager use `cupsaccept`, `cupsreject`,
+  `cupsenable` and `cupsdisable`, or the old `accept`/`enable` names on
+  older systems. CUPS may ask for an administrator password or require
+  the `lpadmin` group.
+
+On systems without CUPS 2.2 only printers you set up are listed.
+
 ## Laptops
 
 - **Touchpad**: Settings > Mouse > *Touchpad*: tap to click, natural

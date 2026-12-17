@@ -1324,6 +1324,8 @@ void DtApp::UpdateQueues()
 
    BaseUI *lpdest = NULL;
    char *LPDEST = getenv("LPDEST");
+   if (!LPDEST || !*LPDEST)
+      LPDEST = getenv("PRINTER");	// CUPS and BSD lpr use PRINTER
    if (app_mode == SINGLE_PRINTER)
     {
       int found = -1, j;

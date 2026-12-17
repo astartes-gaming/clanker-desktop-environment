@@ -178,6 +178,11 @@ SetPreEnvironment()
     then
         printer_name=$LPDEST
         printer_name_flag=1
+    elif (( ${#PRINTER} ))
+    then
+        HASH CUPS and BSD lpr use PRINTER
+        printer_name=$PRINTER
+        printer_name_flag=1
     fi
 
     if (( ${#DTPRINTCWD} ))
@@ -457,6 +462,26 @@ CheckValidFile()
 }
 
 XCOMM #################################################################
+XCOMM ##  IsDriverlessPrinter()
+XCOMM ##
+XCOMM ##         True if CUPS (2.2 or later) lists $1 with "lpstat -e":
+XCOMM ##         a network printer it found by itself.  Systems without
+XCOMM ##         "lpstat -e" print nothing, so this is false there.
+XCOMM #################################################################
+IsDriverlessPrinter()
+{
+    typeset found
+    found="$(LANG=C lpstat -e 2>/dev/null | while read dest rest
+        do
+            if [[ "$dest" = "$1" ]]
+            then
+                echo yes
+            fi
+        done)"
+    [[ -n "$found" ]]
+}
+
+XCOMM #################################################################
 XCOMM ##  CheckValidPrinter()
 XCOMM ##
 XCOMM ##         Ensure that the supplied printer name references a printer
@@ -487,7 +512,16 @@ CheckValidPrinter()
 
     tmpfile=$DTLPDIR/$printer_name$$
     LANG=C lpstat -p"$printer_name" > "$tmpfile" 2>&1
-    if [[ $? != "$SUCCESS" ]]
+    lpstat_rc=$?
+    if [[ $lpstat_rc != "$SUCCESS" ]] && IsDriverlessPrinter "$printer_name"
+    then
+        HASH a network printer CUPS found on its own (IPP Everywhere,
+        HASH AirPrint): it has no queue until the first job, which
+        HASH CUPS creates, so there is nothing more to check
+        rm -f "$tmpfile"
+        failure_flag=$SUCCESS
+        return $failure_flag
+    elif [[ $lpstat_rc != "$SUCCESS" ]]
     then
         HASH printer does not exist
         failure_flag=$PRINTER_DOES_NOT_EXIST
