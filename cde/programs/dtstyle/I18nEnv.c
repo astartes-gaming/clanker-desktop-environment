@@ -405,8 +405,17 @@ GetImsList(
 	return ErrNoDtimsstart;
     }
     
-    sprintf(pipe_command, CDE_INSTALLATION_TOP "/bin/dtimsstart -listname -hostname %s",
-	    hostname);
+    /* Clanker: the host name comes from the user's input-method file and
+       goes to a shell; accept only host-name characters, and make sure it
+       fits. */
+    if (hostname == NULL || *hostname == '\0' || *hostname == '-' ||
+        strspn(hostname, "abcdefghijklmnopqrstuvwxyz"
+                         "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_:")
+            != strlen(hostname) ||
+        snprintf(pipe_command, sizeof(pipe_command),
+                 CDE_INSTALLATION_TOP "/bin/dtimsstart -listname -hostname %s",
+                 hostname) >= (int) sizeof(pipe_command))
+        return ErrUnknownHost;
 
     if (fp = popen(pipe_command, "r")) {
 
