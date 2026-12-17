@@ -318,10 +318,18 @@ static void InsertUnmappedArgumentString(
                         int * bufSizePtr,
                         ObjectData *object,
                         Boolean addLeadingSpace ) ;
+static char * ShellQuoteTail(
+                        char * buf,
+                        int * bufSize,
+                        int start) ;
 static char * GrowMsgBuffer( 
                         char * buffer,
                         int *size,
                         int count) ;
+static char * ShellQuoteTail(
+                        char * buf,
+                        int * bufSize,
+                        int start) ;
 static void CmdInvSuccessfulRequest( 
                         char *message,
                         void *data2) ;
@@ -3323,6 +3331,9 @@ _DtCompileMessagePiece(
                      if (IS_FILE_OBJ(request->objects[j].mask) &&
                          request->objects[j].u.file.origFilename)
                      {
+                        int start = (compiledMsg ? strlen(compiledMsg) : 0)
+                                    + (firstParmUsed ? 1 : 0);
+
                         if (!InsertArgumentString(w, &compiledMsg, 
                                       &compiledMsgSize, 
                                       request, request->objects+j,
@@ -3332,6 +3343,9 @@ _DtCompileMessagePiece(
 			   XtFree(compiledMsg);
                            return(False);
                         }
+                        if (processingMask & _DTAct_SHELL)
+                           compiledMsg = ShellQuoteTail(compiledMsg,
+                                             &compiledMsgSize, start);
                         firstParmUsed = True;
                      }
                      /* 
@@ -3354,6 +3368,8 @@ _DtCompileMessagePiece(
                if (IS_FILE_OBJ(request->objects[segment->argNum-1].mask) &&
                    request->objects[segment->argNum-1].u.file.origFilename)
                {
+                   int start = compiledMsg ? strlen(compiledMsg) : 0;
+
                     /* Replace only with the specified argument */
                    (*paramUsed)[segment->argNum-1] = True;
                    /*
@@ -3375,6 +3391,9 @@ _DtCompileMessagePiece(
 		     XtFree(compiledMsg);
                      return(False);
                   }
+                  if (processingMask & _DTAct_SHELL)
+                     compiledMsg = ShellQuoteTail(compiledMsg,
+                                       &compiledMsgSize, start);
                }
 	     /* 
 	      * RWV: 
@@ -3622,6 +3641,168 @@ InsertUnmappedArgumentString(
  * large enough, then the buffer will be grown.  The buffer MUST BE
  * NULL terminated.
  */
+
+/*
+ * A file name substituted into a COMMAND action's EXEC_STRING is split
+ * into words with shell quoting rules, and many actions hand it to a real
+ * shell (sh -c '... "%(File)Arg_1%" ...'), where a name such as
+ * x"$(cmd)" would run cmd.  Quote the text appended to buf since
+ * "start" so that the shell sees exactly the name, whatever quoting the
+ * action author wrapped around %Arg_n%:
+ *
+ *   %Arg_1%             unsafe characters get a backslash
+ *   "%Arg_1%"           " $ ` \ get a backslash
+ *   '%Arg_1%'           ' becomes '\''
+ *   sh -c '... "%Arg_1%" ...'  (a single-quoted string right after -c is
+ *                       run by an inner shell): escaped for the inner
+ *                       shell, then for the outer one
+ *
+ * Names that need no quoting come out unchanged.  (Not handled: an
+ * argument inside back-quotes that are themselves inside double quotes;
+ * no action in the shipped databases does that.)
+ */
+#define SQ_NONE 0
+#define SQ_SINGLE 1
+#define SQ_DOUBLE 2
+
+static int
+ShellSafeChar(int c)
+{
+   return ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '/' || c == '.' || c == '_' ||
+           c == '-' || c == '+' || c == ',' || c == ':' || c == '@' ||
+           c == '%' || c == '=' || (c & 0x80));
+}
+
+/* Escape c for a shell in quoting state "state" into out (>= 5 bytes). */
+static int
+ShellEscapeChar(int c, int state, char *out)
+{
+   int n = 0;
+
+   if (state == SQ_DOUBLE)
+   {
+      if (c == '"' || c == '$' || c == '`' || c == '\\')
+         out[n++] = '\\';
+      out[n++] = (char)c;
+   }
+   else if (state == SQ_SINGLE)
+   {
+      if (c == '\'')
+      {
+         out[n++] = '\''; out[n++] = '\\'; out[n++] = '\''; out[n++] = '\'';
+      }
+      else
+         out[n++] = (char)c;
+   }
+   else if (c == '\n')
+   {
+      out[n++] = '\''; out[n++] = '\n'; out[n++] = '\'';
+   }
+   else
+   {
+      if (!ShellSafeChar(c))
+         out[n++] = '\\';
+      out[n++] = (char)c;
+   }
+   return n;
+}
+
+static char *
+ShellQuoteTail(
+        char * buf,
+        int * bufSize,
+        int start )
+{
+   int outer = SQ_NONE, inner = SQ_NONE, script = 0;
+   int i, j, k, len, n, m, t;
+   char *tail, *esc, one[8], two[40];
+
+   if (!buf || start < 0 || start >= (int)strlen(buf))
+      return buf;
+
+   /* Quoting state at "start": the outer shell's, and inside a single-
+    * quoted string, that of the shell it is probably handed to
+    * (sh -c '...'). */
+   for (i = 0; i < start; i++)
+   {
+      char c = buf[i];
+
+      if (outer == SQ_NONE)
+      {
+         if (c == '\\' && i + 1 < start) i++;
+         else if (c == '\'')
+         {
+            /* A quoted script for "sh -c '...'": an inner shell reads it. */
+            int b = i;
+
+            while (b > 0 && (buf[b - 1] == ' ' || buf[b - 1] == '\t'))
+               b--;
+            script = (b >= 2 && buf[b - 2] == '-' && buf[b - 1] == 'c' &&
+                      (b == 2 || buf[b - 3] == ' ' || buf[b - 3] == '\t'));
+            outer = SQ_SINGLE;
+            inner = SQ_NONE;
+         }
+         else if (c == '"') outer = SQ_DOUBLE;
+      }
+      else if (outer == SQ_DOUBLE)
+      {
+         if (c == '\\' && i + 1 < start) i++;
+         else if (c == '"') outer = SQ_NONE;
+      }
+      else	/* SQ_SINGLE: track the inner shell's quoting */
+      {
+         if (c == '\'') outer = SQ_NONE;
+         else if (!script)
+            ;
+         else if (inner == SQ_DOUBLE)
+         {
+            if (c == '\\' && i + 1 < start && buf[i + 1] != '\'') i++;
+            else if (c == '"') inner = SQ_NONE;
+         }
+         else if (c == '"') inner = SQ_DOUBLE;
+      }
+   }
+
+   tail = XtNewString(buf + start);
+   len = strlen(tail);
+   /* Worst case: a byte -> 3 inner bytes -> each one '\'' (4 bytes). */
+   esc = XtMalloc((Cardinal)(len * 12 + 1));
+   n = 0;
+   for (i = 0; i < len; i++)
+   {
+      int c = (unsigned char)tail[i];
+
+      if (outer == SQ_SINGLE && !script)
+      {
+         m = ShellEscapeChar(c, SQ_SINGLE, one);
+         for (k = 0; k < m; k++)
+            esc[n++] = one[k];
+      }
+      else if (outer == SQ_SINGLE)
+      {
+         m = ShellEscapeChar(c, inner == SQ_DOUBLE ? SQ_DOUBLE : SQ_NONE, one);
+         for (j = 0, t = 0; j < m; j++)
+            t += ShellEscapeChar((unsigned char)one[j], SQ_SINGLE, two + t);
+         for (k = 0; k < t; k++)
+            esc[n++] = two[k];
+      }
+      else
+      {
+         m = ShellEscapeChar(c, outer, one);
+         for (k = 0; k < m; k++)
+            esc[n++] = one[k];
+      }
+   }
+   esc[n] = '\0';
+
+   buf[start] = '\0';
+   buf = GrowMsgBuffer(buf, bufSize, n);
+   strcat(buf, esc);
+   XtFree(esc);
+   XtFree(tail);
+   return buf;
+}
 
 static String 
 GrowMsgBuffer(
@@ -4761,7 +4942,7 @@ ResolveCommandInvokerMessagePieces(
    SetExecHost(request);
 
    if ((_DtCompileMessagePiece(w, request, relPathHost, relPathDir,
-                           &(cmd->execString), False, 0, &paramUsed,
+                           &(cmd->execString), False, _DTAct_SHELL, &paramUsed,
 			   &promptDataIndex) == False) ||
        (_DtCompileMessagePiece(w, request, relPathHost, relPathDir,
                            &(cmd->termOpts), False, 0, &paramUsed,
