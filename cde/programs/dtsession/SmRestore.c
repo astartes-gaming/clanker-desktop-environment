@@ -3141,6 +3141,46 @@ FillHintBuf(
 }
 				      
 
+/*
+ * Clanker: make *buf (allocated size *maxSize, holding actSize bytes)
+ * hold at least actSize + extra + 1 bytes.  The callers used to grow
+ * by one fixed 5000-byte step whatever the command's length (and
+ * FillRemoteBuf did not check on first use), so one long saved command
+ * overflowed the heap.  On failure the old buffer is left as it was.
+ */
+static int
+GrowCmdBuf(
+        unsigned char **buf,
+        unsigned int *maxSize,
+        unsigned int actSize,
+        size_t extra)
+{
+    size_t need = (size_t) actSize + extra + 1;
+    size_t size = *maxSize ? *maxSize : 5000;
+    unsigned char *p;
+
+    if (*maxSize != 0 && need <= *maxSize)
+	return(0);
+    while (size < need)
+    {
+	if (size > ((size_t) -1) / 4)
+	    return(-1);
+	size *= 2;
+    }
+    if (size > (unsigned int) -1)
+	return(-1);
+    if (*maxSize == 0)
+	p = (unsigned char *) SM_MALLOC(size);
+    else
+	p = (unsigned char *) SM_REALLOC((char *) *buf, size);
+    if (p == NULL)
+	return(-1);
+    *buf = p;
+    *maxSize = (unsigned int) size;
+    return(0);
+}
+
+
 
 /*************************************<->*************************************
  *
@@ -3183,7 +3223,6 @@ FillCmdBuf(
         unsigned int screen,
         unsigned int *numCmd )
 {
-    static int cmdBufSize = 5000;
     
     /*
      * If the screen that this command was meant for is not in the current
@@ -3200,32 +3239,13 @@ FillCmdBuf(
      * new information.
      */
     if(maxSize[screen] == 0)
+	actSize[screen] = 0;
+    /* the command and its newline */
+    if(GrowCmdBuf(&cmdBuf[screen], &maxSize[screen], actSize[screen],
+		  strlen((char *)newCmd) + 1) != 0)
     {
-	cmdBuf[screen] = (unsigned char *) SM_MALLOC(cmdBufSize * sizeof(char));
-	if(cmdBuf[screen] == NULL)
-	{
-	    actSize[screen] = 0;
-	    PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-	    return(-1);
-	}
-	maxSize[screen] = cmdBufSize * sizeof(char);
-    }
-    else
-    {
-	if((actSize[screen] + strlen((char *)newCmd)) >= maxSize[screen])
-	{
-	    cmdBuf[screen] = (unsigned char *) SM_REALLOC((char *)cmdBuf[screen],
-							maxSize[screen] +
-							(cmdBufSize *
-							sizeof(char)));
-	    if(cmdBuf[screen] == NULL)
-	    {
-		actSize[screen] = 0;
-		PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-		return(-1);
-	    }
-	    maxSize[screen] = maxSize[screen] + (cmdBufSize * sizeof(char));
-	}
+	PrintErrnoError(DtError, smNLS.cantMallocErrorString);
+	return(-1);
     }
 
     if(actSize[screen] == 0)
@@ -3293,7 +3313,6 @@ FillRemoteBuf(
         unsigned int screen )
 {
     unsigned char *string;
-    static int remoteBufSize = 5000;
     
     /*
      * If the screen that this command was meant for is not in the current
@@ -3310,36 +3329,17 @@ FillRemoteBuf(
      * new information.
      */
     if(maxSize[screen] == 0)
+	actSize[screen] = 0;
+    /*
+     * newline, host, space, the command's words each with a space added
+     * (at most twice its length), the quotes, and room for the display.
+     */
+    if(GrowCmdBuf(&remoteBuf[screen], &maxSize[screen], actSize[screen],
+		  strlen((char *)hostName) + strlen((char *)displayName) +
+		  2 * strlen((char *)newCmd) + 16) != 0)
     {
-	remoteBuf[screen] = (unsigned char *)
-	    SM_MALLOC(remoteBufSize * sizeof(char));
-	if(remoteBuf[screen] == NULL)
-	{
-	    actSize[screen] = 0;
-	    PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-	    return(-1);
-	}
-	maxSize[screen] = remoteBufSize * sizeof(char);
-    }
-    else
-    {
-	if((actSize[screen] + strlen((char *)newCmd) +
-	    strlen((char *)hostName) +
-	    strlen((char *)displayName) +
-	    strlen("-display ") + 5) >= maxSize[screen])
-	{
-	    remoteBuf[screen] = (unsigned char *)
-		SM_REALLOC((char *)remoteBuf[screen],
-			   maxSize[screen] +
-			   (remoteBufSize * sizeof(char)));
-	    if(remoteBuf[screen] == NULL)
-	    {
-		actSize[screen] = 0;
-		PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-		return(-1);
-	    }
-	    maxSize[screen] = maxSize[screen] + (remoteBufSize * sizeof(char));
-	}
+	PrintErrnoError(DtError, smNLS.cantMallocErrorString);
+	return(-1);
     }
 
     if(actSize[screen] == 0)
