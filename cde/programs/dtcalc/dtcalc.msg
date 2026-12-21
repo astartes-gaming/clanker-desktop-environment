@@ -1124,9 +1124,88 @@ $
 
 $set 6
 $ Clanker: the Units calculator mode (units.c).
-$ 1 is its window title.
+$ 1 is its window title; 2-8 label the window; 10-17 are the
+$ categories; 20 and up are the units, with their symbols in brackets.
 1 Units
-2 This calculator mode is not ready yet.
+2 Category:
+3 Value:
+4 From:
+5 To:
+6 Result:
+7 Swap
+8 Close
+10 Length
+11 Mass
+12 Volume
+13 Area
+14 Speed
+15 Temperature
+16 Data
+17 Time
+20 Millimeter (mm)
+21 Centimeter (cm)
+22 Meter (m)
+23 Kilometer (km)
+24 Inch (in)
+25 Foot (ft)
+26 Yard (yd)
+27 Mile (mi)
+28 Nautical mile (nmi)
+30 Milligram (mg)
+31 Gram (g)
+32 Kilogram (kg)
+33 Tonne (t)
+34 Ounce (oz)
+35 Pound (lb)
+36 Stone (st)
+37 US ton
+40 Milliliter (ml)
+41 Liter (l)
+42 Cubic meter (m3)
+43 US teaspoon (tsp)
+44 US tablespoon (tbsp)
+45 US fluid ounce (fl oz)
+46 US cup
+47 US pint (pt)
+48 US quart (qt)
+49 US gallon (gal)
+50 Imperial pint
+51 Imperial gallon
+52 Cubic foot (ft3)
+55 Square centimeter (cm2)
+56 Square meter (m2)
+57 Hectare (ha)
+58 Square kilometer (km2)
+59 Square inch (in2)
+60 Square foot (ft2)
+61 Square yard (yd2)
+62 Acre (ac)
+63 Square mile (mi2)
+65 Meters per second (m/s)
+66 Kilometers per hour (km/h)
+67 Miles per hour (mph)
+68 Knot (kn)
+69 Feet per second (ft/s)
+70 Celsius (C)
+71 Fahrenheit (F)
+72 Kelvin (K)
+75 Bit (bit)
+76 Byte (B)
+77 Kilobyte (kB)
+78 Megabyte (MB)
+79 Gigabyte (GB)
+80 Terabyte (TB)
+81 Kibibyte (KiB)
+82 Mebibyte (MiB)
+83 Gibibyte (GiB)
+84 Tebibyte (TiB)
+85 Millisecond (ms)
+86 Second (s)
+87 Minute (min)
+88 Hour (h)
+89 Day (d)
+90 Week (wk)
+91 Year (365.25 d)
 $ (Units: add new messages above this line.)
 $
 $
