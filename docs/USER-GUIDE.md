@@ -532,6 +532,12 @@ have something installed:
 For mail, calendar and calculator the first one installed is used (the
 "Xfce" column also covers the GNOME and MATE ones).
 
+CDE's own Calculator has three modes: **Scientific**, **Financial**
+(loans, interest, present and future value, depreciation) and
+**Developer** (hexadecimal, octal and binary; And, Or, Xor, Not and bit
+shifts). Switch with the Mode list above the keys, or right-click the
+keys and choose the mode. `dtcalc -mode developer` starts in it.
+
 The Xfce applications use your CDE palette and follow palette changes
 live; Konsole gets the CDE color scheme. When the chosen application is
 not installed, CDE's own opens instead, so nothing breaks. Install them

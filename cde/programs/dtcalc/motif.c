@@ -234,6 +234,7 @@ static void ProcessMotifSelection(Widget);
 static void create_menu_bar(Widget parent);
 static void init_colors(void);
 static void create_popup(Widget parent);
+static void popupModeCB(Widget, XtPointer, XtPointer);
 
 static char translations_return[] = "<Key>Return:ManagerGadgetSelect()";
 static Boolean NoDisplay=False;
@@ -904,7 +905,7 @@ dtcalc_kpanel_create(Widget owner)
 
     val = (v->curwin << 16) +
              menu_entries[cmenus[(int) M_MODE].mindex + 2].val ;
-    label_string = XmStringCreateLocalized ( GETMESSAGE(2, 10, "Logical") );
+    label_string = XmStringCreateLocalized ( GETMESSAGE(2, 10, "Developer") );
     XtSetArg(args[2], XmNlabelString, label_string);
     XtSetArg(args[3], XmNuserData, val);
     modeArry[1] = XmCreatePushButtonGadget(modePulldown, "logic", args, 4);
@@ -3270,6 +3271,17 @@ modelineValueChanged(Widget widget, XtPointer client_data, XtPointer call_data)
      handle_menu_selection(59, choice) ;
 }
 
+/* Clanker: a mode chosen from the popup menu acts as the same choice in
+ * the Mode list (which also updates the list's shown value). */
+static void
+popupModeCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+  int k = (int) (XtArgVal) client_data;
+
+  if (k >= 0 && k < 3 && modeArry[k] != NULL)
+    modelineValueChanged(modeArry[k], (XtPointer) M_MODE, call_data);
+}
+
 static void
 create_menu_bar(Widget parent)
 {
@@ -3627,7 +3639,8 @@ read_resources(void)    /* Read all possible resources from the database. */
      v->modetype = (enum base_type) 2 ;
   else if(strcmp(application_args.mode, "financial") == 0)
      v->modetype = (enum base_type) 0 ;
-  else if(strcmp(application_args.mode, "logical") == 0)
+  else if(strcmp(application_args.mode, "logical") == 0 ||
+          strcmp(application_args.mode, "developer") == 0)
      v->modetype = (enum base_type) 1 ;
   else
   {
@@ -3817,6 +3830,30 @@ create_popup(Widget parent)
 					  NULL);
   XtAddCallback(X->enterConst, XmNactivateCallback,(XtCallbackProc)new_cf_value,
                                                       (XtPointer)(int)M_CON);
+
+  XtCreateManagedWidget("separator", xmSeparatorWidgetClass,
+                                                  X->popupMenu, NULL, 0) ;
+
+/* Clanker: the calculator modes, as in the Mode list. */
+  {
+    static const char *names[3] = { "popupFin", "popupDev", "popupSci" };
+    const char *labels[3];
+    Widget b;
+    int k;
+
+    labels[0] = GETMESSAGE(2, 9, "Financial");
+    labels[1] = GETMESSAGE(2, 10, "Developer");
+    labels[2] = GETMESSAGE(2, 11, "Scientific");
+    for (k = 0; k < 3; k++)
+    {
+      label = XmStringCreateLocalized((char *) labels[k]);
+      b = XtVaCreateManagedWidget(names[k], xmPushButtonWidgetClass,
+                                  X->popupMenu, XmNlabelString, label, NULL);
+      XmStringFree(label);
+      XtAddCallback(b, XmNactivateCallback, popupModeCB,
+                    (XtPointer) (XtArgVal) k);
+    }
+  }
 
   XtCreateManagedWidget("separator", xmSeparatorWidgetClass,
                                                   X->popupMenu, NULL, 0) ;

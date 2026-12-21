@@ -124,7 +124,7 @@ $ Messages 9 - 11 refer to the three modes the Calculator can operate in.
 $  They are listed in the "Mode" option button.
 $ 
 9 Financial
-10 Logical
+10 Developer
 11 Scientific
 $ 
 $ Message 12 - This is the title to the Calculator.
@@ -495,7 +495,7 @@ $ Messages 198-201 are the modes of operation of the calculator.
 $ 
 198 Basic
 199 Financial
-200 Logical
+200 Developer
 201 Scientific
 $ 
 $ Messages 203-207 are the labels in the Financial Registers dialog.
