@@ -1138,7 +1138,42 @@ $set 7
 $ Clanker: the Everyday calculator mode (everyday.c): percentages,
 $ discounts, tips and tax.  1 is its window title.
 1 Everyday
-2 This calculator mode is not ready yet.
+$ 2 labels the Calculation option menu; 3-7 are its choices.
+2 Calculation:
+3 Percent of
+4 Percent change
+5 Discount
+6 Tip
+7 Tax
+$ 8-9: Percent of (X % of Y).  10 is its result.
+8 Percent (%):
+9 Of:
+10 Result:
+$ 11-12: Percent change.  13 is the signed change.
+11 From:
+12 To:
+13 Change:
+$ 14-15: Discount.  16-17 are its results.
+14 Price:
+15 Discount (%):
+16 Sale price:
+17 You save:
+$ 18-20: Tip.  21-23 are its results.
+18 Bill:
+19 Tip (%):
+20 People:
+21 Tip:
+22 Total:
+23 Per person:
+$ 24-25: Tax.  26-27 pick adding tax or removing tax already included;
+$ 28 is the tax, 22 or 29 the total or net amount.
+24 Amount:
+25 Tax rate (%):
+26 Add tax
+27 Remove included tax
+28 Tax:
+29 Net amount:
+30 Close
 $ (Everyday: add new messages above this line.)
 $
 $
