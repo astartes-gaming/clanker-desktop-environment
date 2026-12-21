@@ -71,6 +71,7 @@
 #include "WmPresence.h"
 #include "WmXSMP.h"
 #include "WmMultiHead.h"
+#include "WmTabs.h"
 
 static void AdjustSlideOutGeometry (ClientData *pCD);
 static void FixSubpanelEmbeddedClientGeometry (ClientData *pCD);
@@ -150,6 +151,7 @@ GetClientInfo (WmScreenData *pSD, Window clientWindow, long manageFlags)
     pCD->pSOR = NULL;
     pCD->wmUnmapCount = 0;
     pCD->snapTiled = False;
+    TabInitClient (pCD);
     pCD->snapZone = 0;
     pCD->snapRestoreWidth = 0;
     pCD->snapRestoreHeight = 0;
@@ -2188,6 +2190,8 @@ ProcessWmWindowTitle (ClientData *pCD, Boolean firstTime)
       if (!firstTime)
       {
 	DrawWindowTitle (pCD, True);
+	if (pCD->tabNext)
+	    TabRedrawGroup (pCD);	/* its label on the other tabs */
       }
     }
     /*

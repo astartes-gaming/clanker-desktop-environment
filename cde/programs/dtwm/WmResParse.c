@@ -97,6 +97,7 @@
 #include "WmFunction.h"
 #include "WmImage.h"
 #include "WmXSMP.h"
+#include "WmTabs.h"
 #include <unistd.h>
 
 # include <errno.h>
@@ -570,6 +571,30 @@ FunctionTableEntry functionTable[] = {
 			0,
 			F_Set_Context,
 			(Boolean (*)(unsigned char **, Boolean (*)(char *, ClientData *, XEvent *), char **)) ParseWmFuncNbrArg},
+    {"f.tab_group",	F_CONTEXT_ICON|F_CONTEXT_ROOT|
+                                 F_SUBCONTEXT_IB_IICON|F_SUBCONTEXT_IB_WICON,
+			CRS_ANY,
+			MWM_FUNC_MOVE,
+			F_Tab_Group,
+			ParseWmFuncNoArg},
+    {"f.tab_next",	F_CONTEXT_ICON|F_CONTEXT_ROOT|
+                                 F_SUBCONTEXT_IB_IICON|F_SUBCONTEXT_IB_WICON,
+			CRS_ANY,
+			MWM_FUNC_MOVE,
+			F_Tab_Next,
+			ParseWmFuncNoArg},
+    {"f.tab_prev",	F_CONTEXT_ICON|F_CONTEXT_ROOT|
+                                 F_SUBCONTEXT_IB_IICON|F_SUBCONTEXT_IB_WICON,
+			CRS_ANY,
+			MWM_FUNC_MOVE,
+			F_Tab_Prev,
+			ParseWmFuncNoArg},
+    {"f.tab_ungroup",	F_CONTEXT_ICON|F_CONTEXT_ROOT|
+                                 F_SUBCONTEXT_IB_IICON|F_SUBCONTEXT_IB_WICON,
+			CRS_ANY,
+			MWM_FUNC_MOVE,
+			F_Tab_Ungroup,
+			ParseWmFuncNoArg},
     {"f.tile_bottom",	F_CONTEXT_ICON|F_CONTEXT_ROOT|
                                  F_SUBCONTEXT_IB_IICON|F_SUBCONTEXT_IB_WICON,
 			CRS_ANY,

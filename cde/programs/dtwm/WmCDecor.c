@@ -59,6 +59,7 @@
 #include "WmWinInfo.h"
 #include "WmIDecor.h"
 #include "WmResource.h"
+#include "WmTabs.h"
 #include <Dt/DtP.h>
 
 
@@ -1291,6 +1292,9 @@ void DrawWindowTitle (ClientData *pcd, Boolean eraseFirst)
 	win = pcd->clientFrameWin;
 	fontList = CLIENT_APPEARANCE(pcd).fontList;
     }
+
+    if (TabDrawTitle (pcd, win, fontList, clientGC, &textBox))
+	return;			/* in a tab group: one tab per window */
 
     if (eraseFirst)
     {

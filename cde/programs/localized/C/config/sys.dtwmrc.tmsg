@@ -143,6 +143,9 @@ $ *--------------------------------------------------------------------------*
     "Maximize"	_x	Alt<Key>F10	f.maximize\n\
     "Lower"	_L	Alt<Key>F3	f.lower\n\
      no-label						f.separator\n\
+    "Group Into Tabs"	_T			f.tab_group\n\
+    "Ungroup Tabs"	_g			f.tab_ungroup\n\
+     no-label						f.separator\n\
     "Occupy Workspace..."	_O			f.workspace_presence\n\
     "Occupy All Workspaces"	_A			f.occupy_all\n\
     "Unoccupy Workspace"	_U			f.remove\n\
@@ -183,6 +186,8 @@ $ *
     Mod4 Ctrl<Key>Right	window			f.tile_top_right\n\
     Mod4 Ctrl Shift<Key>Left	window			f.tile_bottom_left\n\
     Mod4 Ctrl Shift<Key>Right	window			f.tile_bottom_right\n\
+    Mod4<Key>Next		window			f.tab_next\n\
+    Mod4<Key>Prior		window			f.tab_prev\n\
     Mod4<Key>e			root|icon|window	f.exec "dtaction DtfileHome"\n\
     Mod4<Key>r			root|icon|window	f.exec "dtappfind"\n\
     Mod4<Key>t			root|icon|window	f.exec "dtterminal"\n\
@@ -255,6 +260,8 @@ $ *
     Mod4 Ctrl<Key>Right	window			f.tile_top_right\n\
     Mod4 Ctrl Shift<Key>Left	window			f.tile_bottom_left\n\
     Mod4 Ctrl Shift<Key>Right	window			f.tile_bottom_right\n\
+    Mod4<Key>Next		window			f.tab_next\n\
+    Mod4<Key>Prior		window			f.tab_prev\n\
     Mod4<Key>e			root|icon|window	f.exec "dtaction DtfileHome"\n\
     Mod4<Key>r			root|icon|window	f.exec "dtappfind"\n\
     Mod4<Key>t			root|icon|window	f.exec "dtterminal"\n\

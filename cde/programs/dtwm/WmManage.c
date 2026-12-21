@@ -67,6 +67,7 @@
 #include "WmPresence.h"
 #include "WmWrkspace.h"
 #include "WmXSMP.h"
+#include "WmTabs.h"
 
 
 
@@ -780,6 +781,7 @@ ManageWindow (WmScreenData *pSD, Window clientWindow, long manageFlags)
 void UnManageWindow (ClientData *pCD)
 {
     RememberRecord (pCD);	/* where this application's window was */
+    TabForget (pCD);		/* leave its tab group */
 
     if (pCD->pECD)
     {

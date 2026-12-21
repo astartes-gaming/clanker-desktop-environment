@@ -297,6 +297,15 @@ settings are in `~/.dt/search`.
   top or bottom half; **Super+Ctrl+Left/Right** fills the top-left or
   top-right quarter and **Super+Ctrl+Shift+Left/Right** the bottom ones.
   Double-click a title bar to maximize.
+- **Tabs**: several windows can share one frame as tabs, for example
+  terminals or File Manager folders. **Group Into Tabs** in the window
+  menu (Alt+Space) gathers the open windows of the same application on
+  this workspace; dragging a window's title bar onto another window's
+  title bar adds it to that window's tabs. The title bar then shows one
+  tab per window: click a tab, or press **Super+PageDown/PageUp**, to
+  switch. Moving or resizing the group moves them all; closing a window
+  closes only its tab. **Ungroup Tabs** separates them again. Works
+  with any application.
 - **Window positions**: an application's window opens where you last
   closed it (unless it chooses its own place, or another of its windows
   is open). Kept in `~/.dt/dtwm-positions`; `Dtwm*rememberPositions:

@@ -94,6 +94,7 @@
 #include "WmKeyFocus.h"
 #include "WmProtocol.h"
 #include "WmWinInfo.h"
+#include "WmTabs.h"
 
 
 
@@ -1348,8 +1349,9 @@ void CompleteFrameConfig (ClientData *pcd, XEvent *pev)
 		MoveActiveIconText(pcd);
 	    }
 	}
-	else {	/* assume normal window frame */
-	    /* reconfigure the window(s) */
+	else if (!TabDropOn (pcd, moveLastPointerX, moveLastPointerY)) {
+	    /* normal window frame, not dropped on a title bar as a tab:
+	     * reconfigure the window(s) */
 	    ProcessNewConfiguration (pcd, 
 				     moveX,
 				     moveY,
@@ -2294,6 +2296,8 @@ void ProcessNewConfiguration (ClientData *pCD, int x, int y, unsigned int width,
     {
 	CheckIconBoxResize(pCD, changedValues, width, height);
     }
+
+    TabSyncFrom (pCD);		/* the rest of its tab group follows */
 
 } /* END OF FUNCTION ProcessNewConfiguration */
 

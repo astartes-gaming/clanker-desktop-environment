@@ -1669,6 +1669,9 @@ struct _ClientData
     int		snapZone;			/* SNAP_ZONE_* it is tiled to */
     int		snapRestoreWidth;		/* client size before tiling */
     int		snapRestoreHeight;
+    struct _ClientData *tabNext;		/* tab group ring (WmTabs.c), */
+    struct _ClientData *tabPrev;		/* NULL when not in a group */
+    unsigned long	tabSeq;			/* order of the tabs */
     int		oldMaxHeight;			/* for good HPterm behavior */
     int		widthInc;			/* WM_NORMAL_HINTS field */
     int		heightInc;			/* WM_NORMAL_HINTS field */

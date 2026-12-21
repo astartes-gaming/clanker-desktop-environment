@@ -62,6 +62,7 @@
 #include "WmWinList.h"
 #include "WmWinState.h"
 #include "WmWrkspace.h"
+#include "WmTabs.h"
 
 
 /*
@@ -1490,6 +1491,8 @@ void HandleCButtonRelease (ClientData *pCD, XButtonEvent *buttonEvent)
      * and process the event accordingly.
      */
 
+    Boolean titleClick = wmGD.preMove;	/* pressed on the title, not moved */
+
     IdentifyEventContext (buttonEvent, pCD, &context, &partContext);
     subContext = (1L << partContext);
 
@@ -1515,6 +1518,15 @@ void HandleCButtonRelease (ClientData *pCD, XButtonEvent *buttonEvent)
     /* clear preMove state */
     wmGD.preMove = False;
 
+    /* a click on another window's tab in a tabbed title bar shows it */
+    if (titleClick && pCD && pCD->tabNext &&
+	buttonEvent->button == Button1 && (context & F_CONTEXT_WINDOW) &&
+	partContext == FRAME_TITLE)
+    {
+	(void) TabTitleClick (pCD, buttonEvent->x_root -
+		((pCD->maxConfig ? pCD->maxX : pCD->clientX) -
+		 pCD->clientOffset.x));
+    }
 
 } /* END OF FUNCTION HandleCButtonRelease */
 
