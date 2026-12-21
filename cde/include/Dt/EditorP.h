@@ -231,7 +231,8 @@ typedef struct _DtEditorEditStuff
     			scrollLeft,
     			scrollTop,
     			scrollVertical,
-    			wordWrap;
+    			wordWrap,
+    			autoIndent;
     Pixel		background,
 			foreground;
     int			fontWidth,  /* widest font, used for formatting */
@@ -486,6 +487,7 @@ typedef struct _DtEditorRec
 #define M_fontHeight(m)		(m -> editor.editStuff.fontHeight)
 #define M_maxLength(m) 		(m -> editor.editStuff.maxLength)
 #define M_overstrikeMode(m)	(m -> editor.editStuff.overstrikeMode)
+#define M_autoIndent(m)		(m -> editor.editStuff.autoIndent)
 #define M_rows(m) 		(m -> editor.editStuff.rows)
 #define M_scrollHorizontal(m)	(m -> editor.editStuff.scrollHorizontal)
 #define M_scrollLeftSide(m)	(m -> editor.editStuff.scrollLeft)

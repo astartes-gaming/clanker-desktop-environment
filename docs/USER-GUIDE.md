@@ -100,6 +100,10 @@ see the [README](../README.md).
 - **Open Recent**: the Text Editor's File menu lists the last ten files
   you opened (kept in `~/.dt/dtpad-recent`, readable only by you; files
   in temporary folders are left out).
+- **Auto Indent**: in the Text Editor, Return starts the new line at
+  the indent of the one above. Turn it off in the Options menu (for
+  prose, or when pasting); `Dtpad*autoIndent: False` makes off the
+  default. Ctrl+G goes to a line number.
 
 ## Starting up
 

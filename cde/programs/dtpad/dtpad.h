@@ -128,6 +128,7 @@ typedef struct {
       Boolean	statusLine;
       Boolean	wordWrap;
       Boolean	overstrike;
+      Boolean	autoIndent;
       Boolean	saveOnClose;
       Boolean	missingFileWarning;
       Boolean	readOnlyWarning;
@@ -262,6 +263,7 @@ typedef struct {
 typedef struct {
     Widget overstrikeBtn,
 	   wordWrapBtn,
+	   autoIndentBtn,
 	   statusLineBtn,
 	   helpBtn,
 	   optionsBtn;
@@ -712,6 +714,10 @@ extern void OverstrikeCB(
         caddr_t call_data);
 
 extern void WordWrapCB(
+        Widget w,
+        caddr_t client_data,
+        caddr_t call_data);
+extern void AutoIndentCB(
         Widget w,
         caddr_t client_data,
         caddr_t call_data);

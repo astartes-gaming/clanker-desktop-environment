@@ -90,6 +90,26 @@ OverstrikeCB(
  *	  NOTE:	The default word wrap state for the entire (pPad) edit
  *		session is also reset.
  ************************************************************************/
+/************************************************************************
+ * AutoIndentCB - start each new line at the indent of the line above.
+ ************************************************************************/
+/* ARGSUSED */
+void
+AutoIndentCB(
+        Widget w,
+        caddr_t client_data,
+        caddr_t call_data)
+{
+    Arg al[1];
+    Editor *pPad = (Editor *)client_data;
+    XmToggleButtonCallbackStruct *cb = (XmToggleButtonCallbackStruct *)
+				       call_data;
+
+    XtSetArg(al[0], DtNautoIndent, (Boolean) cb->set);
+    XtSetValues(pPad->editor, al, 1);
+    pPad->xrdb.autoIndent = (Boolean) cb->set;	/* edit session default */
+}
+
 /* ARGSUSED */
 void
 WordWrapCB(

@@ -227,6 +227,12 @@ extern "C" {
 #ifndef DtCMisspelledListLabel 
 #define DtCMisspelledListLabel       	"MisspelledListLabel"
 #endif
+#ifndef DtNautoIndent
+#define DtNautoIndent			"autoIndent"
+#endif
+#ifndef DtCAutoIndent
+#define DtCAutoIndent			"AutoIndent"
+#endif
 #ifndef DtNoverstrike 
 #define DtNoverstrike			"overstrike"
 #endif

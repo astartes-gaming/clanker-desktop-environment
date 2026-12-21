@@ -598,6 +598,11 @@ $ mnemonic and label for the "Wrap To Fit" toggle button
 111 W
 112 Wrap To Fit
 
+$ mnemonic and label for the "Auto Indent" toggle button (when on, Return
+$ starts the new line at the indent of the line above)
+114 A
+115 Auto Indent
+
 $ label for the "Print" item
 113 Print
 
