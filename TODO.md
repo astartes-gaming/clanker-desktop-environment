@@ -54,6 +54,24 @@ features stay optional or detected at run time.
 - [ ] UTF-8 locales: Motif warns "Missing charsets in String to FontSet
       conversion" at start (cosmetic).
 
+- [ ] Window-manager tabs: test dropping one window's title bar onto
+      another (the headless test display cannot drag; PR #161).
+- [ ] File Manager: Back/Forward history, instant refresh (inotify),
+      clipboard copy and paste of files (text/uri-list), a bookmarks
+      sidebar, undo for move/rename/trash, network shares (SMB, SFTP).
+- [ ] Terminal (dtterm): Ctrl+click opens links, 256 colours, search in
+      the scrollback, a terminfo entry with Home/End.
+- [ ] Text Editor: several levels of Undo, line numbers.
+- [ ] Printing: an Add Printer button, Print to PDF.
+- [ ] Calculator: 64-bit Developer mode (now 32-bit) showing hex,
+      decimal, octal and binary at once; more modes in the Mode list and
+      right-click menu: Units, Date, Statistics, Everyday (percent,
+      discount, tip, tax), Time (h:m:s), Fractions, Currency (optional
+      download, works offline).
+- [ ] Calendar: import `.ics` files; optional CalDAV sync.
+- [ ] `mailto:` links open the user's mail program rather than dtmail.
+- [ ] Alt+Tab with a window list; "Do not disturb" for notifications.
+
 ## Code health
 
 - [ ] Work down the compiler warnings (about 6,090 sites with
@@ -67,6 +85,18 @@ features stay optional or detected at run time.
       replaced?), so the fix is in dtsession/dtwm.  Icons drawn in the
       old colors also keep them.
 
+- [ ] Security sweep leftovers (low): action `%file%` quoting in
+      `Dts.c` expand_value, dtlogin `vglang.c` locale buffers,
+      `tt_type_comp` command buffer, `TTSESSION_CMD` in setgid programs,
+      predictable `/tmp` names in `localized/util/merge.c`.
+- [ ] Review every setuid/setgid program `make install` sets and drop
+      the privilege where it is not needed; check ttsession accepts only
+      local connections.
+- [ ] Measure login time (password to usable desktop) and cut the
+      slowest steps.
+- [ ] A CI job that starts the desktop on Xvfb, opens each application
+      and takes screenshots.
+
 - [ ] On systems without PAM, dtsession is installed setuid root, and
       libdbus then ignores DBUS_SESSION_BUS_ADDRESS: no
       org.freedesktop.ScreenSaver there.  Connect explicitly, only after
@@ -74,6 +104,18 @@ features stay optional or detected at run time.
 
 ## Done
 
+- 2026-11/12 (PRs #78-#166): CLDE rename and Front Panel/Settings work;
+  GTK, Qt, GNOME, KDE, Thunderbird and browser theming in the CDE
+  palette; multiple monitors, display scale, night light; notifications,
+  volume/brightness popups, clipboard history; window snapping to
+  halves and quarters, windows reopening where they were closed,
+  window-manager tabs; File Manager Open Terminal Here, safer previews;
+  Text Editor Open Recent and Auto Indent; dtterm UTF-8 output and
+  Ctrl+Shift+C/V; Calculator Developer mode in the right-click menu;
+  driverless printers (IPP Everywhere/AirPrint); disk and battery
+  warnings; and security fixes across dtspcd, dtlogin, dtsession,
+  dtterm, dtmail, dtcm/rpc.cmsd, ToolTalk, DtSvc, DtHelp, dtinfo,
+  dtprintinfo, dtfile and the doc tools.
 - SPC protocol (dtspcd, root, network): request length check was off by
   up to 19 bytes (heap overflow); data now NUL-terminated; peer-supplied
   string counts bounded; host name, DISPLAY, $VARIABLE expansion,
