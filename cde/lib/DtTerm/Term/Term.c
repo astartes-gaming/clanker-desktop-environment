@@ -233,6 +233,10 @@ static XmSyntheticResource GetResources[] =
  */
 static char defaultTranslations[] = "\
         :<Key>osfCancel:         process-cancel()\n\
+	Ctrl Shift<Key>c:	copy-clipboard()\n\
+	Ctrl Shift<Key>C:	copy-clipboard()\n\
+	Ctrl Shift<Key>v:	paste-clipboard()\n\
+	Ctrl Shift<Key>V:	paste-clipboard()\n\
 	:<Key>osfCopy:		copy-clipboard()\n\
 	:<Key>osfCut:		copy-clipboard()\n\
 	:<Key>osfPaste:		paste-clipboard()\n\
