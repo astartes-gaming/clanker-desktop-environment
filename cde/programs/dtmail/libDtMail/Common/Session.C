@@ -566,6 +566,60 @@ DtMail::Session::poll(DtMailEnv & error)
 
 }
 
+// Clanker: bounded strcat into a buffer of sz bytes.
+static void
+sm_append(char * dst, size_t sz, const char * src)
+{
+    size_t len = strlen(dst);
+
+    while (*src && len + 1 < sz)
+	dst[len++] = *src++;
+    dst[len] = '\0';
+}
+
+// Clanker: expand $NAME and ${NAME} from the environment into out (sz
+// bytes).  This replaced popen("echo <path>"), which ran any shell
+// syntax in a mailbox or folder name ($(...), `...`, ;) and could
+// overflow its buffer.
+static void
+sm_expand_vars(const char * in, char * out, size_t sz)
+{
+    char name[256];
+
+    out[0] = '\0';
+    while (*in) {
+	if (*in == '$') {
+	    const char * p = in + 1;
+	    size_t n = 0;
+	    int braced = (*p == '{');
+
+	    if (braced)
+		p++;
+	    while (*p && (isalnum((unsigned char) *p) || *p == '_')) {
+		if (n + 1 < sizeof(name))
+		    name[n++] = *p;
+		p++;
+	    }
+	    name[n] = '\0';
+	    if (n > 0 && (!braced || *p == '}')) {
+		const char * val = getenv(name);
+
+		if (val)
+		    sm_append(out, sz, val);
+		in = braced ? p + 1 : p;
+		continue;
+	    }
+	}
+	{
+	    char one[2];
+
+	    one[0] = *in++;
+	    one[1] = '\0';
+	    sm_append(out, sz, one);
+	}
+    }
+}
+
 char *
 DtMail::Session::expandPath(DtMailEnv & error, const char * path)
 {
@@ -583,26 +637,18 @@ DtMail::Session::expandPath(DtMailEnv & error, const char * path)
 	error.setError(DTME_NoMemory);
 	return(NULL);
     }
-    if (strchr(path, '$') != NULL) {
-    	sprintf (exp_name, "echo %s", path);
-    	FILE *fp;
-    	if ((fp = popen(exp_name, "r")) != NULL) {
-          	exp_name[0] = '\0';
-          	if (fgets(exp_name, MAXIMUM_PATH_LENGTH, fp) != NULL &&
-			exp_name[0] != '\0') 
-    	        	// get rid of \n at end of string
-	  		exp_name[strlen(exp_name)-1] = '\0';
-	  	else
-			strcpy(exp_name, path); 
-	  	pclose(fp);
-    	}
-	else 
-		strcpy(exp_name, path);
-    }
-    else 
-	strcpy(exp_name, path);
+    exp_name[0] = '\0';
+    if (strchr(path, '$') != NULL)
+	sm_expand_vars(path, exp_name, MAXIMUM_PATH_LENGTH);
+    else
+	sm_append(exp_name, MAXIMUM_PATH_LENGTH, path);
 
     char * exp_name2 = (char *)malloc(MAXIMUM_PATH_LENGTH);
+    if (exp_name2 == NULL) {
+	free(exp_name);
+	error.setError(DTME_NoMemory);
+	return(NULL);
+    }
     exp_name2[0] = '\0';
 
     switch (exp_name[0]) {
@@ -613,15 +659,15 @@ DtMail::Session::expandPath(DtMailEnv & error, const char * path)
 	  if (error.isNotSet()) {
                if (*fold_path != '/' && *fold_path != '.' && 
 			*fold_path != '~' && *fold_path != '$') 
-		  strcpy(exp_name2, "~/");
+		  sm_append(exp_name2, MAXIMUM_PATH_LENGTH, "~/");
 
-	  	strcat(exp_name2, fold_path);
-	  	strcat(exp_name2, "/");
+	  	sm_append(exp_name2, MAXIMUM_PATH_LENGTH, fold_path);
+	  	sm_append(exp_name2, MAXIMUM_PATH_LENGTH, "/");
 	  }
 	  else  // Use the default folder
-	  	strcpy(exp_name2, "~/");
+	  	sm_append(exp_name2, MAXIMUM_PATH_LENGTH, "~/");
 		
-	  strcat(exp_name2, &exp_name[1]);
+	  sm_append(exp_name2, MAXIMUM_PATH_LENGTH, &exp_name[1]);
       
           // We need to call ourselves again to deal with 
           // relative paths in the folder directory.
@@ -659,6 +705,7 @@ DtMail::Session::expandPath(DtMailEnv & error, const char * path)
 	      pw_p = getpwnam(name);
 
 	      if (!pw_p) {
+		  delete [] name;
 		  error.clear();
 		  error.setError(DTME_NoSuchFile);
 		  break;
@@ -670,8 +717,8 @@ DtMail::Session::expandPath(DtMailEnv & error, const char * path)
 	      start = slash;
 	  }
 
-	  strcpy(exp_name2, pw.pw_dir);
-	  strcat(exp_name2, start);
+	  sm_append(exp_name2, MAXIMUM_PATH_LENGTH, pw.pw_dir);
+	  sm_append(exp_name2, MAXIMUM_PATH_LENGTH, start);
 	  break;
       }
 
@@ -680,7 +727,7 @@ DtMail::Session::expandPath(DtMailEnv & error, const char * path)
       case '.':
       case '/':
       default:
-	strcpy(exp_name2, exp_name);
+	sm_append(exp_name2, MAXIMUM_PATH_LENGTH, exp_name);
 	break;
 
     }
