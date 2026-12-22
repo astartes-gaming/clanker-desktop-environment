@@ -434,6 +434,12 @@ static void	GoToLine_I(
 	char		**params,
 	Cardinal	*num_params);
 
+static void	Newline_I(
+	Widget		w,
+	XEvent		*event,
+	char		**params,
+	Cardinal	*num_params);
+
 static void	Help(
 	Widget		w,
 	XEvent		*event,
@@ -688,7 +694,7 @@ static wint_t getwc(FILE *stream)
  * set, it will also be added (in override mode) to the text widget.
  */
 static char	EditorTranslationTable[] = "\
-	~s ~c ~m ~a <Key>Return: newline-and-indent()\n\
+	~s ~c ~m ~a <Key>Return: I-newline()\n\
 	~s m<Key>osfBackSpace:	I-undo-edit()\n\
 	~s c<Key>osfBackSpace:	delete-previous-word()\n\
 	s<Key>osfBackSpace:	delete-to-start-of-line()\n\
@@ -708,6 +714,7 @@ static char	EditorTranslationTable[] = "\
  */
 static XtActionsRec EditorActionTable[] = {
 	{"I-go-to-line",		(XtActionProc)GoToLine_I},
+	{"I-newline",			(XtActionProc)Newline_I},
 	{"I-toggle-insert-mode",	(XtActionProc)ToggleInsertMode_I},
 	{"I-undo-edit",			(XtActionProc)UndoEdit_I},
 	{"I-quote-next-character",	(XtActionProc)QuoteNextChar_I},
@@ -1111,6 +1118,11 @@ static XtResource resources[] =
                 XtOffset (DtEditorWidget,  
 			  editor.searchStuff.misspelledListLabel),
                 XmRImmediate, (XtPointer) DtUNSPECIFIED
+        },
+  	{
+                DtNautoIndent, DtCAutoIndent, XmRBoolean, sizeof (Boolean),
+                XtOffset(DtEditorWidget, editor.editStuff.autoIndent),
+                XmRImmediate, (XtPointer) True
         },
   	{
                 DtNoverstrike, DtCOverstrike, XmRBoolean, sizeof (Boolean),
@@ -3505,6 +3517,26 @@ GoToLine_I(
     GoToLine( (Widget)editor, event, params, num_params );
 
 } /* end GoToLine_I */
+
+/*
+ * Newline_I - Return in the text widget: start the new line at the
+ * indent of the one above (Motif's newline-and-indent), unless the
+ * DtNautoIndent resource is off.
+ */
+static void
+Newline_I(
+                Widget w,
+                XEvent *event,
+                char **params,
+                Cardinal *num_params)
+{
+    XmTextWidget tw = (XmTextWidget)w;
+    DtEditorWidget editor = (DtEditorWidget)M_editor(tw);
+
+    XtCallActionProc( w,
+		      M_autoIndent(editor) ? "newline-and-indent" : "newline",
+		      event, params, *num_params );
+} /* end Newline_I */
 
 static void
 Help(

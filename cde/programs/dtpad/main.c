@@ -158,6 +158,9 @@ static XtResource resources[] = {
   {"overstrike", "Overstrike", XmRBoolean, sizeof(Boolean),
       XtOffset(ApplicationDataPtr,overstrike), XmRImmediate, (XtPointer)False,
   },
+  {"autoIndent", "AutoIndent", XmRBoolean, sizeof(Boolean),
+      XtOffset(ApplicationDataPtr,autoIndent), XmRImmediate, (XtPointer)True,
+  },
   {"saveOnClose", "SaveOnClose", XmRBoolean, sizeof(Boolean),
       XtOffset(ApplicationDataPtr,saveOnClose), XmRImmediate, (XtPointer)False,
   },
@@ -1513,6 +1516,7 @@ SetInitialMenuSensitivity(
     /* -----> set sensitivity of Options menu items */
     XtSetSensitive(pPad->optionsStuff.widgets.overstrikeBtn, editable);
     XtSetSensitive(pPad->optionsStuff.widgets.wordWrapBtn, editable);
+    XtSetSensitive(pPad->optionsStuff.widgets.autoIndentBtn, editable);
     
 }
 
@@ -1560,6 +1564,12 @@ SetStateFromResources(
 				!pPad->xrdb.wordWrap, False);
     XmToggleButtonSetState(pWidg->wordWrapBtn,
 				pPad->xrdb.wordWrap, True);
+
+    if (pPad->xrdb.autoIndent == XmToggleButtonGetState(pWidg->autoIndentBtn))
+	XmToggleButtonSetState(pWidg->autoIndentBtn,
+				!pPad->xrdb.autoIndent, False);
+    XmToggleButtonSetState(pWidg->autoIndentBtn,
+				pPad->xrdb.autoIndent, True);
 
     if (pPad->xrdb.statusLine == XmToggleButtonGetState(pWidg->statusLineBtn))
 	XmToggleButtonSetState(pWidg->statusLineBtn,

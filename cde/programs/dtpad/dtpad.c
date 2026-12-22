@@ -937,6 +937,21 @@ CreateOptionsMenu(
     free(mnemonic);
     XmStringFree(tmpStr);
 
+    /* -----> create "Auto Indent" toggle button */
+    mnemonic = strdup(((char *)GETMESSAGE(11, 114, "A")));
+    tmpStr = XmStringCreateLocalized(((char *)GETMESSAGE(11, 115, "Auto Indent")));
+    ac = 0;
+    XtSetArg(al[ac], XmNlabelString, tmpStr); ac++;
+    XtSetArg(al[ac], XmNmnemonic, mnemonic[0]); ac++;
+    XtSetArg(al[ac], XmNvisibleWhenOff, True); ac++;
+    XtSetArg(al[ac], XmNset, pPad->xrdb.autoIndent); ac++;
+    WidgList[count++] = XmCreateToggleButton (options_pane, "autoIndent", al, ac);
+    pWidg->autoIndentBtn = WidgList[count - 1];
+    XtAddCallback (WidgList[count-1], XmNvalueChangedCallback,
+		   (XtCallbackProc) AutoIndentCB, (XtPointer) pPad);
+    free(mnemonic);
+    XmStringFree(tmpStr);
+
     /* -----> create "Status Line" toggle button */
     mnemonic = strdup(((char *)GETMESSAGE(11, 65, "S")));
     tmpStr = XmStringCreateLocalized(((char *)GETMESSAGE(11, 66, "Status Line")));
