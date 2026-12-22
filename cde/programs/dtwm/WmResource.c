@@ -169,6 +169,9 @@ char *builtinSystemMenu = BUILTINSYSTEMMENU;
       \"Occupy All Workspaces\"	_A	f.occupy_all\n\
       \"Unoccupy Workspace\"	_U	f.remove\n\
 	no-label			f.separator\n\
+      \"Group Into Tabs\"	_T	f.tab_group\n\
+      \"Ungroup Tabs\"	_g	f.tab_ungroup\n\
+	no-label			f.separator\n\
 	Close	_C	Alt<Key>F4	f.kill\n\
 }"
 
@@ -183,6 +186,8 @@ void InitBuiltinSystemMenu(void)
     char *LowString = NULL;
     char *RenString = NULL;
     char *OcpString = NULL;
+    char tabGroupString[160];	/* Clanker: tab groups (WmTabs.c) */
+    char tabUngroupString[160];
     char *OcaString = NULL;
     char *RemString = NULL;
     char *CloString = NULL;
@@ -399,8 +404,13 @@ void InitBuiltinSystemMenu(void)
                  SizString, MinString, MaxString, LowString);
 	if (DtwmBehavior)
 	{
-	    snprintf(dsmtemp, sizeof(dsmtemp), "%s%s\n%s\n%s\n%s\n no-label  f.separator\n",
-	             dsm, RenString, OcpString, OcaString, RemString);
+	    snprintf(tabGroupString, sizeof(tabGroupString), "%s",
+		     (char *)GETMESSAGE(62, 80, "Group\\ Into\\ Tabs _T  f.tab_group"));
+	    snprintf(tabUngroupString, sizeof(tabUngroupString), "%s",
+		     (char *)GETMESSAGE(62, 81, "Ungroup\\ Tabs _g  f.tab_ungroup"));
+	    snprintf(dsmtemp, sizeof(dsmtemp), "%s%s\n%s\n%s\n%s\n no-label  f.separator\n%s\n%s\n no-label  f.separator\n",
+	             dsm, RenString, OcpString, OcaString, RemString,
+		     tabGroupString, tabUngroupString);
 	    strcpy(dsm, dsmtemp);
 	}
         snprintf(dsmtemp, sizeof(dsmtemp), "%s%s\n}", dsm, CloString);
