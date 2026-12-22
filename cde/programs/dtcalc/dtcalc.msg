@@ -1207,24 +1207,24 @@ $ categories; 20 and up are the units, with their symbols in brackets.
 90 Week (wk)
 91 Year (365.25 d)
 $ (Units: add new messages above this line.)
-$
-$
-$
-$
-$
-$
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 7
 $ Clanker: the Everyday calculator mode (everyday.c): percentages,
 $ discounts, tips and tax.  1 is its window title.
 1 Everyday
 2 This calculator mode is not ready yet.
 $ (Everyday: add new messages above this line.)
-$
-$
-$
-$
-$
-$
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 99
 $ ****** Version Information ********
 $ DO NOT TRANSLATE THESE MESSAGES
