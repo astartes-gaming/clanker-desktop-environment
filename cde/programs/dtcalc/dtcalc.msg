@@ -1122,6 +1122,30 @@ $
 6 ERR:Num too large for operation
 7 Can't calculate 'Compound Term'\nwithout a non zero interest rate,\na non zero Present value, and\n a not zero Future value.\n
 
+$set 6
+$ Clanker: the Units calculator mode (units.c).
+$ 1 is its window title.
+1 Units
+2 This calculator mode is not ready yet.
+$ (Units: add new messages above this line.)
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
+$set 7
+$ Clanker: the Everyday calculator mode (everyday.c): percentages,
+$ discounts, tips and tax.  1 is its window title.
+1 Everyday
+2 This calculator mode is not ready yet.
+$ (Everyday: add new messages above this line.)
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 99
 $ ****** Version Information ********
 $ DO NOT TRANSLATE THESE MESSAGES

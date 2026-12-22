@@ -111,6 +111,7 @@ extern XmWidgetExtData _XmGetWidgetExtData(
 #include "ds_widget.h"
 #include "ds_common.h"
 #include "ds_popup.h"
+#include "extramodes.h"
 #include "ds_xlib.h"
 #include "text.h"
 
@@ -235,6 +236,8 @@ static void create_menu_bar(Widget parent);
 static void init_colors(void);
 static void create_popup(Widget parent);
 static void popupModeCB(Widget, XtPointer, XtPointer);
+static void extraModeCB(Widget, XtPointer, XtPointer);
+static void add_extra_modes(Widget menu, Boolean optionMenu);
 
 static char translations_return[] = "<Key>Return:ManagerGadgetSelect()";
 static Boolean NoDisplay=False;
@@ -924,6 +927,7 @@ dtcalc_kpanel_create(Widget owner)
                                                           (XtPointer) M_MODE);
 
     XtManageChildren(modeArry, 3);
+    add_extra_modes(modePulldown, True);
 
     /* create the Option Menu and attach it to the Pulldown MenuPane */
     n = 0;
@@ -3282,6 +3286,68 @@ popupModeCB(Widget w, XtPointer client_data, XtPointer call_data)
     modelineValueChanged(modeArry[k], (XtPointer) M_MODE, call_data);
 }
 
+/* Clanker: the extra modes (extramodes.h), each in a window of its own.
+ * client_data is the index in extra_modes[]; the low bit of the widget's
+ * userData is set for the entries in the Mode list. */
+typedef struct {
+  const char *name;
+  int set, msg;                 /* label: GETMESSAGE(set, msg, label) */
+  const char *label;
+  void (*show)(Widget);
+} ExtraMode;
+
+static ExtraMode extra_modes[] = {
+  { "units",    6, 1, "Units",    units_show },
+  { "everyday", 7, 1, "Everyday", everyday_show },
+};
+#define NUM_EXTRA_MODES ((int) (sizeof(extra_modes) / sizeof(extra_modes[0])))
+
+static void
+extraModeCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+  int k = (int) (XtArgVal) client_data;
+  XtArgVal inOption = 0;
+  Arg args[1];
+
+  XtSetArg(args[0], XmNuserData, &inOption);
+  XtGetValues(w, args, 1);
+  if (inOption && X->modevals[(int) MODEITEM] != NULL)
+    {
+      /* An option menu shows the last entry chosen; keep showing the
+       * keypad's mode, which has not changed. */
+      XtSetArg(args[0], XmNmenuHistory, modeArry[(int) v->modetype]);
+      XtSetValues(X->modevals[(int) MODEITEM], args, 1);
+    }
+  if (k >= 0 && k < NUM_EXTRA_MODES)
+    extra_modes[k].show(X->kframe);
+}
+
+static void
+add_extra_modes(Widget menu, Boolean optionMenu)
+{
+  int k;
+  char *s;
+  XmString label;
+  Widget b;
+  char name[40];
+
+  XtCreateManagedWidget("extraSep", xmSeparatorWidgetClass, menu, NULL, 0);
+  for (k = 0; k < NUM_EXTRA_MODES; k++)
+    {
+      s = GETMESSAGE(extra_modes[k].set, extra_modes[k].msg,
+                     (char *) extra_modes[k].label);
+      label = XmStringCreateLocalized(s);
+      sprintf(name, "%.30sMode", extra_modes[k].name);
+      b = XtVaCreateManagedWidget(name, xmPushButtonWidgetClass, menu,
+                                  XmNlabelString, label,
+                                  XmNuserData, (XtArgVal) (optionMenu ? 1 : 0),
+                                  NULL);
+      XmStringFree(label);
+      XtAddCallback(b, XmNactivateCallback, extraModeCB,
+                    (XtPointer) (XtArgVal) k);
+    }
+}
+
 static void
 create_menu_bar(Widget parent)
 {
@@ -3854,6 +3920,7 @@ create_popup(Widget parent)
                     (XtPointer) (XtArgVal) k);
     }
   }
+  add_extra_modes(X->popupMenu, False);
 
   XtCreateManagedWidget("separator", xmSeparatorWidgetClass,
                                                   X->popupMenu, NULL, 0) ;
