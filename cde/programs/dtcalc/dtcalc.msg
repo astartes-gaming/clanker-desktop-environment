@@ -1128,24 +1128,24 @@ $ 1 is its window title.
 1 Units
 2 This calculator mode is not ready yet.
 $ (Units: add new messages above this line.)
-$
-$
-$
-$
-$
-$
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 7
 $ Clanker: the Everyday calculator mode (everyday.c): percentages,
 $ discounts, tips and tax.  1 is its window title.
 1 Everyday
 2 This calculator mode is not ready yet.
 $ (Everyday: add new messages above this line.)
-$
-$
-$
-$
-$
-$
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 99
 $ ****** Version Information ********
 $ DO NOT TRANSLATE THESE MESSAGES
