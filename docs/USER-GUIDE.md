@@ -519,6 +519,9 @@ made from the palette.
   `~/.dtprofile`. dtterm follows it too.
 - **Their own colors instead:** `DT_TERMINAL_THEME=no` in
   `~/.dtprofile`.
+- **Copy and paste in dtterm:** select text and press **Ctrl+Shift+C**;
+  **Ctrl+Shift+V** pastes (the same clipboard as other programs).
+  Ctrl+C still interrupts the running program.
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)
   still open dtterm. If kitty or Ghostty cannot start (no OpenGL, as
   on very old graphics), dtterm opens instead.
