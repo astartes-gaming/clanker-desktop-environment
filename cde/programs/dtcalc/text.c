@@ -705,7 +705,7 @@ init_mess(void)   /* Setup text strings depending upon language. */
 /* MODE */
 /* 30 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 198, "Basic"))) ;       
 /* 31 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 199, "Financial"))) ;
-/* 32 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 200, "Logical"))) ;
+/* 32 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 200, "Developer"))) ;
 /* 33 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 201, "Scientific"))) ;
 
 /* 34 */  menu_entries[i++].str = XtNewString(LGET(GETMESSAGE(3, 203, "Term:"))) ;
