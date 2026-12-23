@@ -93,6 +93,10 @@ see the [README](../README.md).
   (see [Using Xfce applications](#using-xfce-applications)).
 - **Open Terminal Here**: right-click a folder in the File Manager and
   choose *Open Terminal Here* for a Terminal that starts in that folder.
+- **File Manager keys**: Ctrl+A selects all files (click a file first,
+  so the file area has the focus), Backspace or Alt+Up goes to the
+  parent folder, Home and End go to the first and last item, and typing
+  a name's first letters jumps to it.
 - **Warnings**: a notification tells you when your home folder's disk
   or `/` has less than 1 GB free (or is 98% full), and when a laptop's
   battery falls to 10% and to 5% while unplugged. `DT_NO_WATCH=1` in
