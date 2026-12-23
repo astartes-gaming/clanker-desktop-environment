@@ -247,7 +247,13 @@ startup_ttsession(_Tt_string &start_ttcmd)
 
     char* pc_env_value = _tt_get_first_set_env_var(2, "TTSESSION_CMD", "SUN_TTSESSION_CMD");
 
-	if (pc_env_value) {
+	// Clanker: in a setuid or setgid program (dtmail is setgid mail)
+	// the caller's environment must not choose what runs with the
+	// program's privileges: ignore TTSESSION_CMD there, and start
+	// ttsession below as the real user and group.
+	int privileged = (getuid() != geteuid() || getgid() != getegid());
+
+	if (pc_env_value && !privileged) {
 		start_ttcmd = pc_env_value;
 		start_ttcmd = start_ttcmd.cat(" -d ");
 		start_ttcmd = start_ttcmd.cat(_displayname);
@@ -271,7 +277,12 @@ startup_ttsession(_Tt_string &start_ttcmd)
 #if defined(_AIX)
 #define vfork fork
 #endif
-	if((pid = vfork()) == 0) {
+	// fork(), not vfork(), when the child must change its ids first.
+	if((pid = privileged ? fork() : vfork()) == 0) {
+		if (privileged &&
+		    (setgid(getgid()) != 0 || setuid(getuid()) != 0)) {
+			_exit(127);
+		}
 		fflush(stdout);
 		(void) execlp("ttsession", "ttsession",
 			      "-s",
