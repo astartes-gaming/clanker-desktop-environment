@@ -74,13 +74,17 @@ GetLangName( char *label )
  *
  *    Dtlogin*en_US*languageName: English (ISO8859-1)
  */
-    char rmname[50];
-    char rmclass[50];
+    /* Clanker: these were 50 bytes, overflowed by a locale name
+       longer than 26 characters; a longer one has no resource. */
+    char rmname[256];
+    char rmclass[256];
     char *rmtype;
     XrmValue rmvalue;
 
-    sprintf(rmname, "Dtlogin*%s*languageName", label);
-    sprintf(rmclass, "Dtlogin*%s*LanguageName", label);
+    if (label == NULL || strlen(label) > sizeof(rmname) - 32)
+        return(NULL);
+    snprintf(rmname, sizeof(rmname), "Dtlogin*%s*languageName", label);
+    snprintf(rmclass, sizeof(rmclass), "Dtlogin*%s*LanguageName", label);
     if(XrmGetResource(XtDatabase(dpyinfo.dpy), rmname, rmclass, &rmtype,
                       &rmvalue)) {
         return(rmvalue.addr);
@@ -128,7 +132,9 @@ _enumLangCmdNext(
   char buf[200];
   Boolean rc = False;
 
-  if (fgets(buf, sizeof(buf), (FILE *)state) != NULL)
+  /* (Clanker: a blank or one-word line has no description: skip it,
+     instead of passing NULL to sprintf() and strdup().) */
+  while (fgets(buf, sizeof(buf), (FILE *)state) != NULL)
   {
    /*
     * The buf format is "locale desc ...\n". For example:
@@ -140,6 +146,10 @@ _enumLangCmdNext(
     char *locdesc = strtok(NULL, "\n"); /* description from system */
     char *userdesc; /* user provided description from Xresources */
 
+    if (loclang == NULL || *loclang == '\n')
+      continue;
+    if (locdesc == NULL)
+      locdesc = loclang;
     if ((userdesc = GetLangName(loclang)) != NULL)
     {
       locdesc = userdesc; /* use user provided description */
@@ -148,6 +158,7 @@ _enumLangCmdNext(
     *lang = strdup(loclang);
     *desc = strdup(locdesc);
     rc = True;
+    break;
   }
   return(rc);
 }
@@ -458,7 +469,8 @@ MakeLangMenu( void )
       char *desc;                       /* lang description ie English     */
     };
 
-    struct Langlist list[500];
+#define MAX_LANGS 500
+    struct Langlist list[MAX_LANGS];
     void *state;
 
    /*
@@ -468,9 +480,18 @@ MakeLangMenu( void )
     state = _enumLangStart();
     if (state)
     {
-      while (_enumLangNext(state, &list[nlang].lang, &list[nlang].desc))
+      /* Clanker: at most MAX_LANGS (there was no limit, and a system
+         with every glibc locale has more: the stack was overrun). */
+      while (nlang < MAX_LANGS &&
+             _enumLangNext(state, &list[nlang].lang, &list[nlang].desc))
       {
-        nlang++;
+        if (list[nlang].lang && list[nlang].desc)
+          nlang++;
+        else
+        {
+          free(list[nlang].lang);
+          free(list[nlang].desc);
+        }
       }
       _enumLangEnd(state);
     } 
@@ -538,7 +559,7 @@ MakeLangMenu( void )
 
 		i = InitArg(CascadeBG);
 
-		sprintf(cblab, "%s %s %s", 
+		snprintf(cblab, sizeof(cblab), "%s %s %s",
 			list[first].desc, tostr, list[last].desc);
 
 		xmstr = XmStringCreateLocalized(cblab);
