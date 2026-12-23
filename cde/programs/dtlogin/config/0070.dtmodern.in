@@ -74,6 +74,44 @@ for _dtm_d in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share" \
   esac
 done
 export XDG_DATA_DIRS
+# Ghostty and kitty started from their own entries (Search, the
+# Application Manager, other programs) go through dtterminal too, so
+# they get the palette's colors and the window manager's frame rather
+# than their own title bar.  The rewritten entries live in a folder
+# listed first, in CDE sessions only; a copy the user keeps in
+# ~/.local/share/applications is left alone.  DT_TERMINAL_THEME=no
+# (the terminals' own look) turns this off.
+_dtm_sa=$HOME/.dt/session-apps
+_dtm_term_entry() {   # desktop file id, program
+  rm -f "$_dtm_sa/applications/$1.desktop"
+  [ -r "${XDG_DATA_HOME:-$HOME/.local/share}/applications/$1.desktop" ] && return
+  _dtm_have "$2" || return
+  _dtm_IFS=$IFS; IFS=:
+  for _dtm_d in $XDG_DATA_DIRS; do
+    IFS=$_dtm_IFS
+    [ -r "$_dtm_d/applications/$1.desktop" ] || continue
+    sed -e "s|^Exec=.*|Exec=env DT_TERMINAL=$2 $_dtm_tt|" \
+        -e '/^DBusActivatable=/d' \
+        "$_dtm_d/applications/$1.desktop" \
+        > "$_dtm_sa/applications/$1.desktop" 2>/dev/null ||
+      rm -f "$_dtm_sa/applications/$1.desktop"
+    break
+  done
+  IFS=$_dtm_IFS
+}
+_dtm_tt=${DT_BINPATH:-/usr/dt/bin}/dtterminal
+if [ "${DT_TERMINAL_THEME:-}" != no ] && [ -x "$_dtm_tt" ] &&
+   mkdir -p "$_dtm_sa/applications" 2>/dev/null; then
+  _dtm_term_entry com.mitchellh.ghostty ghostty
+  _dtm_term_entry kitty kitty
+  case ":$XDG_DATA_DIRS:" in
+    *":$_dtm_sa:"*) ;;
+    *) XDG_DATA_DIRS=$_dtm_sa:$XDG_DATA_DIRS; export XDG_DATA_DIRS ;;
+  esac
+else
+  rm -f "$_dtm_sa/applications/com.mitchellh.ghostty.desktop" \
+        "$_dtm_sa/applications/kitty.desktop" 2>/dev/null
+fi
 # Games and Snap programs are started by name from their entries.
 for _dtm_d in /usr/local/games /usr/games /snap/bin; do
   [ -d "$_dtm_d" ] || continue
