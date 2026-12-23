@@ -1,0 +1,58 @@
+/* XPM */
+/*********************************************************************
+*  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+*  Displays: two monitors.
+*********************************************************************/
+static char * Displays [] = {
+/* width height ncolors cpp [x_hot y_hot] */
+"60 37 11 1 0 0",
+/* colors */
+" 	s none	m none	c none",
+".	s bottomShadowColor	m black	c #636363636363",
+"X	s iconColor2	m white	c white",
+"o	s topShadowColor	m white	c #bdbdbdbdbdbd",
+"O	s iconGray1	m white	c #dededededede",
+"+	s iconGray2	m white	c #bdbdbdbdbdbd",
+"@	s iconGray7	m black	c #424242424242",
+"#	s iconGray8	m black	c #212121212121",
+"$	s iconColor5	m black	c blue",
+"%	s iconGray3	m white	c #adadadadadad",
+"&	s iconGray4	m white	c #949494949494",
+/* pixels */
+"                 .XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXo  ",
+"                 .XO+O+O+O+O++O++O++O+++++++++++++++++++@o  ",
+"                 .X+O+O+O+O++O++O++O++++++++++++++++++++@o  ",
+"                 .XO+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@++@o  ",
+"                 .X+O@#$#$#$#$#$#$#$#$#$#$#$#$#$#$#$#X++@o  ",
+"  .........................................%%%%%%%%&&X++@o  ",
+"  .XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXo$$$$$$$$$$X++@o  ",
+"  .XO+O+O+O+O++O++O++O+++++++++++++++++++@o++++++%%&&X++@o  ",
+"  .X+O+O+O+O++O++O++O++++++++++++++++++++@o$$$$$$$$$$X+%@o  ",
+"  .XO+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@++@oOOOOO+++%&X++@o  ",
+"  .X+O@#$#$#$#$#$#$#$#$#$#$#$#$#$#$#$#X++@o$$$$$$$$$$X%+@o  ",
+"  .XO+@%%%%%%%%%%%%%%%%%%%%%%%%%%%%%&&X++@oXOOOOO+%%&X++@o  ",
+"  .X+O@$$$XXX$XXX$$$$$$$$$$$$$$$$$$$$$X++@o$$$$$$$$$$X+%@o  ",
+"  .XO+@%%+XXX+XXX+++++++++++++++++%%&&X++@oOXOOO+++%&X++@o  ",
+"  .X+O@$$$X$X$X$X$$$$$$$$$$$$$$$$$$$$$X+%@o$$$$$$$$$$X%+@o  ",
+"  .XO+@%+OXXXOXXXOOOOOOOOOOOOOOOO+++%&X++@oOXOOO+O+%&X+%@o  ",
+"  .X++@$$$XXX$XXX$$$$$$$$$$$$$$$$$$$$$X%+@o$$$$$$$$$$X++@o  ",
+"  .X+O@%+OXXXOXXXOXOXOXOXOXOXOOOOO+%%&X++@oOXOOO+O+%&X%+@o  ",
+"  .XO+@$$$XXX$XXX$$$$$$$$$$$$$$$$$$$$$X+%@o$$$$$$$$$$X+%@o  ",
+"  .X++@%+OXXXXXXXXXXXXXXXXXXOXOOO+++%&X++@oO+O+O+%+%&X++@o  ",
+"  .X+O@$$$XXX$XXX$$$$$$$$$$$$$$$$$$$$$X%+@o$$$$$$$$$$X%+@o  ",
+"  .XO+@%%+XXXXXXXXXXXXXXXXXXOXOOO+O+%&X+%@o++++%%%%%&X+%@o  ",
+"  .X++@$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$X++@o@$@$@$@$@$X%+@o  ",
+"  .X+O@%%+OXOXOXOXOXOXOXOXOXOXOOO+O+%&X%+@o%+%+%%%%%%X+%@o  ",
+"  .X++@$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$X+%@o$@$@$@$@$@X%+@o  ",
+"  .XO+@%+++++O+O+O+OOOO+O+O+O+O+O+%+%&X++@oXXXXXXXXXXX+%@o  ",
+"  .X++@$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$X%+@o++%++%+%+%+%+@o  ",
+"  .X++@%%+++++++++++++++++++++++%%%%%&X+%@o%++%++%+%+%+%@o  ",
+"  .X++@$@$@$@$@$@$@$@$@$@$@$@$@$@$@$@$X%+@o@@@@@@@@@@@@@@o  ",
+"  .X++@%%%%%%%%+%+%+%+%+%+%+%+%+%%%%%%X+%@oooooooooooooooo  ",
+"  .X++@@$@$@$@$@$@$@$@$@$@$@$@$@$@$@$@X%+@o                 ",
+"  .X++@XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX+%@o                 ",
+"  .X++++++++++++++++%+++%++%++%++%+%+%+%+@o                 ",
+"  .X++++++++++++++%+++%++%++%++%++%+%+%+%@o                 ",
+"  .X@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@o                 ",
+"  .oooooooooooooooooooooooooooooooooooooooo                 ",
+"                                                            "};
