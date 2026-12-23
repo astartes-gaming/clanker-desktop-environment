@@ -1530,19 +1530,20 @@ expand_keyword(const char *attr_in, const char *in_pathname)
 			}
 			else if ( !strncmp(c,"%dir%",5) )
 			{
+				/* Clanker: a name without a '/' is in "." */
 				tmp = strrchr(netPath, '/');
-				*tmp = '\0';
-				n += strlen(netPath) - 5;
+				if (tmp) *tmp = '\0';
+				n += strlen(tmp ? netPath : ".") - 5;
 				buf = (char *)realloc(buf, n);
-				strcpy((buf+i),netPath);
-				i += strlen(netPath);
-				*tmp = '/';
+				strcpy((buf+i), tmp ? netPath : ".");
+				i += strlen(tmp ? netPath : ".");
+				if (tmp) *tmp = '/';
 				c += 4;
 			}
 			else if ( !strncmp(c,"%name%",6) )
 			{
 				tmp = strrchr(netPath, '/');
-				tmp ++;
+				tmp = tmp ? tmp + 1 : netPath;
 				n += strlen(tmp) - 6;
 				buf = (char *)realloc(buf, n);
 				strcpy((buf+i),tmp);
@@ -1564,7 +1565,7 @@ expand_keyword(const char *attr_in, const char *in_pathname)
 			else if ( !strncmp(c,"%base%",6) )
 			{
 				tmp = strrchr(netPath, '/');
-				tmp ++;
+				tmp = tmp ? tmp + 1 : netPath;
 				if ((p = strrchr(tmp,'.')) != NULL)
 				{
 					n += p-tmp - 6;
@@ -1670,6 +1671,87 @@ expand_shell(const char *attr)
 	return(results);
 }
 
+/*
+ * Clanker: the keywords (%file%, %dir%, %name%, %suffix%, %base%)
+ * inside the `...` commands of an attribute, each replaced by its value
+ * quoted for the shell (as a single-quoted word, or escaped to suit
+ * the '...' or "..." the command has it in); the rest unchanged.
+ * NULL when a value used in a command holds a backquote: expand_shell()
+ * splits on every one, so no quoting keeps it inside its command, and
+ * the commands are not run for that file.  The value
+ * used to be put in first and the result given to expand_shell(), so a
+ * file name holding ` ran its contents (and ; $( ) inside a command
+ * ran too) whenever such an attribute was looked up for that file.
+ */
+static char *
+quote_command_keywords(const char *attr, const char *in_pathname)
+{
+	static const char *kw[] = { "%file%", "%dir%", "%name%",
+				    "%suffix%", "%base%" };
+	char	*out = NULL;
+	char	one[2];
+	int	inside = 0, dq = 0, sq = 0;
+	const char *c;
+	size_t	k;
+
+	if (!attr || !in_pathname)
+		return NULL;
+	one[1] = '\0';
+	for (c = attr; *c; c++)
+	{
+		if (*c == '`')
+			inside = !inside, dq = sq = 0;
+		else if (inside && !sq && *c == '"' &&
+			 (c == attr || c[-1] != '\\'))
+			dq = !dq;
+		else if (inside && !dq && *c == '\'' &&
+			 (sq || c == attr || c[-1] != '\\'))
+			sq = !sq;
+		if (inside && *c == '%')
+		{
+			for (k = 0; k < sizeof(kw) / sizeof(kw[0]); k++)
+				if (!strncmp(c, kw[k], strlen(kw[k])))
+					break;
+			if (k < sizeof(kw) / sizeof(kw[0]))
+			{
+				char *v = expand_keyword(kw[k], in_pathname);
+				const char *q;
+
+				if (v && strchr(v, '`'))
+				{
+					free(v);
+					free(out);
+					return NULL;
+				}
+
+				if (!dq && !sq)
+					out = append(out, "'");
+				for (q = v ? v : ""; *q; q++)
+				{
+					if (!dq && *q == '\'')
+						out = append(out, "'\\''");
+					else
+					{
+						/* inside "...": \ before $ ` " \ */
+						if (dq && strchr("$`\"\\", *q))
+							out = append(out, "\\");
+						one[0] = *q;
+						out = append(out, one);
+					}
+				}
+				if (!dq && !sq)
+					out = append(out, "'");
+				free(v);
+				c += strlen(kw[k]) - 1;
+				continue;
+			}
+		}
+		one[0] = *c;
+		out = append(out, one);
+	}
+	return out;
+}
+
 static char *
 expand_value(DtShmBoson attr, char *in_pathname)
 {
@@ -1679,17 +1761,18 @@ expand_value(DtShmBoson attr, char *in_pathname)
 
 	if(attr && attr != -1)
 	{
-		tmp = _DtDtsMMExpandValue(_DtDtsMMBosonToString(attr));
-		exp = expand_keyword(tmp, in_pathname);
-		shell_exp = expand_shell(exp);
+		char *cmds;
 
+		tmp = _DtDtsMMExpandValue(_DtDtsMMBosonToString(attr));
+		/* Run only the attribute's own `...` commands (with quoted
+		 * keywords), then put the file's values in the result. */
+		cmds = quote_command_keywords(tmp, in_pathname);
+		shell_exp = cmds || !in_pathname || !strchr(in_pathname, '`') ?
+			    expand_shell(cmds ? cmds : tmp) : NULL;
+		free(cmds);
+		exp = expand_keyword(shell_exp ? shell_exp : tmp, in_pathname);
+		free(shell_exp);
 		_DtDtsMMSafeFree(tmp);
-		if(shell_exp)
-		{
-			free(exp);
-			exp = expand_keyword(shell_exp, in_pathname);
-			free(shell_exp);
-		}
 	}
 	else
 	{
