@@ -1,0 +1,57 @@
+/* XPM */
+/*********************************************************************
+*  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+*  Shortcuts: the keyboard with a lightning bolt.
+*********************************************************************/
+static char * Shortcuts [] = {
+/* width height ncolors cpp [x_hot y_hot] */
+"64 37 10 1 0 0",
+/* colors */
+" 	s none	m none	c none",
+".	s bottomShadowColor	m black	c #636363636363",
+"X	s iconColor2	m white	c white",
+"o	s topShadowColor	m white	c #bdbdbdbdbdbd",
+"O	s iconGray1	m white	c #dededededede",
+"+	s iconGray8	m black	c #212121212121",
+"@	s iconGray7	m black	c #424242424242",
+"#	s iconGray5	m black	c #737373737373",
+"=	s iconColor6	m white	c yellow",
+"-	s iconColor1	m black	c black",
+/* pixels */
+"                                               ---------        ",
+"                                              -=======-         ",
+"  ............................................-=======-.......  ",
+"  .XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX-=======-XXXXXXXo  ",
+"   .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-======-OOOOOOO+o  ",
+"    .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-=======-OOOOOOO+o  ",
+"    .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-======-OOOOOOOO+o  ",
+"     .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-=======-OOOOOOOO+o  ",
+"     .++++++++++++++++++++++++++++++++++++-=======-++++++++++o  ",
+"     .XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX-======-XXXXXXXXXX+o  ",
+"     .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-=======-OOOOOOOOOO+o  ",
+"      .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-======--------OOOO+o  ",
+"      .@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@-=============-@@OOO+o  ",
+"      .#OOO#OOO#OOO#OOO#OOO#OOO#OOOOOOO#-============-O#XOOO+o  ",
+"      .#O###O###O###O###O###O###O######-=============-##XOOO+o  ",
+"      .#O###O###O###O###O###O###O######-============-###XOOO+o  ",
+"      .###############################--------=====-####XOOO+o  ",
+"      .##OOO#OOO#OOO#OOO#OOO#OOOO#OOOOO#XOO@O-====-#OOO#XOOO+o  ",
+"       .#O###O###O###O###O###O####O#####XOO@-====-##O###XOOO+o  ",
+"       .#O###O###O###O###O###O####O#####XOO@-====-##O###XOOO+o  ",
+"       .################################XOO@-===-#######XOOO+o  ",
+"       .##OOO#OOO#OOO#OOO#OOO#OOOOOOOOO#XOO-===-OOO#####XOOO+o  ",
+"       ..#O###O###O###O###O###O#########XOO-==-#O#######XOOO+o  ",
+"        .#O###O###O###O###O###O#########XO-===-#O#######XOOO+o  ",
+"        .###############################XO-==-##########XOOO+o  ",
+"        .OOOOOOOOOOOO#OOOOO#OOO#########XO-=-OO#########XOOO+o  ",
+"        .#############O#####O###########X-=-O###########XOOO+o  ",
+"        .#############O#####O###########X--@O###########XOOO+o  ",
+"         .##############################X--@############XOOO+o  ",
+"         .XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX--O@XXXXXXXXXXXXXOOO+o  ",
+"         .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO-OOOOOOOOOOOOOOOOOOO+o  ",
+"         .OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO+o  ",
+"         .+++++++++++++++++++++++++++++++++++++++++++++++++++o  ",
+"         .+++++++++++++++++++++++++++++++++++++++++++++++++++o  ",
+"         .oooooooooooooooooooooooooooooooooooooooooooooooooooo  ",
+"                                                                ",
+"                                                                "};

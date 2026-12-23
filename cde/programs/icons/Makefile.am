@@ -7,6 +7,8 @@ DtNetwk.pm DtNetwk.bm DtNetwk_m.bm \
 DtBlue.pm DtBlue.bm DtBlue_m.bm \
 DtUpdat.pm DtUpdat.bm DtUpdat_m.bm \
 DtBehav.pm DtBehav.bm DtBehav_m.bm \
+DtShort.pm DtShort.bm DtShort_m.bm DtDisps.pm DtDisps.bm DtDisps_m.bm \
+DtBordr.pm DtBordr.bm DtBordr_m.bm DtAuto.pm DtAuto.bm DtAuto_m.bm \
 acroread.l.pm                   Dtmanpg.t.pm \
 acroread.m.pm                   Dtmanvw.m.bm \
 acroread.t.pm                   Dtmanvw.m_m.bm \
