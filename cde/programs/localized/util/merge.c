@@ -97,6 +97,8 @@
 #include <locale.h>
 #include <unistd.h>
 #include <limits.h>
+#include <sys/stat.h>
+#include <errno.h>
 #include <sys/types.h>
 
 #include <Dt/MsgCatP.h>
@@ -114,6 +116,7 @@ int crt_line[3] = {0, 0, 1}; /* current line  [0]: Primary message file */
                              /*               [2]: Template file        */
 char pFilename[PATH_MAX];
 char dFilename[PATH_MAX];
+char tmpDir[PATH_MAX];
 pid_t procPID = 0;
 
 /* merge.c */
@@ -124,14 +127,18 @@ int find_message(int msg);
 int find_msg_in_file(int msg, int file);
 void fatal(char *m, int line, int file);
 void get_option(int *argc, char *argv[]);
+static void make_tmp_dir(void);
+static void remove_tmp_files(void);
 
 void main (int argc, char *argv [])
 {
     int c;
 
     procPID = getpid();
-    snprintf(pFilename, PATH_MAX, "/tmp/dt_pfile.%d.cat", procPID);
-    snprintf(dFilename, PATH_MAX, "/tmp/dt_dfile.%d.cat", procPID);
+    make_tmp_dir();
+    snprintf(pFilename, PATH_MAX, "%s/pfile.cat", tmpDir);
+    snprintf(dFilename, PATH_MAX, "%s/dfile.cat", tmpDir);
+    atexit(remove_tmp_files);
 
     get_option(&argc, argv);
 
@@ -178,10 +185,42 @@ void main (int argc, char *argv [])
     CATCLOSE(catfile[0]);
     CATCLOSE(catfile[1]);
 
+    exit (0);
+}
+
+/*
+ * Clanker: the catalogs used to be /tmp/dt_[pd]file.PID.cat, names
+ * anyone could guess and plant (a link there, and gencat wrote through
+ * it).  They now go in a new directory only we can use: mkdir() fails
+ * rather than follows when the name exists.  (Not mkdtemp(), which
+ * older systems lack.)  Removed at exit, fatal() included.
+ */
+static void make_tmp_dir(void)
+{
+    const char *base = getenv("TMPDIR");
+    int i;
+
+    if (!base || !*base || strlen(base) > PATH_MAX - 64)
+        base = "/tmp";
+    for (i = 0; i < 100; i++) {
+        snprintf(tmpDir, PATH_MAX, "%s/dtmerge.%ld.%d", base,
+                 (long) procPID, i);
+        if (mkdir(tmpDir, 0700) == 0)
+            return;
+        if (errno != EEXIST)
+            break;
+    }
+    tmpDir[0] = 0;
+    fatal("could not make a temporary directory\n", 0, 9);
+}
+
+static void remove_tmp_files(void)
+{
+    if (!tmpDir[0])
+        return;
     unlink(pFilename);
     unlink(dFilename);
-
-    exit (0);
+    rmdir(tmpDir);
 }
 
 /*
@@ -241,14 +280,15 @@ int get_char (void)
  */
 void cat_open (void)
 {
-    char line[PATH_MAX];
+    char line[3 * PATH_MAX];
 
-    unlink(pFilename);
-    unlink(dFilename);
+    /* gencat runs through the shell: the file names in '...' */
+    if ((pfile && strchr(pfile, '\'')) || (dfile && strchr(dfile, '\'')))
+        fatal("message file names may not contain '\n", 0, 9);
 
     if(pfile != NULL)
     {
-        snprintf(line, PATH_MAX, "gencat %s %s", pFilename, pfile);
+        snprintf(line, sizeof line, "gencat '%s' '%s'", pFilename, pfile);
         if ( system(line) != 0 )
 	{
            fatal("primary .tmsg file would not gencat\n",0,9);
@@ -259,7 +299,7 @@ void cat_open (void)
 
     if(dfile != NULL)
     {
-        snprintf(line, PATH_MAX, "gencat %s %s", dFilename, dfile);
+        snprintf(line, sizeof line, "gencat '%s' '%s'", dFilename, dfile);
         if ( system(line) != 0 )
 	{
            fatal("default .tmsg file would not gencat\n",0,9);
