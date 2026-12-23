@@ -60,6 +60,7 @@
 
 #include <limits.h>
 #include <Xm/Xm.h>
+#include <X11/keysym.h>
 #include <Xm/XmP.h>
 #include <Xm/DrawP.h>
 #undef USE_XFT
@@ -334,6 +335,35 @@ ShowChangeDirDialog(
       return;
 
    file_mgr_data = (FileMgrData *) dialog_data->data;
+
+   /* Clanker: its shortcut, Ctrl+L, edits the path bar in place with the
+      path selected, as in other file managers (type a folder, Return).
+      The menu item still opens the Go To dialog, as
+      does Ctrl+L when the path bar is hidden. */
+   if (w && callback)
+   {
+      XEvent *ev = ((XmAnyCallbackStruct *) callback)->event;
+
+      if (ev && ev->type == KeyPress && (ev->xkey.state & ControlMask) &&
+          XtIsManaged (file_mgr_rec->current_directory) &&
+          (XLookupKeysym (&ev->xkey, 0) == XK_l ||
+           XLookupKeysym (&ev->xkey, 0) == XK_L))
+      {
+         Widget text = file_mgr_rec->current_directory_text;
+
+         if (!XtIsManaged (text))
+            ShowFastChangeDir (file_mgr_rec, file_mgr_data);
+         if (XtIsManaged (text))
+         {
+            XmProcessTraversal (text, XmTRAVERSE_CURRENT);
+            XmTextFieldSetSelection (text, 0,
+                                     XmTextFieldGetLastPosition (text),
+                                     ev->xkey.time);
+            return;
+         }
+      }
+   }
+
    change_dir_data = (ChangeDirData *) file_mgr_data->change_dir->data;
    change_dir_data->file_mgr_rec = (XtPointer) file_mgr_rec;
 
