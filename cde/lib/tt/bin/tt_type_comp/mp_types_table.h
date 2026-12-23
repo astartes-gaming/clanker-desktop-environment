@@ -74,6 +74,9 @@ enum _Tt_parse_status {
 
 extern _Tt_string cpp_options;
 
+// Clanker: s as one word for the shell ('...', with ' as '\'').
+_Tt_string _tt_sh_quote(const char *s);
+
 class _Tt_types_table : public _Tt_object {
       public:
 	_Tt_types_table(FILE *infs, _Tt_parse_status &result);

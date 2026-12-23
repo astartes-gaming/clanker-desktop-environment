@@ -113,6 +113,21 @@ ptypes()
 	return ptable;
 }
 
+_Tt_string
+_tt_sh_quote(const char *s)
+{
+	_Tt_string q("'");
+
+	for (; s && *s; s++) {
+		if (*s == '\'') {
+			q = q.cat("'\\''");
+		} else {
+			q = q.cat(*s);
+		}
+	}
+	return q.cat('\'');
+}
+
 _Tt_parse_status _Tt_types_table::
 parse_path(_Tt_string path)
 {
@@ -137,16 +152,19 @@ parse_path(_Tt_string path)
 		_Tt_string deps =_file_name.cat(".deps");
 		unlink((char *)deps);
 		deps = _Tt_string("SUNPRO_DEPENDENCIES=").cat(deps).cat(" ");
-		putenv((char *)deps);
-		char command[MAXPATHLEN+32];
-		sprintf(command,
-			OPT_CPP_PATH " " OPT_CPP_OPTIONS " %s %s",
-			(char *)cpp_options,
-			(char *)_file_name);
-		yyin = popen(command, "r");/* open cpp stream for reading */
+		// Clanker: putenv() keeps the pointer it is given, and deps'
+		// string was freed at the end of this block: give it a copy.
+		// The command was sprintf()ed into MAXPATHLEN+32 bytes with
+		// the options and the file name unquoted: now any length, and
+		// each one word for popen()'s shell.
+		putenv(strdup((char *)deps));
+		_Tt_string command = _Tt_string(OPT_CPP_PATH " " OPT_CPP_OPTIONS " ")
+			.cat(cpp_options)
+			.cat(_tt_sh_quote((char *)_file_name));
+		yyin = popen((char *)command, "r");/* open cpp stream for reading */
 		if (!yyin) {
 			_tt_syslog(stderr, LOG_ERR, "popen(\"%s\"): %m",
-				   command );
+				   (char *)command );
 			return _TT_PARSE_ERROR;
 		}
 	} else {

@@ -602,7 +602,8 @@ process_args(int argc, char **argv)
 			    strcmp(argv[i], "-undef") != 0) {
 				print_usage_and_exit();
 			}
-			cpp_options = cpp_options.cat(argv[i]).cat(" ");
+			// (quoted: cpp runs through popen()'s shell)
+			cpp_options = cpp_options.cat(_tt_sh_quote(argv[i])).cat(" ");
 			// getopt stops processing on an empty string, so
 			// need a fake option for below
 			argv[i] = "-Y";
