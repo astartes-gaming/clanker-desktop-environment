@@ -762,6 +762,7 @@ ActivateSingleSelect(
    UpdateActionMenuPane ((XtPointer)file_mgr_data, file_mgr_rec, file_type, 
                    NOT_DESKTOP, 0, (Widget)NULL, 
                    file_mgr_data->selection_list[0]->file_data->physical_type);
+   RefreshStatusLine (file_mgr_rec);
 }
 
 
@@ -799,6 +800,7 @@ ActivateMultipleSelect(
                                  MODIFY);
 
    UnmanageAllActionItems (file_mgr_rec);
+   RefreshStatusLine (file_mgr_rec);
 }
 
 
@@ -820,6 +822,7 @@ ActivateNoSelect(
                                  MODIFY | PUT_ON_DESKTOP);
 
    UnmanageAllActionItems (file_mgr_rec);
+   RefreshStatusLine (file_mgr_rec);
 }
 
 

@@ -59,6 +59,7 @@
  ************************************<+>*************************************/
 
 #include <limits.h>
+#include <sys/statvfs.h>
 #include <Xm/Xm.h>
 #include <X11/keysym.h>
 #include <Xm/XmP.h>
@@ -804,6 +805,87 @@ CurrentDirExposed(
  *
  ************************************************************************/
 
+/*
+ * Clanker: "1.2 MB" style sizes, and after the item counts (in a
+ * folder, not the Trash or a tree) the selection's count and the total
+ * size of its files, and the free space on the folder's disk, as other
+ * file managers show.  At most about 80 bytes are added.
+ */
+static void
+FormatSize(double n, char *out, size_t len)
+{
+   static const char *unit[] = { "B", "KB", "MB", "GB", "TB" };
+   int u = 0;
+
+   while (n >= 1024.0 && u < 4)
+   {
+      n /= 1024.0;
+      u++;
+   }
+   if (u == 0)
+      snprintf (out, len, "%.0f %s", n, unit[u]);
+   else
+      snprintf (out, len, n < 10.0 ? "%.1f %s" : "%.0f %s", n, unit[u]);
+}
+
+static void
+AppendSelectionAndFree(FileMgrData *file_mgr_data, char *end)
+{
+   struct statvfs vfs;
+   char size[32];
+   char *p = end;
+   int n = file_mgr_data->selected_file_count;
+
+   if (n > 0 && file_mgr_data->selection_list)
+   {
+      double total = 0;
+      int i;
+
+      for (i = 0; i < n; i++)
+      {
+         FileViewData *fvd = file_mgr_data->selection_list[i];
+
+         if (fvd && fvd->file_data && !fvd->file_data->is_subdir)
+            total += (double) fvd->file_data->stat.st_size;
+      }
+      FormatSize (total, size, sizeof (size));
+      p += snprintf (p, 48, GETMESSAGE(3, 40, ", %d selected (%s)"), n, size);
+   }
+   if (file_mgr_data->current_directory &&
+       statvfs (file_mgr_data->current_directory, &vfs) == 0)
+   {
+      FormatSize ((double) vfs.f_bavail * (double) vfs.f_frsize,
+                  size, sizeof (size));
+      snprintf (p, 40, GETMESSAGE(3, 41, ", %s free"), size);
+   }
+}
+
+/* Redraw the status line now (the selection changed). */
+void
+RefreshStatusLine(FileMgrRec *file_mgr_rec)
+{
+   DialogData *dialog_data;
+   FileMgrData *file_mgr_data;
+   char buf[256 + MAX_PATH];
+   XmString label;
+   Arg args[1];
+
+   if ((dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec)) == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   if (!file_mgr_data || !file_mgr_data->show_status_line ||
+       !file_mgr_rec->status_line ||
+       file_mgr_data->show_type == MULTIPLE_DIRECTORY ||
+       file_mgr_data->busy_status == initiating_readdir ||
+       file_mgr_data->busy_status == busy_readdir)
+      return;
+   GetStatusMsg (file_mgr_data, buf);
+   label = XmStringCreateLocalized (buf);
+   XtSetArg (args[0], XmNlabelString, label);
+   XtSetValues (file_mgr_rec->status_line, args, 1);
+   XmStringFree (label);
+}
+
 Boolean
 GetStatusMsg(
         FileMgrData *file_mgr_data,
@@ -893,6 +975,7 @@ GetStatusMsg(
         else
           sprintf (buf, (GETMESSAGE(3,7, "%d Items %d Hidden")),
                  n_files, n_hidden);
+        AppendSelectionAndFree (file_mgr_data, buf + strlen (buf));
       }
 
       return False;
