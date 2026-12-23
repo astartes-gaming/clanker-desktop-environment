@@ -223,6 +223,11 @@ XCOMM endif
 !#  display dependent resources for applications
 !#
 !#################################################################
+! Clanker: the palette sets *foreground for every X program; xeyes
+! draws its pupils in it on eyes that are always white, so with a
+! light foreground the pupils vanished.  Keep them black.
+XEyes*foreground: black
+XEyes*outline: black
 XCOMM if WIDTH > 1175
   xterm*Font: -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-iso8859-*
 XCOMM else
