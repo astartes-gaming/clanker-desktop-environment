@@ -6724,6 +6724,7 @@ FMInput(
  * Keys of other file managers in the file area (besides Motif's arrow
  * keys, Page Up/Down, Delete to the Trash, Menu):
  *   Home, End            the first and the last item of the folder
+ *   Ctrl+A               select all
  *   Backspace, Alt+Up    go to the parent folder (as File > Go Up)
  *   letters and digits   jump to the next item whose name starts with
  *                        what was typed (typing within a second adds to
@@ -6801,6 +6802,18 @@ FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
 
    if (BehaviorOff("fm-keys"))
       return;
+
+   /* Ctrl+A: select everything, as Edit > Select All (Ctrl+/) does.
+      Here and not as a menu accelerator, so that text fields (the path
+      bar, a name being edited) keep Ctrl+A for themselves. */
+   if ((keysym == XK_a || keysym == XK_A) && (state & ControlMask) &&
+       !(state & (ShiftMask | Mod1Mask)))
+   {
+      SelectAllFiles (file_mgr_data);
+      if (file_mgr_data == trashFileMgrData)
+         SensitizeTrashBtns ();
+      return;
+   }
 
    /* parent folder */
    if ((keysym == XK_BackSpace && !(state & (ControlMask | Mod1Mask))) ||
