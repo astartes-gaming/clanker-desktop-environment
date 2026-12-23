@@ -337,8 +337,8 @@ ShowChangeDirDialog(
    file_mgr_data = (FileMgrData *) dialog_data->data;
 
    /* Clanker: its shortcut, Ctrl+L, edits the path bar in place with the
-      path selected, as in other file managers (type a folder, Return;
-      Escape leaves it).  The menu item still opens the Go To dialog, as
+      path selected, as in other file managers (type a folder, Return).
+      The menu item still opens the Go To dialog, as
       does Ctrl+L when the path bar is hidden. */
    if (w && callback)
    {
