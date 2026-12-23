@@ -73,6 +73,24 @@ case `basename "$wm"` in
         # too when dtxfwmtheme restarts it (two xfwm4s, then none).
         set -- env GTK_THEME="${DT_XFWM_GTK_THEME:-CDE-wm}" "$@" \
             --sm-client-disable ;;
+    # KWin (X11): not a session-management client either, for the same
+    # reason (dtsession would start a second one).
+    kwin_x11)
+        set -- env SESSION_MANAGER= "$@" ;;
+    # i3: without a configuration of the user's own, a CLDE one (written
+    # once to ~/.dt/i3/config, which can then be edited): the Front Panel
+    # and dialogs float, Super is the modifier, Super+Return opens a
+    # terminal.  Without one i3 would start its first-run wizard.
+    i3)
+        cfg=$HOME/.dt/i3/config
+        if [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/i3/config" ] &&
+           [ ! -f "$HOME/.i3/config" ]; then
+            if [ ! -f "$cfg" ] && mkdir -p "$HOME/.dt/i3"; then
+                "`dirname $0`/dtaltwm-i3config" > "$cfg.new" 2>/dev/null &&
+                    mv "$cfg.new" "$cfg"
+            fi
+            [ -f "$cfg" ] && set -- "$@" -c "$cfg"
+        fi ;;
 esac
 
 panel=

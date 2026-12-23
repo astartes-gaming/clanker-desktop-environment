@@ -849,6 +849,8 @@ $quote "
 122 "No shortcuts yet: press Add..."
 200 "Update Desktop from Source..."
 201 "Update Desktop from Source"
+400 "KWin (KDE)"
+401 "i3 (tiling)"
 
 $set 99
 $    DO NOT TRANSLATE THESE MESSAGES

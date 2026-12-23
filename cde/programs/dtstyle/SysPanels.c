@@ -3155,6 +3155,10 @@ SesWmLabel(void)
         return MSG(83, "dtwm (CDE)");
     if (strcmp(v, "xfwm4") == 0)
         return MSG(84, "xfwm4 (Xfce)");
+    if (strcmp(v, "kwin_x11") == 0)
+        return MSG(400, "KWin (KDE)");
+    if (strcmp(v, "i3") == 0)
+        return MSG(401, "i3 (tiling)");
     return v;
 }
 
@@ -3661,10 +3665,21 @@ SesToggleCB(Widget w, XtPointer client_data, XtPointer call_data)
     SesRead();
     if (row == SES_WM)
     {
-        /* automatic -> dtwm -> xfwm4 -> automatic */
+        /* automatic -> dtwm -> xfwm4 -> KWin -> i3 -> automatic,
+         * skipping the window managers that are not installed */
+        static const char *wms[] = { NULL, "dtwm", "xfwm4", "kwin_x11",
+                                     "i3" };
+        const int nwm = sizeof(wms) / sizeof(wms[0]);
         const char *v = sesValue[SES_WM];
+        int k, cur = 0;
 
-        SesSet(SES_WM, !v ? "dtwm" : strcmp(v, "dtwm") == 0 ? "xfwm4" : NULL);
+        for (k = 1; k < nwm; k++)
+            if (v && strcmp(v, wms[k]) == 0)
+                cur = k;
+        for (k = (cur + 1) % nwm; k > 1 && !TermInstalled(wms[k]);
+             k = (k + 1) % nwm)
+            ;
+        SesSet(SES_WM, wms[k]);
     }
     else
     {
