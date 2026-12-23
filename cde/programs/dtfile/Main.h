@@ -557,6 +557,8 @@ extern void CurrentDirectoryIconMotion(
                         Widget w,
                         XtPointer client_data,
                         XEvent *event) ;
+extern void RefreshStatusLine(
+                        FileMgrRec *file_mgr_rec ) ;
 extern void ShowFastChangeDir(
                         FileMgrRec *file_mgr_rec,
                         FileMgrData *file_mgr_data ) ;

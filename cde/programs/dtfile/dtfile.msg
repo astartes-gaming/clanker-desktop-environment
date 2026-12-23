@@ -144,6 +144,8 @@ $ Message 2-9 are obsolete
 10 %d Item(s)
 11 %d Item(s)...
 12 %d Item(s) %d Hidden
+40 ", %d selected (%s)"
+41 ", %s free"
 
 
 
