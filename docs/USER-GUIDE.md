@@ -325,7 +325,14 @@ settings are in `~/.dt/search`.
   manages the windows, with CDE-style frames and window menu in your
   palette. Without it, or with `DT_WINDOW_MANAGER=dtwm`, CDE's dtwm
   does everything as before. Settings > Session > *Window manager*
-  switches between them (next login).
+  switches between them (next login), and also offers, when installed:
+  - **KWin** (KDE's window manager, X11 version): its own frames for now.
+  - **i3** (tiling): windows fill the screen side by side; the Front
+    Panel and dialogs float. Without an i3 configuration of your own, a
+    CLDE one is written to `~/.dt/i3/config` (Super+Return opens a
+    terminal, Super+arrows move the focus, Super+1..4 change workspace;
+    log out with the Front Panel's Exit button). Edit it, or make
+    `~/.config/i3/config`, which is then used instead.
 
 ## Multiple monitors
 
@@ -647,7 +654,7 @@ login.
 
 | Variable | Effect |
 |---|---|
-| `DT_WINDOW_MANAGER=dtwm` / `xfwm4` | Choose the window manager (default: xfwm4 when installed) |
+| `DT_WINDOW_MANAGER=dtwm` / `xfwm4` / `kwin_x11` / `i3` | Choose the window manager (default: xfwm4 when installed) |
 | `DT_NO_DBUS=1` | Don't start a D-Bus session bus |
 | `DT_NO_XDG_AUTOSTART=1` | Don't run autostart applications |
 | `DT_NO_TOUCHPAD=1` | Don't apply the touchpad settings |

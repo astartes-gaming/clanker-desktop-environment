@@ -1,0 +1,75 @@
+#!/bin/sh
+#####################################################################
+##  dtaltwm-i3config - print the CLDE default configuration for i3.
+##
+##  dtaltwm writes it to ~/.dt/i3/config when i3 is the window manager
+##  and the user has no i3 configuration of their own.
+##
+##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
+#####################################################################
+
+bin=`dirname $0`
+cat <<END
+# i3 in the Clanker Desktop Environment.  Written once by dtaltwm; edit
+# it freely (or make ~/.config/i3/config, which is then used instead).
+
+set \$mod Mod4
+font -misc-fixed-medium-r-normal--13-120-75-75-c-70-iso10646-1
+floating_modifier \$mod
+focus_follows_mouse no
+
+# The Front Panel (dtwm -panelonly) and dialogs float above the tiles.
+for_window [class="^Dtwm\$"] floating enable, sticky enable, border none
+for_window [window_type="dialog"] floating enable
+for_window [window_role="pop-up"] floating enable
+no_focus [class="^Dtwm\$"]
+
+# Start programs
+bindsym \$mod+Return exec $bin/dtterminal
+bindsym \$mod+e exec $bin/dtfile
+bindsym \$mod+Shift+q kill
+
+# Move the focus, and the window
+bindsym \$mod+Left focus left
+bindsym \$mod+Down focus down
+bindsym \$mod+Up focus up
+bindsym \$mod+Right focus right
+bindsym \$mod+Shift+Left move left
+bindsym \$mod+Shift+Down move down
+bindsym \$mod+Shift+Up move up
+bindsym \$mod+Shift+Right move right
+
+# Layout
+bindsym \$mod+h split h
+bindsym \$mod+v split v
+bindsym \$mod+f fullscreen toggle
+bindsym \$mod+s layout stacking
+bindsym \$mod+w layout tabbed
+bindsym \$mod+t layout toggle split
+bindsym \$mod+Shift+space floating toggle
+bindsym \$mod+space focus mode_toggle
+
+# Workspaces (the Front Panel's buttons switch them too)
+bindsym \$mod+1 workspace number 1
+bindsym \$mod+2 workspace number 2
+bindsym \$mod+3 workspace number 3
+bindsym \$mod+4 workspace number 4
+bindsym \$mod+Shift+1 move container to workspace number 1
+bindsym \$mod+Shift+2 move container to workspace number 2
+bindsym \$mod+Shift+3 move container to workspace number 3
+bindsym \$mod+Shift+4 move container to workspace number 4
+
+# Reload this file; log out from the Front Panel's Exit button.
+bindsym \$mod+Shift+c reload
+bindsym \$mod+Shift+r restart
+
+mode "resize" {
+    bindsym Left resize shrink width 10 px or 10 ppt
+    bindsym Down resize grow height 10 px or 10 ppt
+    bindsym Up resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindsym \$mod+r mode "resize"
+END
