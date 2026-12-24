@@ -48,6 +48,9 @@
 #include <Xm/DropTrans.h>
 #include <ctype.h>
 #include <wctype.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/wait.h>
 
 /* This is for Sun's two button mouse */
 
@@ -3076,4 +3079,161 @@ _DtTermPrimSelectProcessCancel(
        XtRemoveTimeOut(selectInfo->selectID);
        selectInfo->selectID = 0;
     }
+}
+
+
+/*
+ * Clanker: Ctrl+click on a web address (http://, https://, ftp://,
+ * file://, mailto: or www.) opens it with xdg-open, as other terminals
+ * do.  The address is taken from the line under the pointer; xdg-open
+ * runs without a shell, detached, with the terminal's files closed.
+ */
+static int
+urlChar(int c)
+{
+    return (c > ' ' && c < 0x7f && !strchr("<>\"`{}|\\^", c));
+}
+
+int
+_DtTermPrimFindUrl
+(
+    const char *line,
+    int len,
+    int off,
+    char *out,
+    int outlen
+)
+{
+    static const char *prefix[] = { "https://", "http://", "ftp://",
+                                    "file://", "mailto:", "www.", NULL };
+    int left, right, start = -1, i, n;
+
+    if (off >= len && len > 0)
+        off = len - 1;
+    if (off < 0 || off >= len)
+        return 0;
+    if (!urlChar((unsigned char) line[off]))
+        return 0;
+    for (left = off; left > 0 && urlChar((unsigned char) line[left - 1]);
+         left--)
+        ;
+    for (right = off; right < len && urlChar((unsigned char) line[right]);
+         right++)
+        ;
+    for (i = left; i <= off && start < 0; i++)
+    {
+        int k;
+
+        for (k = 0; prefix[k]; k++)
+            if (right - i > (int) strlen(prefix[k]) &&
+                strncmp(line + i, prefix[k], strlen(prefix[k])) == 0)
+            {
+                start = i;
+                break;
+            }
+    }
+    if (start < 0)
+        return 0;
+    /* trailing punctuation belongs to the sentence, not the address */
+    while (right > start && strchr(".,;:!?'", line[right - 1]))
+        right--;
+    if (right > start && line[right - 1] == ')')
+    {
+        int open = 0, close = 0;
+
+        for (i = start; i < right; i++)
+        {
+            if (line[i] == '(') open++;
+            if (line[i] == ')') close++;
+        }
+        if (close > open)
+            right--;
+    }
+    n = right - start;
+    if (n <= 4 || off >= right)
+        return 0;
+    if (strncmp(line + start, "www.", 4) == 0)
+    {
+        if (n + 8 > outlen)
+            return 0;
+        memcpy(out, "http://", 7);
+        memcpy(out + 7, line + start, n);
+        out[n + 7] = '\0';
+    }
+    else
+    {
+        if (n + 1 > outlen)
+            return 0;
+        memcpy(out, line + start, n);
+        out[n] = '\0';
+    }
+    return 1;
+}
+
+void
+_DtTermPrimSelectOpenUrl
+(
+    Widget w,
+    XEvent *event,
+    String *params,
+    Cardinal *num_params
+)
+{
+    DtTermPrimitiveWidget tw = (DtTermPrimitiveWidget) w;
+    DtTermPrimData tpd = tw->term.tpd;
+    XButtonEvent *bev = (XButtonEvent *) event;
+    TermBuffer pb;
+    short row, col, width;
+    char *line, *pre, url[2048];
+    int len, off, fd;
+    pid_t pid;
+
+    if (event == NULL ||
+        (event->type != ButtonPress && event->type != ButtonRelease) ||
+        tpd->selectInfo == NULL || bev->x < (int) tpd->offsetX)
+        return;
+    posToBufferRowCol(tw, xyToPos(tw, bev->x, bev->y), &pb, &row, &col);
+    col = (bev->x - tpd->offsetX) / (int) tpd->cellWidth;
+    if (pb == NULL)
+        return;
+    width = _DtTermPrimBufferGetLineWidth(pb, row);
+    if (width <= 0 || col >= width)
+        return;
+    line = XtMalloc((width + 1) * MB_CUR_MAX + 1);
+    pre = XtMalloc((width + 1) * MB_CUR_MAX + 1);
+    len = _DtTermPrimBufferGetText(pb, row, 0, width, line, False);
+    off = col > 0 ? _DtTermPrimBufferGetText(pb, row, 0, col, pre, False) : 0;
+    XtFree(pre);
+    if (len <= 0 || off < 0 || off > len ||
+        !_DtTermPrimFindUrl(line, len, off, url, sizeof(url)))
+    {
+        XtFree(line);
+        return;
+    }
+    XtFree(line);
+
+    if ((pid = fork()) == 0)
+    {
+        if (fork() == 0)
+        {
+            int max = (int) sysconf(_SC_OPEN_MAX);
+
+            (void) setsid();
+            if ((fd = open("/dev/null", O_RDWR)) >= 0)
+            {
+                (void) dup2(fd, 0);
+                (void) dup2(fd, 1);
+                (void) dup2(fd, 2);
+            }
+            if (max < 0 || max > 4096)
+                max = 4096;
+            for (fd = 3; fd < max; fd++)
+                (void) close(fd);
+            execlp("xdg-open", "xdg-open", url, (char *) NULL);
+            _exit(127);
+        }
+        _exit(0);
+    }
+    if (pid > 0)
+        (void) waitpid(pid, NULL, 0);
 }

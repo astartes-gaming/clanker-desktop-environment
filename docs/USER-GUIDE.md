@@ -93,6 +93,9 @@ see the [README](../README.md).
   (see [Using Xfce applications](#using-xfce-applications)).
 - **Open Terminal Here**: right-click a folder in the File Manager and
   choose *Open Terminal Here* for a Terminal that starts in that folder.
+- **Web addresses in the Terminal**: hold Ctrl and click an address
+  (`https://`, `http://`, `ftp://`, `file://`, `mailto:` or `www.`) to
+  open it in your browser (through `xdg-open`).
 - **File Manager keys**: Ctrl+L puts the cursor in the path bar with the
   path selected (type a folder and press Return; File > Go To... still
   opens the Go To dialog), Ctrl+A selects all files (click a file first,

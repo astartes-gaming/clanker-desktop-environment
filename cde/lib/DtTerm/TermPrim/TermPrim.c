@@ -169,6 +169,7 @@ static XtActionsRec actionsList[] = {
     {"insert",		        _DtTermPrimActionKeyInput},
     {"key-release",		_DtTermPrimActionKeyRelease},
     {"grab-focus",		_DtTermPrimSelectGrabFocus},
+    {"open-url",		_DtTermPrimSelectOpenUrl},
     {"select-adjust",		_DtTermPrimSelectExtend},
     {"extend-end",		_DtTermPrimSelectExtendEnd},
     {"extend-start",            _DtTermPrimSelectExtendStart},
@@ -502,6 +503,7 @@ static char defaultTranslations[] = "\
 	<Key>KP_Tab:		tab()\n\
 	<KeyRelease>:		key-release()\n\
 	<KeyPress>:		insert()\n\
+        Ctrl~Shift<Btn1Down>:   open-url()\n\
         ~Shift~Ctrl<Btn1Down>:  grab-focus()\n\
         Shift~Ctrl<Btn1Down>:   extend-start()\n\
         ~Ctrl<Btn1Motion>:      select-adjust()\n\
