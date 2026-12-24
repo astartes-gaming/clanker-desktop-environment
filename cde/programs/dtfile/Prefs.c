@@ -760,6 +760,24 @@ Create(
    XtAddCallback(temp, XmNhelpCallback, (XtCallbackProc)HelpRequestCB, 
                  HELP_PREFERENCES_ORDER_STR);
 
+   /* Clanker: the order the Details view's Permissions column sorts by */
+   label_string = XmStringCreateLocalized (((char *)GETMESSAGE(23, 40, "By Permissions")));
+   n = 0;
+   XtSetArg (args[n], XmNlabelString, label_string);            n++;
+   XtSetArg (args[n], XmNtopAttachment, XmATTACH_WIDGET);       n++;
+   XtSetArg (args[n], XmNtopWidget, temp);                      n++;
+   XtSetArg (args[n], XmNtopOffset, offset);                    n++;
+   XtSetArg (args[n], XmNleftAttachment, XmATTACH_FORM);        n++;
+   XtSetArg (args[n], XmNindicatorType, XmONE_OF_MANY);         n++;
+   preferences_rec->order_permissions = temp =
+      XmCreateToggleButtonGadget (group_form, "by_permissions", args, n);
+   XtManageChild (temp);
+   XmStringFree (label_string);
+   XtAddCallback (temp, XmNvalueChangedCallback, ToggleCallback, 
+                  (XtPointer) preferences_rec);
+   XtAddCallback(temp, XmNhelpCallback, (XtCallbackProc)HelpRequestCB, 
+                 HELP_PREFERENCES_ORDER_STR);
+
 
    /*  Create the file direction container and widgets  */
 
@@ -1251,6 +1269,7 @@ SetValues(
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
    }
    else if (preferences_data->order == ORDER_BY_ALPHABETICAL)
    {
@@ -1258,6 +1277,7 @@ SetValues(
       XtSetValues (preferences_rec->order_alphabetical, true_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
    }
    else if (preferences_data->order == ORDER_BY_DATE)
    {
@@ -1265,6 +1285,7 @@ SetValues(
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_date, true_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
    }
    else if (preferences_data->order == ORDER_BY_SIZE)
    {
@@ -1272,6 +1293,15 @@ SetValues(
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, true_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
+   }
+   else if (preferences_data->order == ORDER_BY_PERMISSIONS)
+   {
+      XtSetValues (preferences_rec->order_file_type, false_args, 1);
+      XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
+      XtSetValues (preferences_rec->order_date, false_args, 1);
+      XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, true_args, 1);
    }
 
    if (preferences_data->direction == DIRECTION_ASCENDING)
@@ -1573,6 +1603,7 @@ ToggleCallback(
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
       XtSetValues (preferences_rec->order_file_type, true_args, 1);
    }
    else if (w == preferences_rec->order_alphabetical)
@@ -1580,6 +1611,7 @@ ToggleCallback(
       XtSetValues (preferences_rec->order_file_type, false_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
       XtSetValues (preferences_rec->order_alphabetical, true_args, 1);
    }
    else if (w == preferences_rec->order_date)
@@ -1587,6 +1619,7 @@ ToggleCallback(
       XtSetValues (preferences_rec->order_file_type, false_args, 1);
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
       XtSetValues (preferences_rec->order_date, true_args, 1);
    }
    else if (w == preferences_rec->order_size)
@@ -1595,6 +1628,15 @@ ToggleCallback(
       XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
       XtSetValues (preferences_rec->order_date, false_args, 1);
       XtSetValues (preferences_rec->order_size, true_args, 1);
+      XtSetValues (preferences_rec->order_permissions, false_args, 1);
+   }
+   else if (w == preferences_rec->order_permissions)
+   {
+      XtSetValues (preferences_rec->order_file_type, false_args, 1);
+      XtSetValues (preferences_rec->order_alphabetical, false_args, 1);
+      XtSetValues (preferences_rec->order_date, false_args, 1);
+      XtSetValues (preferences_rec->order_size, false_args, 1);
+      XtSetValues (preferences_rec->order_permissions, true_args, 1);
    }
    else if (w == preferences_rec->direction_ascending)
    {
@@ -1709,6 +1751,8 @@ GetPreferencesValues(
    if (set) preferences_data->order = ORDER_BY_DATE;
    XtGetValues (preferences_rec->order_size, args, 1);
    if (set) preferences_data->order = ORDER_BY_SIZE;
+   XtGetValues (preferences_rec->order_permissions, args, 1);
+   if (set) preferences_data->order = ORDER_BY_PERMISSIONS;
 
    XtGetValues (preferences_rec->direction_ascending, args, 1);
    if (set) preferences_data->direction = DIRECTION_ASCENDING;
