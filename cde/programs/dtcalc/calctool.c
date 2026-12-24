@@ -38,6 +38,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <time.h>
+#include <fcntl.h>
 #include <sys/types.h>
 #include <sys/file.h>
 #include <sys/param.h>
@@ -359,6 +360,7 @@ do_dtcalc(int argc, char **argv)
 
   init_text() ;               /* Setup text strings depending upon language. */
   init_vars() ;               /* Setup default values for variables. */
+  load_last_mode() ;          /* Clanker: the mode used last time. */
   key_init() ;                /* Determine numeric function keys. */
   load_resources() ;          /* Get resources from various places. */
   read_resources() ;          /* Read resources from merged database. */
@@ -864,6 +866,83 @@ handle_menu_selection(int n, int item)
           v->ismenu = 0 ;
         }
     }
+}
+
+/*
+ * Clanker: remember the calculator mode (Scientific, Financial, Developer)
+ * between runs in ~/.dt/dtcalc.mode, so the calculator opens the way it
+ * was left.  Read after the defaults and before the resources and the
+ * command line, so -mode and a restored session still win.  Saved when
+ * the mode changes; nothing is written if ~/.dt doesn't exist.
+ */
+static int saved_mode = -1;
+
+/* Fixed (untranslated) names, so a language change keeps the setting. */
+static const char *
+mode_key(int i)
+{
+  switch (i)
+    {
+      case FINANCIAL:  return "FINANCIAL";
+      case LOGICAL:    return "LOGICAL";
+      case SCIENTIFIC: return "SCIENTIFIC";
+    }
+  return "";
+}
+
+static int
+last_mode_path(char *buf, size_t len)
+{
+  char *home = getenv("HOME");
+
+  if (home == NULL || *home == '\0')
+    return 0;
+  return snprintf(buf, len, "%s/.dt/dtcalc.mode", home) < (int) len;
+}
+
+void
+load_last_mode(void)
+{
+  char path[MAXPATHLEN], line[32];
+  FILE *fp;
+  int i;
+
+  if (!last_mode_path(path, sizeof(path)) || (fp = fopen(path, "r")) == NULL)
+    return;
+  if (fgets(line, sizeof(line), fp) != NULL)
+    {
+      line[strcspn(line, "\n")] = '\0';
+      for (i = 0; i < MAXMODES; i++)
+        if (strcmp(line, mode_key(i)) == 0)
+          {
+            v->modetype = (enum mode_type) i;
+            saved_mode = i;
+            break;
+          }
+    }
+  fclose(fp);
+}
+
+void
+save_last_mode(void)
+{
+  char path[MAXPATHLEN];
+  int fd, flags = O_WRONLY | O_CREAT | O_TRUNC;
+  size_t n;
+
+  if ((int) v->modetype == saved_mode || (int) v->modetype < 0 ||
+      (int) v->modetype >= MAXMODES || !last_mode_path(path, sizeof(path)))
+    return;
+#ifdef O_NOFOLLOW
+  flags |= O_NOFOLLOW;
+#endif
+  if ((fd = open(path, flags, 0600)) < 0)
+    return;
+  n = strlen(mode_key((int) v->modetype));
+  if (write(fd, mode_key((int) v->modetype), n) == (ssize_t) n &&
+      write(fd, "\n", 1) == 1)
+    saved_mode = (int) v->modetype;
+  close(fd);
 }
 
 /* Setup default values for various variables. */

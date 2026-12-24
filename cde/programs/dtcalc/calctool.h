@@ -629,6 +629,8 @@ void init_graphics(void);
 void init_options(void);
 void init_text(void);
 void init_vars(void);
+void load_last_mode(void);
+void save_last_mode(void);
 void key_init(void);
 void load_resources(void);
 void make_frames(void);
