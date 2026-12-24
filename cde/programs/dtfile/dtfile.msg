@@ -1324,6 +1324,7 @@ $ Messages 2-20 and 23-29 are labels for the Set Preferences dialog
 12 Alphabetically
 13 By Date
 14 By Size
+40 By Permissions
 15 Direction
 16 Ascending
 17 Descending

@@ -136,6 +136,7 @@ typedef struct
    Widget order_alphabetical;
    Widget order_date;
    Widget order_size;
+   Widget order_permissions;
    Widget direction_ascending;
    Widget direction_descending;
    Widget position;
