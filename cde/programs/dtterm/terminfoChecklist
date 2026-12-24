@@ -171,7 +171,7 @@ kdch1=\E[3~,			/* sent by delete-character key */
 ##kdl1,				/* sent by delete-line key */
 ##ked,				/* sent by clear-to-end-of-screen key */
 ##kel,				/* sent by clear-to-end-of-line key */
-##kend,				/* sent by end key */
+kend=\E[F,			/* sent by end key */
 ##kent,				/* sent by enter/send key */
 ##kext,				/* sent by exit key */
 ##kf0,				/* sent by function key f0 */
@@ -240,7 +240,7 @@ kf20=\E[34~,			/* sent by function key f20 */
 ##kf63,				/* sent by function key f63 */
 kfnd=\E[1~,			/* sent by find key */
 khlp=\E[28~,			/* sent by help key */
-##khome,			/* sent by home key */
+khome=\E[H,			/* sent by home key */
 ##khts,				/* sent by set-tab key */
 kich1=\E[2~,			/* sent by ins-char/enter ins-mode key */
 ##kil1,				/* sent by insert-line key */
