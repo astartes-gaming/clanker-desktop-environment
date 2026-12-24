@@ -146,7 +146,7 @@ static XtResource resources[] =
 
    {
      "mode", "Mode", XmRString, sizeof (char *),
-     XtOffset (ApplicationArgsPtr, mode), XmRImmediate, (XtPointer)"scientific",
+     XtOffset (ApplicationArgsPtr, mode), XmRImmediate, (XtPointer)NULL,
    },
 
    {
@@ -2903,6 +2903,7 @@ switch_mode(enum mode_type curmode)
   Arg args[2];
 
   v->modetype = curmode ;
+  save_last_mode() ;
   XtSetArg(args[0], XmNmenuHistory, modeArry[(int)curmode]);
   XtSetValues( X->modevals[(int)MODEITEM], args, 1);
   if((int)curmode == (int)FINANCIAL)
@@ -3700,8 +3701,11 @@ read_resources(void)    /* Read all possible resources from the database. */
      v->dtype = (enum base_type) 1;
   }
 
-  /* set the mode */
-  if(strcmp(application_args.mode, "scientific") == 0)
+  /* set the mode (Clanker: no mode resource keeps the one used last
+     time, from ~/.dt/dtcalc.mode, or Scientific) */
+  if(application_args.mode == NULL)
+     ;
+  else if(strcmp(application_args.mode, "scientific") == 0)
      v->modetype = (enum base_type) 2 ;
   else if(strcmp(application_args.mode, "financial") == 0)
      v->modetype = (enum base_type) 0 ;
