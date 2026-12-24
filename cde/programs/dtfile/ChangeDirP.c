@@ -839,7 +839,7 @@ AppendSelectionAndFree(FileMgrData *file_mgr_data, char *end)
    if (n > 0 && file_mgr_data->selection_list)
    {
       double total = 0;
-      int i;
+      int i, r;
 
       for (i = 0; i < n; i++)
       {
@@ -849,7 +849,11 @@ AppendSelectionAndFree(FileMgrData *file_mgr_data, char *end)
             total += (double) fvd->file_data->stat.st_size;
       }
       FormatSize (total, size, sizeof (size));
-      p += snprintf (p, 48, GETMESSAGE(3, 40, ", %d selected (%s)"), n, size);
+      r = snprintf (p, 48, GETMESSAGE(3, 40, ", %d selected (%s)"), n, size);
+
+      /* a long translation is cut at 47 bytes: carry on from its end */
+      if (r > 0)
+         p += r < 48 ? r : 47;
    }
    if (file_mgr_data->current_directory &&
        statvfs (file_mgr_data->current_directory, &vfs) == 0)
