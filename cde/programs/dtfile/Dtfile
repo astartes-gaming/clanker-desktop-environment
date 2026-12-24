@@ -66,6 +66,12 @@ Dtfile*fileMenu.changeTo.acceleratorText:             Ctrl+L
 Dtfile*fileMenu.changeTo.accelerator:                 Ctrl<Key>l
 Dtfile*fileMenu.newFolder.acceleratorText:            Ctrl+Shift+N
 Dtfile*fileMenu.newFolder.accelerator:                Ctrl Shift<Key>n
+Dtfile*viewMenu.viewIcons.acceleratorText:            Ctrl+1
+Dtfile*viewMenu.viewIcons.accelerator:                Ctrl<Key>1
+Dtfile*viewMenu.viewSmallIcons.acceleratorText:       Ctrl+2
+Dtfile*viewMenu.viewSmallIcons.accelerator:           Ctrl<Key>2
+Dtfile*viewMenu.viewDetails.acceleratorText:          Ctrl+3
+Dtfile*viewMenu.viewDetails.accelerator:              Ctrl<Key>3
 
 !######
 !# Here are some additional accelerators we decided not to set by 

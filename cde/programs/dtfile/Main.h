@@ -1276,6 +1276,10 @@ extern void UpdatePreferencesDialog (
 
 /* prototype for PrefsP.c */
 
+extern void SetViewModeCB(
+                        Widget w,
+                        XtPointer client_data,
+                        XtPointer callback) ;
 extern void ShowPreferencesDialog(
                         Widget w,
                         XtPointer client_data,
