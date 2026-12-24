@@ -428,8 +428,10 @@ Settings > Accessibility. Each line is a switch: select it and press
 **On-Screen Keyboard** in the same window shows or hides the keyboard
 right away.
 
-For **high contrast**, choose the *BlackWhite* or *WhiteBlack* palette in
-Settings > Color. For **larger text**, use Settings > Font.
+For **high contrast**, choose the *HighContrast* (white text on black,
+yellow active window) or *HighContrastLight* (black on white, navy active
+window) palette in Settings > Color.  (*BlackWhite* and *WhiteBlack* are
+only listed on monochrome displays.) For **larger text**, use Settings > Font.
 
 These settings work on any X server (they are the keyboard's built-in
 AccessX features) and are applied again at every login.
