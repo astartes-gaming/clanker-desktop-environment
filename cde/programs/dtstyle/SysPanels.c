@@ -3947,7 +3947,7 @@ AccRefresh(Panel *p)
     }
     PanelBusy(p, False);
     PanelSetStatus(p, MSG(104,
-        "Accessibility (high-contrast colors: Color > BlackWhite or WhiteBlack):"));
+        "Accessibility (high-contrast colors: Color > HighContrast or HighContrastLight):"));
 }
 
 static void
