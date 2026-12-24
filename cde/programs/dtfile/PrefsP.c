@@ -162,6 +162,55 @@ ShowPreferencesDialog(
 
 /************************************************************************
  *
+ *  SetViewModeCB
+ *	View > Icons / Small Icons / Details (Ctrl+1/2/3): switch how this
+ *	view's files are shown, as Set View Options would, without the
+ *	dialog.  client_data is BY_NAME_AND_ICON, BY_NAME_AND_SMALL_ICON or
+ *	BY_ATTRIBUTES.  Ignored while the Set View Options dialog is up,
+ *	so that its Apply doesn't undo it.
+ *
+ ************************************************************************/
+
+void
+SetViewModeCB(
+        Widget w,
+        XtPointer client_data,
+        XtPointer callback )
+{
+   FileMgrRec  * file_mgr_rec;
+   DialogData  * dialog_data;
+   FileMgrData * file_mgr_data;
+   PreferencesData * preferences_data;
+   unsigned char view = (unsigned char) (long) client_data;
+   Arg args[1];
+   Widget mbar = XmGetPostedFromWidget(XtParent(w));
+
+   XmUpdateDisplay (w);
+   XtSetArg(args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues(mbar, args, 1);
+
+   if ((file_mgr_rec->menuStates & PREFERENCES) == 0)
+      return;
+   /* Ignore accelerators received after we're unposted */
+   if ((dialog_data = _DtGetInstanceData ((XtPointer)file_mgr_rec)) == NULL)
+      return;
+   file_mgr_data = (FileMgrData *) dialog_data->data;
+   if (file_mgr_data->view == view)
+      return;
+
+   preferences_data = (PreferencesData *) file_mgr_data->preferences->data;
+   if (file_mgr_data->show_type == MULTIPLE_DIRECTORY)
+      file_mgr_data->view_tree = preferences_data->view_tree = view;
+   else
+      file_mgr_data->view_single = preferences_data->view_single = view;
+   file_mgr_data->view = view;
+   file_mgr_data->newSize = True;
+   FileMgrRedisplayFiles (file_mgr_rec, file_mgr_data, False);
+}
+
+
+/************************************************************************
+ *
  *  PreferencesChange
  *	Callback functions invoked from the current directory dialog's
  *	apply button being pressed.  This function updates and redisplays

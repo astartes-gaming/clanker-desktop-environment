@@ -93,6 +93,7 @@
 #include "FileMgr.h"
 #include "Desktop.h"
 #include "Main.h"
+#include "Prefs.h"
 #include "Help.h"
 #include "SharedMsgs.h"
 
@@ -100,9 +101,9 @@
 #define INDICATOR_TIME 12
 
 #if defined(ADD_SHOW_TRASH)
-static int menuItemCount = 52;
+static int menuItemCount = 55;
 #else
-static int menuItemCount = 51;
+static int menuItemCount = 54;
 #endif
 static MenuDesc * mainMenu = NULL;
 static Widget * actionsPaneId = NULL;
@@ -476,6 +477,34 @@ CreateMenu(
       mainMenu[j].helpData = HELP_PREFERENCES_COMMAND_STR;
       mainMenu[j].name = "setViewOptions";
       mainMenu[j++].activateCallback = ShowPreferencesDialog;
+
+      /* Clanker: switch the view without the Set View Options dialog */
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].maskBit = PREFERENCES;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 170, "Icons"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 171, "I"));
+      mainMenu[j].helpData = HELP_PREFERENCES_COMMAND_STR;
+      mainMenu[j].name = "viewIcons";
+      mainMenu[j].activateData = (XtPointer) (long) BY_NAME_AND_ICON;
+      mainMenu[j++].activateCallback = SetViewModeCB;
+
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].maskBit = PREFERENCES;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 172, "Small Icons"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 173, "m"));
+      mainMenu[j].helpData = HELP_PREFERENCES_COMMAND_STR;
+      mainMenu[j].name = "viewSmallIcons";
+      mainMenu[j].activateData = (XtPointer) (long) BY_NAME_AND_SMALL_ICON;
+      mainMenu[j++].activateCallback = SetViewModeCB;
+
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].maskBit = PREFERENCES;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 174, "Details"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 175, "D"));
+      mainMenu[j].helpData = HELP_PREFERENCES_COMMAND_STR;
+      mainMenu[j].name = "viewDetails";
+      mainMenu[j].activateData = (XtPointer) (long) BY_ATTRIBUTES;
+      mainMenu[j++].activateCallback = SetViewModeCB;
 
       defaultEnvBtn = &(mainMenu[j].widget);
       mainMenu[j].type = MENU_BUTTON;

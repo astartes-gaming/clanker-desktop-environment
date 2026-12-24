@@ -1196,6 +1196,12 @@ $ Messages 160-164 are the Details view column titles
 162 Type
 163 Modified
 164 Permissions
+170 Icons
+171 I
+172 Small Icons
+173 m
+174 Details
+175 D
 
 
 
