@@ -405,6 +405,7 @@ static char defaultTranslations[] = "\
 	~Shift<Key>F35:		vt-function-key-execute(35, function)\n\
 	<KeyRelease>:		key-release()\n\
 	<KeyPress>:		insert()\n\
+        Ctrl~Shift<Btn1Down>:   open-url()\n\
         ~Shift~Ctrl<Btn1Down>:	grab-focus()\n\
         Shift~Ctrl<Btn1Down>:   extend-start()\n\
 	~Ctrl<Btn1Motion>:      select-adjust()\n\

@@ -145,6 +145,27 @@ _termSelectInSelection
     short  *selLength
 );
 
+/* Clanker: Ctrl+click opens the web address under the pointer */
+extern void
+_DtTermPrimSelectOpenUrl
+(
+    Widget w,
+    XEvent *event,
+    String *params,
+    Cardinal *num_params
+);
+
+/* Clanker: the URL around byte offset off of line (len bytes), or 0 */
+extern int
+_DtTermPrimFindUrl
+(
+    const char *line,
+    int len,
+    int off,
+    char *out,
+    int outlen
+);
+
 extern
 void
 _DtTermPrimSelectGrabFocus
