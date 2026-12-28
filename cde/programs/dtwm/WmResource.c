@@ -955,6 +955,36 @@ XtResource wmGlobalResources[] =
     },
 
     {
+	WmNsystemTrayMode,		/* Clanker: WmSysTray.c */
+	WmCSystemTrayMode,
+	XtRString,
+	sizeof (String),
+        XtOffsetOf(WmGlobalData, systemTrayMode),
+	XtRImmediate,
+	(XtPointer)"panel"
+    },
+
+    {
+	WmNsystemTrayTilePosition,
+	WmCSystemTrayTilePosition,
+	XtRString,
+	sizeof (String),
+        XtOffsetOf(WmGlobalData, systemTrayTilePosition),
+	XtRImmediate,
+	(XtPointer)"topRight"
+    },
+
+    {
+	WmNsystemTrayTileSize,
+	WmCSystemTrayTileSize,
+	XtRInt,
+	sizeof (int),
+        XtOffsetOf(WmGlobalData, systemTrayTileSize),
+	XtRImmediate,
+	(XtPointer)40
+    },
+
+    {
 	WmNhelpDirectory,
 	WmCHelpDirectory,
 	XtRString,

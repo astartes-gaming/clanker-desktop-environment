@@ -2091,6 +2091,9 @@ typedef struct _WmGlobalData
     Boolean     raiseKeyFocus;                  /* resource */
     Boolean     multiScreen;                  	/* resource */
     Boolean     panelOnly;	/* -panelonly: another window manager runs */
+    String	systemTrayMode;			/* resource: panel or tiles */
+    String	systemTrayTilePosition;		/* resource: tile corner */
+    int		systemTrayTileSize;		/* resource: tile pixels */
     String	screenList;			/* resource */
     int		showFeedback;			/* resource */
     Boolean	refreshByClearing;		/* resource */

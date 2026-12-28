@@ -238,6 +238,16 @@ monitor, or qps. Without one, it shows `htop` or `top` in a terminal.
 **System tray**: works with any application that uses the standard X11
 tray (XEMBED). If another tray program is already running, it keeps the
 icons. `DT_NO_SYSTRAY=1` turns the tray off.
+To have the tray icons outside the Front Panel, each in a tile of its
+own on the desktop as in GNUstep and Window Maker, put
+`Dtwm*systemTrayMode: tiles` in `~/.Xdefaults` and restart the
+Workspace Manager (Workspace menu → Restart Workspace Manager); `panel`
+puts them back. The tiles stand in a column at the top right corner
+(`Dtwm*systemTrayTilePosition: topLeft`, `bottomLeft` or `bottomRight`
+for another corner; `Dtwm*systemTrayTileSize: 48` for bigger tiles),
+show on every workspace and stay above windows. Drag a tile by its
+edge, or anywhere with Alt held, to move it: each application's tile
+goes back there next time (kept in `~/.dt/dtwm-traytiles`).
 
 **Mouse wheel**: scrolls whatever is under the pointer in CDE
 applications: Help windows, File Manager, and dialogs and panels with a
