@@ -405,6 +405,33 @@ $    THIS COMMENT FOR DTSESSION TEAM ONLY -- SmHelp.c --
 $ LOCALIZE Set 29
 1 Session Manager Help
 
+$set 30
+$    THIS COMMENT FOR DTSESSION TEAM ONLY -- SmCommun.c --
+$ LOCALIZE Set 30
+$ Set 30 is shown above message 18/36 ("The desktop messaging system
+$ could not be started") when dtsession finds what is wrong.  Keep the
+$ command names, file names and the %s/%d.  In message 7 the first and
+$ second %s are both the computer's name.
+1 Found the following problem(s):
+2 The ToolTalk server program "ttsession" is not in your PATH.\n\
+Check that the desktop is installed and that its bin folder\n\
+(for example /usr/dt/bin) is in PATH.
+3 rpcbind (the RPC port mapper) is installed but not running.\n\
+Start it as root and make it start at boot, for example:\n\
+    service rpcbind start   or   systemctl enable --now rpcbind
+4 rpcbind (the RPC port mapper) is not installed. ToolTalk needs it:\n\
+install the rpcbind package (called portmap on some older\n\
+systems), start it, and make it start at boot.
+5 The loopback network (127.0.0.1) is not working.\n\
+Bring up the loopback interface as root, for example:\n\
+    ip link set lo up   or   ifconfig lo0 127.0.0.1 up
+6 rpcbind on 127.0.0.1 port %d does not answer.\n\
+A firewall may be blocking the loopback network.
+7 This computer's name "%s" cannot be resolved.\n\
+Add it to /etc/hosts as root, for example with this line:\n\
+    127.0.1.1   %s
+8 Your home folder %.900s is missing or not writable.
+
 
 $ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 $ 
