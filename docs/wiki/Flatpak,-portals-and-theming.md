@@ -8,6 +8,11 @@ points Qt at it. With `xsettingsd` installed, running GTK applications
 switch to the new colors at once; without it they pick them up when
 restarted.
 
+A `GTK_THEME` set for every desktop (for example `GTK_THEME=Adwaita` in
+`/etc/environment`) would override the `CDE` theme; while `xsettingsd`
+runs, CDE sessions export it empty (GTK treats that as unset), also
+for programs D-Bus starts, and the value is back in other desktops.
+
 | Toolkit | How it follows the palette |
 |---|---|
 | GTK 3 / GTK 4 | The `CDE` theme, announced over XSETTINGS (`dtxsettings`) |

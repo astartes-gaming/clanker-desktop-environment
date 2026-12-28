@@ -497,6 +497,9 @@ AccessX features) and are applied again at every login.
 - GTK applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.
+  A `GTK_THEME` set for all desktops (for example in
+  `/etc/environment`) no longer hides the palette: CDE sessions empty
+  it while `xsettingsd` runs.
 - **CDE's icons everywhere**: Settings > Session > **Icons** switches GTK
   applications (and Qt ones that follow GTK, see above) and the
   application menu to CDE's own icons: folders, the home folder,
