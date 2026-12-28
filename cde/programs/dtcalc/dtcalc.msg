@@ -1260,6 +1260,25 @@ $ -
 $ -
 $ -
 $ -
+$set 8
+$ Clanker: the History window (history.c): the results of the session.
+$ 1 is its window title; 2-5 are its buttons.
+1 History
+2 Copy
+3 Use
+4 Clear
+5 Close
+$ 6 is the Options and right-click menu entry that opens it; 7 is its
+$ mnemonic, a character of 6.
+6 History...
+7 i
+$ (History: add new messages above this line.)
+$ -
+$ -
+$ -
+$ -
+$ -
+$ -
 $set 99
 $ ****** Version Information ********
 $ DO NOT TRANSLATE THESE MESSAGES

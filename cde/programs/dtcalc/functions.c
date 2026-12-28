@@ -42,6 +42,7 @@
 #endif
 #include "calctool.h"
 #include "text.h"
+#include "extramodes.h"
 
 double mods[] = { 1.0, 1.0e-1, 1.0e-2, 1.0e-3, 1.0e-4,
                   1.0e-5, 1.0e-6, 1.0e-7, 1.0e-8, 1.0e-9,
@@ -478,6 +479,8 @@ do_calc(void)      /* Perform arithmetic calculation and display result. */
   if (!IS_KEY(v->current, KEY_EQ) && IS_KEY(v->old_cal_value, KEY_EQ))
     v->cur_op = '?' ;
 
+  history_begin() ;     /* Clanker: note "a op b" for the History window. */
+
   if (IS_KEY(v->cur_op, KEY_COS) ||                           /* Cos */
       IS_KEY(v->cur_op, KEY_SIN) ||                           /* Sin */
       IS_KEY(v->cur_op, KEY_TAN) ||                           /* Tan */
@@ -543,6 +546,7 @@ do_calc(void)      /* Perform arithmetic calculation and display result. */
       ; /* do nothing. */
   
   show_display(v->MPresult) ;
+  history_end() ;
 
   if (!(IS_KEY(v->current, KEY_EQ) && IS_KEY(v->old_cal_value, KEY_EQ)))
     mpstr(v->MPdisp_val, v->MPlast_input) ;
