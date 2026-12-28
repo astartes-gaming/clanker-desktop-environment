@@ -2709,7 +2709,7 @@ MsgScrollingList::formatHeader(DtMailHeaderLine & info,
       free((void*) value);
 
     delete addr_seq;
-    delete subject;
+    delete [] subject;
     
     delete [] buf;
     delete [] date;
