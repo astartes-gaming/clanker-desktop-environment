@@ -120,7 +120,7 @@ $ ** DO NOT LOCALIZE messages 2-48, they appear in the errorlog only
 
 50 Cannot initialize application icon storage
 52 Invalid use of the '-f' parameter
-54 Invalid use of the '-i' parameter
+54 Invalid use of the '-x' parameter
 56 Invalid use of the '-session' parameter
 58 Invalid size format
 60 Screen image capture failed
