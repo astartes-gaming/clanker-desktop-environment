@@ -58,6 +58,11 @@
 #include <signal.h> // This is for the signal function
 #include <sys/stat.h>
 #include <pwd.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 
 #ifdef aix
 extern "C" { extern int seteuid(uid_t); }
@@ -280,6 +285,21 @@ DtApp::DtApp(char *progname, int *argc, char **argv) :
 			        MESSAGE(FindAcceleratorL),
 				MESSAGE(FindAcceleratorKeySeq)); 
       find->Order(0);
+    }
+   if (app_mode != SINGLE_PRINTER)
+    {
+      // "Add Printer..." opens the system printer setup tool; it goes
+      // just above Exit, separated from it.
+      Button *addPrinter = new Button(window->fileMenu,
+				      MESSAGE(AddPrinterChoiceL),
+				      PUSH_BUTTON, AddPrinterCB, window,
+				      MESSAGE(AddPrinterMnemonicL));
+      addPrinter->Order(app_mode == PRINT_MANAGER ? 1 : 0);
+      Sep *addSep = new Sep(window->fileMenu);
+      addSep->Order(app_mode == PRINT_MANAGER ? 2 : 1);
+    }
+   if (app_mode == PRINT_MANAGER)
+    {
       Button *filter = new Button(window->viewMenu, MESSAGE(ModifyShowChoiceL),
 			          PUSH_BUTTON, ModifyCB, window,
 			          MESSAGE(ModifyShowMnemonicL));
@@ -1215,6 +1235,107 @@ void DtApp::FindCB(void *data)
       window->findD = new DtFindD(window, title, SelectPrintJobs);
     }
    window->findD->Visible(true);
+}
+
+// Look for an executable called "name" in $PATH.  On success the full
+// path is copied into "path" (of size "len") and true is returned.
+static boolean FindInPath(const char *name, char *path, size_t len)
+{
+   const char *dirs = getenv("PATH");
+   const char *p;
+   size_t dlen, nlen = strlen(name);
+
+   if (!dirs || !*dirs)
+      dirs = "/usr/bin:/bin";
+   while (*dirs)
+    {
+      p = strchr(dirs, ':');
+      dlen = p ? (size_t)(p - dirs) : strlen(dirs);
+      if (dlen == 0)
+       {
+         if (nlen + 3 <= len)
+          {
+            sprintf(path, "./%s", name);
+            if (access(path, X_OK) == 0)
+               return true;
+          }
+       }
+      else if (dlen + nlen + 2 <= len)
+       {
+         memcpy(path, dirs, dlen);
+         path[dlen] = '/';
+         memcpy(path + dlen + 1, name, nlen + 1);
+         if (access(path, X_OK) == 0)
+            return true;
+       }
+      if (!p)
+         break;
+      dirs = p + 1;
+    }
+   return false;
+}
+
+// Start "path" with argv detached from dtprintinfo (no shell, double
+// fork so no zombie is left behind and the program outlives us).
+static boolean SpawnDetached(const char *path, char *const argv[])
+{
+   pid_t pid, w;
+   int status, fd, maxfd;
+
+   pid = fork();
+   if (pid == -1)
+      return false;
+   if (pid == 0)
+    {
+      if (fork() != 0)
+         _exit(0);
+      setsid();
+      fd = open("/dev/null", O_RDWR);
+      if (fd != -1)
+       {
+         dup2(fd, 0);
+         if (fd > 0)
+            close(fd);
+       }
+      maxfd = (int) sysconf(_SC_OPEN_MAX);
+      if (maxfd < 0 || maxfd > 1024)
+         maxfd = 1024;
+      for (fd = 3; fd < maxfd; fd++)
+         close(fd);
+      execv(path, argv);
+      _exit(127);
+    }
+   do
+      w = waitpid(pid, &status, 0);
+   while (w == -1 && errno == EINTR);
+   return true;
+}
+
+void DtApp::AddPrinterCB(void *data)
+{
+   DtMainW *window = (DtMainW *) data;
+   char path[1024];
+   char *argv[3];
+
+   if (FindInPath("system-config-printer", path, sizeof(path)))
+    {
+      argv[0] = (char *)"system-config-printer";
+      argv[1] = NULL;
+      if (SpawnDetached(path, argv))
+         return;
+    }
+   if (FindInPath("xdg-open", path, sizeof(path)))
+    {
+      argv[0] = (char *)"xdg-open";
+      argv[1] = (char *)"http://localhost:631/admin";
+      argv[2] = NULL;
+      if (SpawnDetached(path, argv))
+         return;
+    }
+   TITLE(MESSAGE(AddPrinterTitleL), window->Name());
+   Dialog *dialog = new Dialog(window, title, MESSAGE(AddPrinterHowToL),
+			       INFORMATION, MESSAGE(OKL));
+   dialog->Visible(true);
 }
 
 void DtApp::RestoreApp()
