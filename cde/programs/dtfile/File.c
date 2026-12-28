@@ -7461,7 +7461,15 @@ DisplayWorkProc(
          layout_data->all_done = True;
          commit_updates = True;
       }
-      else if (layout_data->manage_count >= 100)
+      /*
+       * Commit in batches.  Every commit ends a drop site update, and
+       * Motif then walks all drop sites registered so far, so a fixed
+       * batch of 100 made big folders quadratic (30000 files: 300
+       * commits).  Batches of at least 1/16 of the folder keep it to
+       * about 16 commits; folders under 1600 files are unchanged.
+       */
+      else if (layout_data->manage_count >= 100 &&
+               layout_data->manage_count >= layout_data->order_count / 16)
          commit_updates = True;
    }
 
