@@ -490,10 +490,17 @@ static Boolean GetVolumeInfoCB (
    if (ret_titleXmStr)
    {
       XmString   locTitleXmStr = NULL;
+      XmFontList inList = (io_fontList ? *io_fontList : NULL);
 
       /* locTitle is owned by caller */
       _DtHelpFormatVolumeTitle(pDisplayArea,vol,
                                    &locTitleXmStr,io_fontList,ret_mod);
+      /* *io_fontList is owned by the caller.  When a title needs a new
+         font, the formatter replaces it with a bigger copy; free the
+         list it replaced, or every volume that adds a font leaks one. */
+      if (   ret_mod && *ret_mod && NULL != inList
+          && NULL != io_fontList && inList != *io_fontList)
+         XmFontListFree(inList);
       if (locTitleXmStr == NULL)
          locTitleXmStr = XmStringCreateLocalized(baseName); 
       *ret_titleXmStr = locTitleXmStr;
@@ -606,7 +613,11 @@ static int HitLoadTopics (
         return -1;                                      /* RETURN: error */
 
     topicCnt = _DtHelpCeFindKeyword(volHandle,hit->indexEntry,&origTopicIdList);
-    if (topicCnt <= 0) return -1;                       /* RETURN: error */
+    if (topicCnt <= 0)
+    {
+        _DtHelpCloseVolume(volHandle);  /* was left open */
+        return -1;                                      /* RETURN: error */
+    }
     
     /* get results font list */
     XtSetArg(args[0], XmNfontList, &fontList);
@@ -628,20 +639,19 @@ static int HitLoadTopics (
     {
         XmString titleStr = NULL;
         Boolean  valid = False;
-	XmFontList lastFontList = NULL;
+	XmFontList lastFontList = fontList;
 
         /*
-	 * mod==True indicates _DtHelpFormatTopicTitle copied fontList
-	 * once already.  Save a pointer to it so we can free the font list
-	 * if _DtHelpFormatTopicTitle copies it again.
+	 * mod==True means _DtHelpFormatTopicTitle replaced fontList with a
+	 * new copy.  The list before it is ours to free only if it is an
+	 * earlier copy (allMods); the first one belongs to the resultList
+	 * widget, and freeing it left the widget with a freed font list.
 	 */
-	lastFontList = fontList;
-
         valid = _DtHelpFormatTopicTitle(hw->help_dialog.help.pDisplayArea,
                     volHandle,origTopicIdList[i], &titleStr, &fontList, &mod);
 
-	if (mod && NULL != lastFontList) XmFontListFree(lastFontList);
-	lastFontList = NULL;
+	if (mod && allMods && NULL != lastFontList && lastFontList != fontList)
+	    XmFontListFree(lastFontList);
         allMods |= mod;  /* track for all iterations */
 
         if(valid!=0 || NULL==titleStr) 
@@ -1695,7 +1705,6 @@ static void VolListBuild(
           Boolean               selectedVolumesOnly)
 {
     Boolean mod;
-    XmFontList origFontList;
 
     /* turn on hour glass */
     _DtHelpTurnOnHourGlass(XtParent(hw->help_dialog.srch.srchForm));
@@ -1704,8 +1713,7 @@ static void VolListBuild(
 
     StatusLabelUpdate(hw,SCANNING_STATUS,True,0);
      
-    origFontList = hw->help_dialog.srch.volTitlesFontList;
-
+    /* GetVolumeInfoCB frees each volTitlesFontList it replaces */
     /* and rescan the volumes for the new list */
    _DtHelpFileListScanPaths( &hw->help_dialog.srch.volListHead,
                      &hw->help_dialog.srch.volTitlesFontList,&mod,
@@ -1721,8 +1729,6 @@ static void VolListBuild(
         MergeFontListIntoWidgetFonts( 
               hw->help_dialog.srch.resultList,
               hw->help_dialog.srch.volTitlesFontList);
-
-        if (origFontList) XmFontListFree(origFontList);
     }
 
     /* Add on the Vol info and (T,F) allow search on all volumes */
@@ -2081,10 +2087,8 @@ static void PrepSearchSourceData(
        if (NULL == cur && NULL != path)  /*file was located but isn't in list*/
        {  /* add it to the list */
           Boolean mod;
-          XmFontList origFontList;
 
-          origFontList = hw->help_dialog.srch.volTitlesFontList;
-
+          /* GetVolumeInfoCB frees each volTitlesFontList it replaces */
           _DtHelpFileListAddFile(&hw->help_dialog.srch.volListHead,
                        &hw->help_dialog.srch.volTitlesFontList,&mod,path,NULL,
                        GetVolumeInfoCB, _DtHELP_FILE_NAME, _DtHELP_FILE_TITLE,
@@ -2094,8 +2098,6 @@ static void PrepSearchSourceData(
              MergeFontListIntoWidgetFonts( 
                        hw->help_dialog.srch.resultList,
                        hw->help_dialog.srch.volTitlesFontList);
-
-             if (origFontList) XmFontListFree(origFontList);
           }
 
           /* (F,F,F): disable search, disable display, for all volumes */
@@ -2713,14 +2715,10 @@ static void SearchIndex(
        XtSetArg(args[0], XmNfontList, &fontList);
        XtGetValues(hw->help_dialog.srch.resultList,args,1);
 
-#if 1
-       /* Don't need to copy, _DtHelpFormatVolumeTitle copies 
-        * before modifying.
+       /* No copy here: _DtHelpFormatIndexEntries copies the list
+        * before it changes it and frees its own older copies, so a copy
+        * made here was never freed (one leak per volume searched).
         */
-
-       /* work with copy, because FontListAppendEntry() destroys input FL */
-       fontList = XmFontListCopy(fontList);
-#endif
 
        /* get the entries */
        _DtHelpFormatIndexEntries(hw->help_dialog.help.pDisplayArea,
@@ -4148,10 +4146,9 @@ static Boolean CreateCurVolBtnLabel(
          XtSetArg (args[n], XmNfontList, &fontList);  n++;
          XtGetValues (hw->help_dialog.srch.curVolRadBtn, args, n);
    
-#if defined(DONT_USE_CDExc22774)
-         /* copy the list before passing it in for modification */
+         /* GetVolumeInfoCB frees the list it is given when it replaces
+            it, and this one belongs to the button: pass a copy */
          fontList = XmFontListCopy (fontList);
-#endif
    
          GetVolumeInfoCB(hw->help_dialog.help.pDisplayArea,path,
                  NULL,&volTitleString,NULL,NULL,NULL,&fontList,&mod);
@@ -4163,8 +4160,8 @@ static Boolean CreateCurVolBtnLabel(
             n = 0;
             XtSetArg (args[n], XmNfontList, fontList);  n++;
             XtSetValues (hw->help_dialog.srch.curVolRadBtn, args, n);
-            if (fontList) XmFontListFree (fontList);
          }
+         if (fontList) XmFontListFree (fontList);
       }
    
       /* just in case */
