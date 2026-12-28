@@ -57,11 +57,11 @@ IconObj::IconObj(char *category, MotifUI *parent, char *name, char *iconFile,
 
 IconObj::~IconObj()
 {
-   delete _topString;
-   delete _bottomString;
-   delete _details;
-   delete _iconFile;
-   delete _stateIconName;
+   free(_topString);		// STRDUP'd
+   free(_bottomString);
+   free(_details);
+   delete [] _iconFile;		// new char[]
+   free(_stateIconName);
 }
 
 void IconObj::CreateIconObj(MotifUI *parent, char *name, char * /*category*/,
@@ -83,17 +83,20 @@ void IconObj::CreateIconObj(MotifUI *parent, char *name, char * /*category*/,
    if (fields = _fields)
     {
       int i;
-      gui_fields = new GuiIconFieldsStruct;
+      int n = fields->n_fields;
+      // The Icon widget owns these and frees them with free() when it
+      // is destroyed (Icon.c Destroy), so they must come from malloc.
+      gui_fields = (GuiIconFields)malloc(sizeof(GuiIconFieldsStruct));
       gui_fields->free_data = True;
       gui_fields->name_width = fields->name_width;
       gui_fields->field_spacing = fields->field_spacing;
-      gui_fields->n_fields = fields->n_fields;
-      gui_fields->selected = new Boolean[fields->n_fields];
-      gui_fields->draw_fields = new Boolean[fields->n_fields];
-      gui_fields->active = new Boolean[fields->n_fields];
-      gui_fields->widths = new Dimension[fields->n_fields];
-      gui_fields->alignments = new unsigned char[fields->n_fields];
-      gui_fields->fields = new XmString[fields->n_fields];
+      gui_fields->n_fields = n;
+      gui_fields->selected = (Boolean *)malloc(n * sizeof(Boolean));
+      gui_fields->draw_fields = (Boolean *)malloc(n * sizeof(Boolean));
+      gui_fields->active = (Boolean *)malloc(n * sizeof(Boolean));
+      gui_fields->widths = (Dimension *)malloc(n * sizeof(Dimension));
+      gui_fields->alignments = (unsigned char *)malloc(n);
+      gui_fields->fields = (XmString *)malloc(n * sizeof(XmString));
 
       unsigned char alignment = XmALIGNMENT_BEGINNING;
       for (i = 0; i < fields->n_fields; i++)
@@ -230,7 +233,7 @@ void IconObj::CreateIconObj(MotifUI *parent, char *name, char * /*category*/,
    StringFree(xm_bottomString);
    // Delete s if style = details
    if (IconView() == DETAILS)
-      delete s;
+      delete [] s;
    _previous_style = IconView();
    XtAddCallback(_w, GuiNsingleClickCallback, &IconObj::SingleClickCB, 
       (XtPointer) this);
@@ -242,7 +245,7 @@ void IconObj::CreateIconObj(MotifUI *parent, char *name, char * /*category*/,
 
 void IconObj::StateIconFile(char *stateIconName)
 {
-   delete _stateIconName;
+   free(_stateIconName);
    _stateIconName = STRDUP(stateIconName);
    SetStateIconFile(IconView());
 }
@@ -327,7 +330,7 @@ void IconObj::Field(int index, char *string, int width, boolean visible,
 
 void IconObj::BottomString(char *bottomString)
 {
-   delete _bottomString;
+   free(_bottomString);
    _bottomString = STRDUP(bottomString);
    XmString xm_string = StringCreate(bottomString);
    XtVaSetValues(_w, GuiNbottomLabelString, xm_string, NULL);
@@ -336,7 +339,7 @@ void IconObj::BottomString(char *bottomString)
 
 void IconObj::TopString(char *topString)
 {
-   delete _topString;
+   free(_topString);
    _topString = STRDUP(topString);
    XmString xm_string = StringCreate(topString);
    XtVaSetValues(_w, GuiNtopLabelString, xm_string, NULL);
@@ -345,8 +348,7 @@ void IconObj::TopString(char *topString)
 
 void IconObj::IconFile(char *iconFile)
 {
-   delete _iconFile;
-   _iconFile = new char [strlen(iconFile) + 6];
+   delete [] _iconFile;
 
    // Get small and large pixmaps and masks
    char icon_type = 'p';
@@ -397,7 +399,7 @@ void IconObj::SetDetail()
 
 void IconObj::Details(char *details)
 {
-   delete _details;
+   free(_details);
    _details = STRDUP(details);
    if (IconView() == DETAILS)
        SetDetail();

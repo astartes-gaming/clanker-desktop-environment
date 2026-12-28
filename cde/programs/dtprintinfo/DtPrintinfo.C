@@ -87,7 +87,7 @@ int main(int argc, char **argv)
       Invoke *_thread = new Invoke(cmd, &output);
       printf(MESSAGE(CommandLineHelpL), output);
       printf("\n");
-      delete output;
+      free(output);	// malloc'd by Invoke
       delete [] cmd;
       delete _thread;
       return 0;

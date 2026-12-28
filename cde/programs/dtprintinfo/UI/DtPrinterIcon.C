@@ -179,9 +179,9 @@ DtPrinterIcon::~DtPrinterIcon()
 {
    delete dnd;
 #ifdef aix
-   delete _print_device_up;
+   delete [] _print_device_up;
 #endif
-   delete status;
+   free(status);	// malloc'd by BaseUI::_Find (FindByName)
 }
 
 char *DtPrinterIcon::Description()
