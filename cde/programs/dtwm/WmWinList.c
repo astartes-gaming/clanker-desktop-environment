@@ -494,6 +494,10 @@ void DeleteClientFromList (WmWorkspaceData *pWS, ClientData *pCD)
 	{
 	    pSD->lastClient = pCD->clientEntry.prevSibling;
 	}
+
+	/* a closed window must leave _NET_CLIENT_LIST too (taskbars,
+	 * wmctrl and xdotool would otherwise list a window that is gone) */
+	UpdateNetClientList (pSD);
     }
 
 } /* END OF FUNCTION DeleteClientFromList */
