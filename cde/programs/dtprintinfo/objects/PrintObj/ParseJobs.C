@@ -82,6 +82,135 @@ char *ShellQuote(const char *s);	// Queue.C
 
 static int G_AIX_LOCAL = 0;
 
+// The job list every parser hands back to Queue::ParseOutput: one
+// "printer|name|number|owner|date|time|size\n" record per job.  The
+// buffer is kept between calls (the caller never frees it).
+typedef struct
+{
+   char *data;
+   size_t len;
+   size_t cap;
+} JobBuf;
+
+static void JobBufReset(JobBuf *b)
+{
+   if (!b->data)
+    {
+      b->cap = BUFSIZ;
+      b->data = (char *)malloc(b->cap);
+      if (!b->data)
+	 b->cap = 0;
+    }
+   b->len = 0;
+   if (b->data)
+      b->data[0] = '\0';
+}
+
+// Append one record.  The fields come from print-system output (some of
+// it from remote servers), so a missing or empty field becomes "-" and
+// the separators '|' and newlines are replaced, or Queue::ParseOutput
+// would read the wrong columns.  Returns 1 if the record was added.
+static int JobBufAdd(JobBuf *b, const char *field[7])
+{
+   size_t need = 8, n;
+   int i;
+   char *d;
+   const char *f;
+
+   if (!b->data)
+      return 0;
+   for (i = 0; i < 7; i++)
+      need += (field[i] && *field[i]) ? strlen(field[i]) : 1;
+   if (b->len + need > b->cap)
+    {
+      size_t ncap = b->cap * 2;
+      char *nd;
+      if (ncap < b->len + need)
+	 ncap = b->len + need;
+      if (!(nd = (char *)realloc(b->data, ncap)))
+	 return 0;
+      b->data = nd;
+      b->cap = ncap;
+    }
+   d = b->data + b->len;
+   for (i = 0; i < 7; i++)
+    {
+      f = (field[i] && *field[i]) ? field[i] : "-";
+      for (n = 0; f[n]; n++)
+	 *d++ = (f[n] == '|' || f[n] == '\n' || f[n] == '\r') ? ' ' : f[n];
+      *d++ = (i < 6) ? '|' : '\n';
+    }
+   *d = '\0';
+   b->len = d - b->data;
+   return 1;
+}
+
+static char *JobBufData(JobBuf *b)
+{
+   static char empty[1];
+
+   empty[0] = '\0';
+   return b->data ? b->data : empty;
+}
+
+// Split a line into blank-separated words in place.  Returns the count.
+static int SplitWords(char *line, char **word, int max)
+{
+   int n = 0;
+   char *s = line;
+
+   while (*s && n < max)
+    {
+      while (*s == ' ' || *s == '\t')
+	 s++;
+      if (!*s)
+	 break;
+      word[n++] = s;
+      while (*s && *s != ' ' && *s != '\t')
+	 s++;
+      if (*s)
+	 *s++ = '\0';
+    }
+   return n;
+}
+
+// Return the next line of *rest (NUL-terminated, CR removed) and move
+// *rest past it, or NULL at the end of the text.
+static char *NextLine(char **rest)
+{
+   char *line = *rest, *c;
+
+   if (!line || !*line)
+    {
+      *rest = NULL;
+      return NULL;
+    }
+   if ((c = strchr(line, '\n')))
+    {
+      *c++ = '\0';
+      *rest = c;
+    }
+   else
+      *rest = NULL;
+   if ((c = strchr(line, '\r')))
+      *c = '\0';
+   return line;
+}
+
+// Join words first..last (from SplitWords on one line) back into one
+// string with blanks between them.
+static char *JoinWords(char **word, int first, int last)
+{
+   char *c;
+
+   for (c = word[first]; c < word[last]; c++)
+      if (*c == '\0')
+	 *c = ' ';
+   return word[first];
+}
+
+#define MAX_WORDS 64
+
 int RemotePrintJobs(char *server, char *printer, char **job_list, int *n_jobs)
 {
    *n_jobs = 0;
@@ -96,32 +225,28 @@ int RemotePrintJobs(char *server, char *printer, char **job_list, int *n_jobs)
    int rc = 0;
    if (SendPrintJobStatusReguest(sockfd, printer))
     {
-      int len = 512;
-      int ctr = 1;
-      int n;
-      output = (char *)malloc(512);
-      char *out1 = output;
-      char *out2 = out1 + 511;
-
-      while (1)
+      // Read the whole reply, growing the buffer as needed, with room for
+      // the terminating NUL and a limit against a server that never stops.
+      size_t cap = 512, used = 0;
+      ssize_t n;
+      output = (char *)malloc(cap + 1);
+      while (output)
        {
-         if ((n = read(sockfd, out1, len)) == len)
-          {
-            len = 512;
-            ctr++;
-            output = (char *)realloc(output, (ctr * 512));
-            out1 = output + ((ctr - 1) * 512);
-            out2 = out1 + 511;
-          }
-         else if (n > 0)
-          {
-            out1 += n;
-            len = out2 - out1 + 1;
-          }
-         else
+	 if (used == cap)
+	  {
+	    char *bigger;
+	    if (cap >= 1024 * 1024 ||
+		!(bigger = (char *)realloc(output, cap * 2 + 1)))
+	       break;
+	    output = bigger;
+	    cap *= 2;
+	  }
+	 if ((n = read(sockfd, output + used, cap - used)) <= 0)
 	    break;
+	 used += n;
        }
-      *out1 = 0;
+      if (output)
+	 output[used] = 0;
       close(sockfd);
       rc = 1;
     }
@@ -174,7 +299,7 @@ int ConnectToPrintServer(const char *rhost, int timeout)
    struct hostent *hp;
    struct servent *sp;
    struct sockaddr_in sin;
-   int s, lport = IPPORT_RESERVED - 1;
+   int s = -1, lport = IPPORT_RESERVED - 1;
 
    // Get the host address and port number to connect to.
    if (!(hp = gethostbyname(rhost)))
@@ -205,6 +330,11 @@ int ConnectToPrintServer(const char *rhost, int timeout)
 #if !defined(__linux__) || defined(__GLIBC__)
    s = rresvport(&lport);
 #endif
+   if (s < 0)
+    {
+      SETEUID(getuid());
+      return -1;
+    }
 
    signal(SIGALRM, connect_timeout);
    if (timeout > 0)
@@ -223,26 +353,23 @@ int ConnectToPrintServer(const char *rhost, int timeout)
 
 int SendPrintJobStatusReguest(int sockfd, const char *printer)
 {
-   char *buf = new char[100];
+   char buf[300];
    int size;
 
-   sprintf(buf, "%c%s \n", '\4', printer);
-
-   size=strlen(buf);
-   size = write(sockfd, buf, size);
-   if (write(sockfd, buf, size) != size)
+   // lpd "send queue state (long)" request: \4queue SP LF
+   size = snprintf(buf, sizeof(buf), "%c%s \n", '\4', printer);
+   if (size < 0 || size >= (int)sizeof(buf) ||
+       write(sockfd, buf, size) != size)
     {
       close(sockfd);
-      delete [] buf;
       return 0;
     }
-   delete [] buf;
    return 1;
 }
 
 JobOutputType DetermineOutput(char *output)
 {
-   char *s, *s1;
+   char *s;
    int i;
    static int first_time = 1;
 #ifdef NO_REGCOMP
@@ -279,8 +406,6 @@ JobOutputType DetermineOutput(char *output)
 #endif
 
    s = output;
-   if (s1 = strchr(s, '\n'))
-      s1++;
    i = 0;
    while (i < 10 && s && *s)
     {
@@ -305,9 +430,8 @@ JobOutputType DetermineOutput(char *output)
       if (!regexec(&aixv2_pattern, s, (size_t)0, NULL, 0))
 	 return AIX_V2_OUTPUT;
 #endif
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         s1++;
+      if ((s = strchr(s, '\n')))
+         s++;
       i++;
     }
 #ifdef NO_REGCOMP
@@ -694,233 +818,146 @@ static int SortJobs(const void *_first, const void *_second)
 #if defined(__linux__) || defined(CSRG_BASED)
 
 //Linux local parser
-
-#define NEXT_OUTPUT_LINE(line,rest) \
-do \
-{ \
-  line = rest; \
-  if (line && (rest = strchr(line, '\n'))) \
-    *rest++ = '\0'; \
-} while (NULL != line && 0 == *line);
+//
+// Parses "lpq -Pprinter" output.  CUPS prints
+//
+//   Boomaga is ready and printing
+//   Rank    Owner   Job     File(s)                         Total Size
+//   active  diego   12      report.pdf                      104448 bytes
+//
+// or "Boomaga is ready" and "no entries"; LPRng and BSD lpd print a
+// similar legend ("Rank [Pri] Owner Job Files Total Size") and job
+// lines.  The output can be empty (lpq missing, CUPS not running) or
+// anything else, so nothing here may assume a line exists.
 
 void LocalPrintJobs(char *printer, char **return_job_list, int *return_n_jobs)
 {
-   char *buf = new char[1000];
-   char *s, *s1, *c;
-   char *qname = NULL;
-   char *jname;
-   char *jnumber;
-   char *owner;
-   char *month;
-   char *day;
-   char *date;
-   char *year;
-   char *network;
-   char *output;
-   char *stime;
-   char *jsize;
-   char *hostname;
-   int current_size;
-   int len;
+   static JobBuf jobs = { NULL, 0, 0 };
+   char cmd[1000];
+   char hostname[256];
+   char day[16], month[16], date[16], stime[16], year[16];
+   char datestr[40];
+   char owner_at_host[512];
+   char *word[MAX_WORDS];
+   char *output = NULL;
+   char *line, *next, *c;
+   char *qname = printer;
+   const char *field[7];
+   const char *na = MESSAGE(NotAvailableL);
+   int have_date = 0;
+   int in_jobs = 0;
    int has_pri = 0;
+   int n, base;
 
-   static char *job_list = NULL;
-   static int prev_buf_size = 0;
+   JobBufReset(&jobs);
+   *return_job_list = JobBufData(&jobs);
+   *return_n_jobs = 0;
+   if (!printer || !*printer)
+      return;
 
    // The name can come from the network (lpstat -e), so quote it.
    char *qp = ShellQuote(printer);
-#if defined(__linux__) || defined(__OpenBSD__) || defined(__NetBSD__)
-   snprintf(buf, 1000, "LANG=C lpq -P%s", qp);
-#elif defined(__FreeBSD__)
-   snprintf(buf, 1000, "LANG=C /usr/local/bin/lpq -P%s", qp);
+#if defined(__FreeBSD__)
+   snprintf(cmd, sizeof(cmd), "LANG=C /usr/local/bin/lpq -P%s", qp);
+#else
+   snprintf(cmd, sizeof(cmd), "LANG=C lpq -P%s", qp);
 #endif
    delete [] qp;
 
-   Invoke *_thread = new Invoke(buf, &output);
+   Invoke *_thread = new Invoke(cmd, &output);
+   delete _thread;
 
-   if (prev_buf_size == 0)
-   {
-      prev_buf_size = BUFSIZ;
-      job_list = (char*) malloc(prev_buf_size);
-   }
+   for (line = output; line && *line; line = next)
+    {
+      if ((next = strchr(line, '\n')))
+	 *next++ = '\0';
+      if ((c = strchr(line, '\r')))
+	 *c = '\0';
 
-   current_size = 0;
-   *job_list = '\0';
-   *return_n_jobs = 0;
-
-   s1 = output;
-   NEXT_OUTPUT_LINE(s,s1);
-
-   //
-   // Parse the optional "Requests on" line of output to verify printer name.
-   //   "Requests on ansel:"
-   //
-   {
-       char *opt_requests_on_line = "Requests on ";
-       if (0 == strncmp(s, opt_requests_on_line, strlen(opt_requests_on_line)))
+      if (!in_jobs)
        {
-           char *requests	= strtok(s, " ");
-           char *on		= strtok(NULL, " ");
+	 // "Requests on ansel:" names the queue.
+	 if (!strncmp(line, "Requests on ", 12))
+	  {
+	    n = SplitWords(line + 12, word, 1);
+	    if (n == 1)
+	     {
+	       if ((c = strchr(word[0], ':')))
+		  *c = '\0';
+	       if (*word[0])
+		  qname = word[0];
+	     }
+	    continue;
+	  }
 
-           qname = strtok(NULL, " :\n");
-           if (0 != strncmp(qname, printer, strlen(qname)))
-	     fprintf(
-		stderr,
-		"Found the wrong printer:  looking for '%s'; found '%s'\n",
-		printer, qname);
+	 // Old-style host/date line: "host: Fri Oct  4 09:08:48 1996"
+	 if (!have_date &&
+	     sscanf(line, "%255[^:]: %15s %15s %15s %15s %15s", hostname, day,
+		    month, date, stime, year) == 6 &&
+	     isdigit((unsigned char)year[0]))
+	  {
+	    have_date = 1;
+	    continue;
+	  }
 
-   	   NEXT_OUTPUT_LINE(s,s1);
-       }
-   }
+	 if (!strncmp(line, "no entries", 10))
+	    break;
 
-   //
-   // Parse the host/date line of output to collect host, date, and time.
-   //   "Fri Oct  4 09:08:48 1996: "
-   //
-   {
-       hostname = strtok(s, ":");
-       day = strtok(NULL, " ");
-       month = strtok(NULL, " ");
-       date = strtok(NULL, " ");
-       stime = strtok(NULL, " ");
-       year = strtok(NULL, " \n");
-   }
-
-   NEXT_OUTPUT_LINE(s,s1);
-
-   //
-   // If this is the "no entries" line, we're done.  Return.
-   //   "no entries"
-   //
-   {
-       char *no_entries_line = "no entries";
-       if (0 == strncmp(s, no_entries_line, strlen(no_entries_line)))
-       {
-           *return_job_list = job_list;
-           free(output);
-	   return;
-       }
-   }
-
-   //
-   // Parse the optional printer status line.
-   //   "federal is ready and printing via dev"
-   //
-   {
-       char *buffer = new char[128];
-       char *opt_status_line = buffer;
-
-       sprintf(buffer, "%s is ready and printing via ", printer);
-       if (0 == strncmp(s, opt_status_line, strlen(opt_status_line)))
-       {
-           qname = strtok(s, " \t");
-           strtok(NULL, " ");
-           strtok(NULL, " ");
-           strtok(NULL, " ");
-           strtok(NULL, " ");
-           strtok(NULL, " ");
-           network = strtok(s, " \n");
-
-           NEXT_OUTPUT_LINE(s,s1);
+	 // The legend line starts the job lines.
+	 n = SplitWords(line, word, 2);
+	 if (n >= 1 && !strcmp(word[0], "Rank"))
+	  {
+	    has_pri = (n == 2 && !strcmp(word[1], "Pri"));
+	    in_jobs = 1;
+	  }
+	 // Anything else is a status line ("Boomaga is ready ...").
+	 continue;
        }
 
-       delete [] buffer;
-   }
+      //   "active mgreess    65  (standard input)       13482 bytes"
+      //   "1st 0  mgreess    7   ParseJobs.C            33367 bytes"
+      n = SplitWords(line, word, MAX_WORDS);
+      base = has_pri ? 2 : 1;
+      if (n < base + 4)
+	 continue;
 
-   //
-   // Parse the legend line.
-   //   "Rank Owner Job Files Total Size"
-   //   or
-   //   "Rank Pri Owner Job Files Total Size"
-   //
-   {
-       char *tmp;
-
-       tmp = strtok(s, " ");
-       if (strcmp(tmp, "Rank"))
-         fprintf(stderr, "Unexpected legend column: %s != Rank\n", tmp);
-
-       tmp = strtok(NULL, " ");
-       if (0 == strcmp(tmp, "Pri"))
+      field[0] = qname;
+      if (n >= base + 5 && !strcmp(word[n - 1], "bytes"))
        {
-           has_pri = TRUE;
-           tmp = strtok(NULL, " ");
+	 // The file name may contain blanks: join the words between the
+	 // job number and the size back together.
+	 JoinWords(word, base + 2, n - 3);
+	 field[6] = word[n - 2];
        }
-       if (strcmp(tmp, "Owner"))
-         fprintf(stderr, "Unexpected legend column: %s != Owner\n", tmp);
-       
-       tmp = strtok(NULL, " ");
-       if (strcmp(tmp, "Job"))
-         fprintf(stderr, "Unexpected legend column: %s != Job\n", tmp);
-       
-       tmp = strtok(NULL, " ");
-       if (strcmp(tmp, "Files"))
-         fprintf(stderr, "Unexpected legend column: %s != Files\n", tmp);
-       
-       tmp = strtok(NULL, " ");
-       if (strcmp(tmp, "Total"))
-         fprintf(stderr, "Unexpected legend column: %s != Total\n", tmp);
-       
-       tmp = strtok(NULL, " \n");
-       if (strcmp(tmp, "Size"))
-         fprintf(stderr, "Unexpected legend column: %s != Size\n", tmp);
-   }
-
-
-   NEXT_OUTPUT_LINE(s,s1);
-
-   //
-   // Parse the job lines.
-   //   "active mgreess    65  (standard input)                   13482 bytes"
-   //   or
-   //   "1st 0  mgreess    7   ParseJobs.C                        33367 bytes"
-   //
-   while (s && *s)
-   {
-      strtok(s, " \t");
-      if (has_pri)
-        strtok(NULL, " ");
-      owner = strtok(NULL, " ");
-      jnumber = strtok(NULL, " ");
-      jname = strtok(NULL," ");
-      jsize = strtok(NULL," ");
-
-      if (NULL == owner || NULL == jnumber || NULL == jname || NULL == jsize)
-      {
-          NEXT_OUTPUT_LINE(s,s1);
-	  continue;
-      }
-
-      if (NULL == qname)
-	qname = printer;
-
-      if (hostname && strcmp(qname, hostname))
-         sprintf(buf, "%s|%s|%s|%s@%s|%s %s|%s|%s\n", qname, jname, jnumber,
-                 owner, hostname, month, date, stime, jsize);
       else
-         sprintf(buf, "%s|%s|%s|%s|%s %s|%s|%s\n", qname, jname, jnumber,
-                 owner, month, date, stime, jsize);
+	 field[6] = word[base + 3];
+      field[1] = word[base + 2];
+      field[2] = word[base + 1];
+      if (have_date && strcmp(qname, hostname))
+       {
+	 snprintf(owner_at_host, sizeof(owner_at_host), "%s@%s",
+		  word[base], hostname);
+	 field[3] = owner_at_host;
+       }
+      else
+	 field[3] = word[base];
+      if (have_date)
+       {
+	 snprintf(datestr, sizeof(datestr), "%s %s", month, date);
+	 field[4] = datestr;
+	 field[5] = stime;
+       }
+      else
+       {
+	 field[4] = na;
+	 field[5] = na;
+       }
+      if (JobBufAdd(&jobs, field))
+	 (*return_n_jobs)++;
+    }
 
-      printf("qname, jname, jnumber, owner, ");
-      printf("hostname, month, date, stime, jsize\n");
-      printf("%s\n", buf);
-
-      len = strlen(buf);
-      if (prev_buf_size < (current_size + len + 1))
-        job_list =
-	    (char*) realloc(job_list, (current_size + len + 1) * sizeof(char*));
-      memcpy(job_list + current_size, buf, len);
-      current_size += len;
-      (*return_n_jobs)++;
-
-      NEXT_OUTPUT_LINE(s,s1);
-   }
-
-   *(job_list + current_size) = '\0';
-   prev_buf_size = prev_buf_size > current_size ? prev_buf_size : current_size;
-   *return_job_list = job_list;
+   *return_job_list = JobBufData(&jobs);
    free(output);
-   delete [] buf;
 }
 #endif        // Linux local parser
 
@@ -940,21 +977,16 @@ root: 2nd                                [job 006b906ps3.austin.ibm.com]
 int ParseBSDPrintJobs(char *printer, char *jobs,
                       char **return_job_list, int *return_n_jobs)
 {
-   char *s, *s1;
-   char *jname;
-   char jnumber[9];
-   char *owner;
-   char *sdate;
-   char *stime;
-   char *jsize;
-   char *hostname;
-   int current_size;
-   int len;
-   char *buf = new char[300];
-   static char *job_list = NULL;
-   static int prev_buf_size = 0;
+   static JobBuf job_list = { NULL, 0, 0 };
+   char *line, *rest, *c, *owner, *hostname, *file_line;
+   char *word[MAX_WORDS];
+   char jnumber[16];
+   char owner_at_host[512];
+   const char *field[7];
+   const char *na = MESSAGE(NotAvailableL);
    static int first_time = 1;
    int rc = 1;
+   int n, i;
 
 #ifdef NO_REGCOMP
    static char *bsd_pattern;
@@ -981,80 +1013,84 @@ int ParseBSDPrintJobs(char *printer, char *jobs,
     }
 #endif
 
-   if (prev_buf_size == 0)
-    {
-      prev_buf_size = BUFSIZ;
-      job_list = (char *)malloc(prev_buf_size);
-    }
-
-   current_size = 0;
-   *job_list = '\0';
+   JobBufReset(&job_list);
    *return_n_jobs = 0;
-   sdate = MESSAGE(NotAvailableL);
-   stime = sdate;
 
-   s = strtok(jobs, "\n");
-   while (s)
+   // The text comes from a remote lpd, so check every step:
+   //   root: 1st                        [job 006b906ps3.austin.ibm.com]
+   //   	/etc/motd                        421 bytes
+   rest = jobs;
+   while ((line = NextLine(&rest)))
     {
+      if (!*line)
+	 continue;
 #ifdef NO_REGCOMP
-      if (regex(bsd_pattern, s))
+      if (!regex(bsd_pattern, line))
 #else
-      if (!regexec(&bsd_pattern, s, (size_t)0, NULL, 0))
+      if (regexec(&bsd_pattern, line, (size_t)0, NULL, 0))
 #endif
        {
-	 owner = s;
-	 s = strchr(s, ':');
-	 *s++ = '\0';
-	 s = strchr(s, '[');
-	 s1 = jnumber;
-	 for (s = strchr(s, ' ') + 1; isdigit((int)*s); s++)
-	    *s1++ = *s;
-	 *s1++ = '\0';
-	 for (s1 = s; *s1 == ' '; s1++)
-	    ;
-	 hostname = s1;
-	 if (s = strchr(hostname, '.'))
-	    *s = '\0';
-	 else
-	    *(strchr(hostname, ']')) = '\0';
+	 if (strstr(line, "down"))
+	    rc = 0;
+	 continue;
+       }
 
-         s = strtok(NULL, "\n");
-	 for (s1 = s; *s1 == ' ' || *s1 == '\t'; s1++)
-	    ;
-	 jname = s1;
-	 s1 = strrchr(s, ' ');
-	 *s1-- = '\0';
-	 s1 = strrchr(s, ' ');
-	 jsize = s1 + 1;
-	 for ( ; *s1 == ' '; s1--)
-	    ;
-         *(s1 + 1) = '\0';
-         sprintf(buf, "%s|%s|%s|%s@%s|%s|%s|%s\n", printer, jname, jnumber,
-	         owner, hostname, sdate, stime, jsize);
-         len = strlen(buf);
-         if (prev_buf_size < (current_size + len + 1))
-            job_list = (char *) realloc(job_list, (current_size + len + 1) *
-				      sizeof(char *));
-         memcpy(job_list + current_size, buf, len);
-         current_size += len;
-         (*return_n_jobs)++;
+      owner = line;
+      if (!(c = strchr(line, ':')))
+	 continue;
+      *c++ = '\0';
+      if (!(c = strchr(c, '[')))
+	 continue;
+      // "[job 006host.domain]": the number, then the host name.
+      if ((hostname = strchr(c, ' ')))
+	 c = hostname + 1;
+      else
+	 c += strlen(c);
+      for (i = 0; isdigit((unsigned char)*c); c++)
+	 if (i < (int)sizeof(jnumber) - 1)
+	    jnumber[i++] = *c;
+      jnumber[i] = '\0';
+      while (*c == ' ')
+	 c++;
+      hostname = c;
+      hostname[strcspn(hostname, ".]")] = '\0';
+
+      // The next non-empty line has the file name and size.
+      while ((file_line = NextLine(&rest)) && !*file_line)
+	 ;
+      n = file_line ? SplitWords(file_line, word, MAX_WORDS) : 0;
+      if (n >= 3)
+       {
+	 field[1] = JoinWords(word, 0, n - 3);	// "... 421 bytes"
+	 field[6] = word[n - 2];
        }
       else
        {
-	 if (strstr(s, "down"))
-	    rc = 0;
+	 field[1] = n >= 1 ? word[0] : NULL;
+	 field[6] = n >= 2 ? word[1] : NULL;
        }
-      s = strtok(NULL, "\n");
+
+      field[0] = printer;
+      field[2] = jnumber;
+      if (*hostname)
+       {
+	 snprintf(owner_at_host, sizeof(owner_at_host), "%s@%s", owner,
+		  hostname);
+	 field[3] = owner_at_host;
+       }
+      else
+	 field[3] = owner;
+      field[4] = na;
+      field[5] = na;
+      if (JobBufAdd(&job_list, field))
+	 (*return_n_jobs)++;
     }
-   *(job_list + current_size) = '\0';
-   prev_buf_size = prev_buf_size > current_size ? prev_buf_size : current_size;
-   *return_job_list = job_list;
+   *return_job_list = JobBufData(&job_list);
 
 #ifdef NO_REGCOMP
    setlocale(LC_ALL, ""); 
 #endif
 
-   delete [] buf;
    return rc;
 }
 
@@ -1089,125 +1125,77 @@ Also need to parse filenames that are titles: Example, "My Report" below.
 int ParseAIXv3PrintJobs(char *_printer, char *jobs,
                         char **return_job_list, int *return_n_jobs)
 {
-   char *buf = new char[300];
+   static JobBuf job_list = { NULL, 0, 0 };
    struct stat statbuff;
-   char *s, *s1, *c;
-   char *jname;
-   char *jnumber;
-   char *owner;
-   char *sdate;
-   char *stime;
-   char *jsize;
-   char *dollar1;
-   int current_size;
-   int len;
+   char *line, *rest, *c, *jname, *owner, *path;
+   char *word[MAX_WORDS];
+   char *w2[8];
+   char *w3[1];
    char printer[60];
+   char size[32];
+   const char *field[7];
    int rc = 1;
+   int n, m, i, first = 1;
+   long bytes;
 
-   static char *job_list = NULL;
-   static int prev_buf_size = 0;
+   snprintf(printer, sizeof(printer), "%s", _printer ? _printer : "");
+   if ((c = strchr(printer, ':')))
+      *c = '\0';
 
-   snprintf(printer, sizeof(printer), "%s", _printer);
-   if (s = strchr(printer, ':'))
-      *s = '\0';
-	
-   if (prev_buf_size == 0)
-    {
-      prev_buf_size = BUFSIZ;
-      job_list = (char *)malloc(prev_buf_size);
-    }
-
-   current_size = 0;
-   *job_list = '\0';
+   JobBufReset(&job_list);
    *return_n_jobs = 0;
 
-   s = jobs;
-   s1 = strchr(s, '\n');
-   s = s1 + 1;
-   s1 = strchr(s, '\n');
-   s = s1 + 1;
-   s1 = strchr(s, '\n');
-   s = s1 + 1;
-   if (s1 = strchr(s, '\n'))
-      *s1++ = '\0';
-   if (strstr(s, "DOWN"))
-      rc = 0;
-   while (s && *s)
+   // Skip the three heading lines.
+   rest = jobs;
+   for (i = 0; i < 3; i++)
+      NextLine(&rest);
+
+   while ((line = NextLine(&rest)))
     {
-      dollar1 = strtok(s, " ");
-      if (!strncmp(dollar1, printer, strlen(dollar1)))
-       {
-         strtok(NULL, " ");
-         strtok(NULL, " ");
-       }
-      jnumber = strtok(NULL, " ");
-      if (!(jnumber && *jnumber))
-       {
-         s = s1;
-         if (s1 = strchr(s, '\n'))
-            *s1++ = '\0';
+      if (first && strstr(line, "DOWN"))
+	 rc = 0;
+      first = 0;
+
+      // "bsh  bshde RUNNING 956  STDIN.14937  root  root" or, under a
+      // queue line, "QUEUED 957  My Report  root  root".
+      n = SplitWords(line, word, MAX_WORDS);
+      if (n < 1)
 	 continue;
-       }
-      jname = strtok(NULL, "\n");
-      if (!(jname && *jname))
-       {
-         s = s1;
-         if (s1 = strchr(s, '\n'))
-            *s1++ = '\0';
+      i = (!strncmp(word[0], printer, strlen(word[0]))) ? 3 : 1;
+      if (n < i + 4)
 	 continue;
-       }
-      for (c = jname + strlen(jname) - 1; *c == ' '; c--)
-	 ;
-      for ( ; *c != ' '; c--)
-	 ;
-      for ( ; *c == ' '; c--)
-	 ;
-      *(c + 1) = '\0';
-      for ( ; *c != ' '; c--)
-	 ;
-      owner = c + 1;
-      for ( ; *c == ' '; c--)
-	 ;
-      *(c + 1) = '\0';
-      for (c = jname; *c == ' '; c++)
-	 ;
-      jname = c;
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
-      sdate = strtok(s, " ");
-      stime = strtok(NULL, " ");
-      strtok(NULL, " ");
-      strtok(NULL, " ");
-      jsize = strtok(NULL, " ");
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
-      c = strtok(s, " \n");
-      if (strstr(c, jname))
-	 jname = c;
-      if (!G_AIX_LOCAL)
-         statbuff.st_size = atoi(jsize) * 512;
-      else if (stat(c, &statbuff) < 0)
-         statbuff.st_size = atoi(jsize) * 512;
-      strtok(owner, ".");
-      sprintf(buf, "%s|%s|%s|%s|%s|%s|%d\n", printer, jname, jnumber,
-	      owner, sdate, stime, (int)statbuff.st_size);
-      len = strlen(buf);
-      if (prev_buf_size < (current_size + len + 1))
-         job_list = (char *) realloc(job_list, (current_size + len + 1) *
-				   sizeof(char *));
-      memcpy(job_list + current_size, buf, len);
-      current_size += len;
-      (*return_n_jobs)++;
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
+      field[2] = word[i];
+      jname = JoinWords(word, i + 1, n - 3);
+      owner = word[n - 2];
+      if ((c = strchr(owner, '.')))
+	 *c = '\0';
+
+      //   "08/02/94 09:55:44    1  15          1   1           0  0"
+      if (!(line = NextLine(&rest)))
+	 break;
+      m = SplitWords(line, w2, 8);
+      field[4] = m > 0 ? w2[0] : NULL;
+      field[5] = m > 1 ? w2[1] : NULL;
+      bytes = (m > 4 ? atol(w2[4]) : 0) * 512;
+
+      //   "/var/spool/qdaemon/tOlkCSM"
+      path = NULL;
+      if ((line = NextLine(&rest)) && SplitWords(line, w3, 1) == 1)
+	 path = w3[0];
+      if (path && strstr(path, jname))
+	 jname = path;
+      if (G_AIX_LOCAL && path && stat(path, &statbuff) == 0)
+	 bytes = (long)statbuff.st_size;
+      snprintf(size, sizeof(size), "%ld", bytes);
+
+      field[0] = printer;
+      field[1] = jname;
+      field[3] = owner;
+      field[6] = size;
+      if (JobBufAdd(&job_list, field))
+	 (*return_n_jobs)++;
     }
-   *(job_list + current_size) = '\0';
-   prev_buf_size = prev_buf_size > current_size ? prev_buf_size : current_size;
-   *return_job_list = job_list;
-   delete [] buf;
+   *return_job_list = JobBufData(&job_list);
    return rc;
 }
 
@@ -1234,95 +1222,59 @@ ts2    root@warpspeed     /etc/rc.afs             3    1  15  16:07  root@war
 int ParseAIXv2PrintJobs(char *printer, char *jobs,
                         char **return_job_list, int *return_n_jobs)
 {
-   char *buf = new char[300];
-   char *s, *s1, *c;
-   char *jname;
-   char *jnumber;
-   char *owner;
-   char *sdate;
-   char *stime;
-   char *jsize;
-   char *device;
-   char *tmp;
-   int current_size;
-   int len;
+   static JobBuf job_list = { NULL, 0, 0 };
+   char *line, *rest, *c, *device = NULL;
+   char *word[8];
+   char size[32];
+   const char *field[7];
+   const char *na = MESSAGE(NotAvailableL);
    int rc = 1;
+   int n;
 
-   static char *job_list = NULL;
-   static int prev_buf_size = 0;
-
-   if (prev_buf_size == 0)
-    {
-      prev_buf_size = BUFSIZ;
-      job_list = (char *)malloc(prev_buf_size);
-    }
-
-   current_size = 0;
-   *job_list = '\0';
+   JobBufReset(&job_list);
    *return_n_jobs = 0;
-   sdate = MESSAGE(NotAvailableL);
-   jnumber = sdate;
+   *return_job_list = JobBufData(&job_list);
+   if (!printer)
+      return rc;
 
-   s = jobs;
-   s1 = strchr(s, '\n');
-   s = s1 + 1;
-   s1 = strchr(s, '\n');
-   s = s1 + 1;
-   if (s1 = strchr(s, '\n'))
-      *s1++ = '\0';
-   while (s)
+   // Skip the two heading lines, then find the device of this queue:
+   //   "bp0  b906ps5     READY"
+   rest = jobs;
+   NextLine(&rest);
+   NextLine(&rest);
+   while ((line = NextLine(&rest)))
     {
-      device = strtok(s, " ");
-      tmp = strtok(NULL, " ");
-      c = strtok(NULL, " ");
-      if (!strcmp(tmp, printer))
+      n = SplitWords(line, word, 3);
+      if (n >= 2 && !strcmp(word[1], printer))
        {
-	 if (strstr(c, "OFF"))
+	 device = word[0];
+	 if (n >= 3 && strstr(word[2], "OFF"))
 	    rc = 0;
 	 break;
        }
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
     }
-   s = s1;
-   if (s1 = strchr(s, '\n'))
-      *s1++ = '\0';
-   while (s)
+   if (!device)
+      return rc;
+
+   //   "ts1    root@warpspeed     /etc/rc.afs   3    1  15  16:03  root@war"
+   while ((line = NextLine(&rest)))
     {
-      tmp = strtok(s, " ");
-      if (!tmp || strcmp(tmp, device))
-       {
-         s = s1;
-         if (s1)
-	    if (s1 = strchr(s, '\n'))
-               *s1++ = '\0';
+      n = SplitWords(line, word, 8);
+      if (n < 4 || strcmp(word[0], device))
 	 continue;
-       }
-      owner = strtok(NULL, " ");
-      jname = strtok(NULL, " ");
-      jsize = strtok(NULL, " ");
-      strtok(NULL, " ");
-      strtok(NULL, " ");
-      stime = strtok(NULL, " ");
-      if (c = strchr(owner, '.'))
-         *c = '\0';
-      sprintf(buf, "%s|%s|%s|%s|%s|%s|%d\n", printer, jname, jnumber,
-	      owner, sdate, stime, atoi(jsize) * 512);
-      len = strlen(buf);
-      if (prev_buf_size < (current_size + len + 1))
-         job_list = (char *) realloc(job_list, (current_size + len + 1) *
-				   sizeof(char *));
-      memcpy(job_list + current_size, buf, len);
-      current_size += len;
-      (*return_n_jobs)++;
-      s = s1;
-      if (s1 = strchr(s, '\n'))
-         *s1++ = '\0';
+      if ((c = strchr(word[1], '.')))
+	 *c = '\0';
+      snprintf(size, sizeof(size), "%ld", atol(word[3]) * 512);
+      field[0] = printer;
+      field[1] = word[2];
+      field[2] = na;
+      field[3] = word[1];
+      field[4] = na;
+      field[5] = n >= 7 ? word[6] : NULL;
+      field[6] = size;
+      if (JobBufAdd(&job_list, field))
+	 (*return_n_jobs)++;
     }
-   *(job_list + current_size) = '\0';
-   prev_buf_size = prev_buf_size > current_size ? prev_buf_size : current_size;
-   *return_job_list = job_list;
-   delete [] buf;
+   *return_job_list = JobBufData(&job_list);
    return rc;
 }
