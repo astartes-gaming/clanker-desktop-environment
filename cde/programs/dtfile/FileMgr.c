@@ -219,6 +219,10 @@ static void ColumnHeaderScrollCB(Widget w, XtPointer client_data,
 static void ColumnArrowCB(Widget w, XtPointer client_data,
                           XtPointer call_data);
 static char *ColumnTitle(int column);
+static void HistoryClear(FileMgrData *file_mgr_data);
+static void HistoryRecord(FileMgrData *file_mgr_data, char *previous);
+static void FileWindowButtonEH(Widget w, XtPointer client_data, XEvent *event,
+                               Boolean *continue_to_dispatch);
 static void FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
                             Boolean *continue_to_dispatch);
 static void SetSearchShown(FileMgrRec *file_mgr_rec, FileMgrData *file_mgr_data,
@@ -1153,6 +1157,12 @@ Create(
       for (k = 0; k < 4; k++)
          XtAddEventHandler (kw[k], KeyPressMask, False,
                             FileWindowKeyEH, (XtPointer) file_mgr_rec);
+      /* the mouse's back/forward buttons */
+      XtAddEventHandler (file_mgr_rec->file_window, ButtonPressMask, False,
+                         FileWindowButtonEH, (XtPointer) file_mgr_rec);
+      for (k = 0; k < 4; k++)
+         XtAddEventHandler (kw[k], ButtonPressMask, False,
+                            FileWindowButtonEH, (XtPointer) file_mgr_rec);
    }
 
    XtManageChild (file_mgr_rec->header_frame);
@@ -1393,6 +1403,10 @@ GetDefaultValues( void )
    file_mgr_data->cd_normal_gc = 0;
    file_mgr_data->cd_select_gc = 0;
    file_mgr_data->cd_select = NULL;
+   file_mgr_data->history = NULL;
+   file_mgr_data->history_count = 0;
+   file_mgr_data->history_pos = 0;
+   file_mgr_data->history_moving = False;
 
    file_mgr_data->tree_solid_thin_gc = 0;
    file_mgr_data->tree_solid_thick_gc = 0;
@@ -1614,6 +1628,10 @@ GetResourceValues(
    file_mgr_data->cd_normal_gc = 0;
    file_mgr_data->cd_select_gc = 0;
    file_mgr_data->cd_select = NULL;
+   file_mgr_data->history = NULL;
+   file_mgr_data->history_count = 0;
+   file_mgr_data->history_pos = 0;
+   file_mgr_data->history_moving = False;
 
    file_mgr_data->popup_menu_icon = NULL;
    file_mgr_data->drag_file_view_data = NULL;
@@ -2372,6 +2390,8 @@ FreeValues(
       XtFree ((char *) file_mgr_data->cd_select);
       file_mgr_data->cd_select = NULL;
    }
+
+   HistoryClear (file_mgr_data);
 
    if (file_mgr_data->desktop_file != NULL)
    {
@@ -3285,6 +3305,164 @@ FileMgrRedisplayFiles(
 
 /************************************************************************
  *
+ *  Back / Forward history
+ *      Each window keeps the folders it showed, oldest first, in
+ *      history[0 .. history_count - 1]; history[history_pos] is the one
+ *      shown now. Visiting a new folder drops whatever was ahead of it.
+ *
+ ************************************************************************/
+
+static void
+HistoryClear(
+        FileMgrData *file_mgr_data )
+{
+   int i;
+
+   for (i = 0; i < file_mgr_data->history_count; i++)
+      XtFree (file_mgr_data->history[i]);
+   XtFree ((char *) file_mgr_data->history);
+   file_mgr_data->history = NULL;
+   file_mgr_data->history_count = 0;
+   file_mgr_data->history_pos = 0;
+}
+
+static void
+HistoryAppend(
+        FileMgrData *file_mgr_data,
+        char *directory )
+{
+   int i;
+
+   /* drop the forward list */
+   for (i = file_mgr_data->history_pos + 1;
+        i < file_mgr_data->history_count; i++)
+      XtFree (file_mgr_data->history[i]);
+   if (file_mgr_data->history_count > 0)
+      file_mgr_data->history_count = file_mgr_data->history_pos + 1;
+
+   if (file_mgr_data->history == NULL)
+      file_mgr_data->history =
+         (char **) XtMalloc (FM_HISTORY_MAX * sizeof (char *));
+   if (file_mgr_data->history_count == FM_HISTORY_MAX)
+   {
+      /* full: forget the oldest */
+      XtFree (file_mgr_data->history[0]);
+      memmove (file_mgr_data->history, file_mgr_data->history + 1,
+               (FM_HISTORY_MAX - 1) * sizeof (char *));
+      file_mgr_data->history_count--;
+   }
+   file_mgr_data->history[file_mgr_data->history_count] =
+      XtNewString (directory);
+   file_mgr_data->history_pos = file_mgr_data->history_count;
+   file_mgr_data->history_count++;
+}
+
+/* After a folder change: "previous" is the folder shown before it. */
+static void
+HistoryRecord(
+        FileMgrData *file_mgr_data,
+        char *previous )
+{
+   char *cur = file_mgr_data->current_directory;
+
+   if (cur == NULL)
+      return;
+   if (file_mgr_data->history_moving)
+   {
+      /* Back/Forward landed somewhere else (the folder went away):
+         remember where we really are */
+      int pos = file_mgr_data->history_pos;
+
+      if (pos < file_mgr_data->history_count &&
+          strcmp (file_mgr_data->history[pos], cur) != 0)
+      {
+         XtFree (file_mgr_data->history[pos]);
+         file_mgr_data->history[pos] = XtNewString (cur);
+      }
+      return;
+   }
+   /* the window's first folder never came through here */
+   if (file_mgr_data->history_count == 0 && previous != NULL)
+      HistoryAppend (file_mgr_data, previous);
+   if (file_mgr_data->history_count > 0 &&
+       strcmp (file_mgr_data->history[file_mgr_data->history_pos], cur) == 0)
+      return;
+   HistoryAppend (file_mgr_data, cur);
+}
+
+/* Show the folder "step" places back (-1) or forward (+1) in the
+   window's history. False when there is none that way. */
+Boolean
+FileMgrHistoryGo(
+        FileMgrRec *file_mgr_rec,
+        FileMgrData *file_mgr_data,
+        int step )
+{
+   char host_name[MAX_PATH];
+   char *target;
+   char *restricted = file_mgr_data->restricted_directory;
+   int pos = file_mgr_data->history_pos + step;
+   struct stat st;
+
+   /* step over folders that are gone since */
+   while (pos >= 0 && pos < file_mgr_data->history_count &&
+          (stat (file_mgr_data->history[pos], &st) != 0 ||
+           !S_ISDIR (st.st_mode)))
+      pos += step;
+   if (file_mgr_data->history_count == 0 ||
+       pos < 0 || pos >= file_mgr_data->history_count)
+      return False;
+
+   if (file_mgr_data->cd_select != NULL)
+   {
+      XtFree (file_mgr_data->cd_select);
+      file_mgr_data->cd_select = NULL;
+   }
+   snprintf (host_name, sizeof (host_name), "%s",
+             file_mgr_data->host ? file_mgr_data->host : "");
+   /* ShowNewDirectory may change the list: work on a copy */
+   target = XtNewString (file_mgr_data->history[pos]);
+   file_mgr_data->history_pos = pos;
+   file_mgr_data->history_moving = True;
+   ShowNewDirectory (file_mgr_data, host_name, target);
+   file_mgr_data->history_moving = False;
+   XtFree (target);
+
+   if (file_mgr_data->current_directory == NULL ||
+       strcmp (file_mgr_data->current_directory, "/") == 0 ||
+       (restricted &&
+        strcmp (file_mgr_data->current_directory, restricted) == 0))
+      file_mgr_rec->menuStates &= ~(MOVE_UP);
+   else
+      file_mgr_rec->menuStates |= MOVE_UP;
+   return True;
+}
+
+/* The mouse's side buttons: 8 is back, 9 is forward. */
+static void
+FileWindowButtonEH(Widget w, XtPointer client_data, XEvent *event,
+                   Boolean *continue_to_dispatch)
+{
+   FileMgrRec *file_mgr_rec = (FileMgrRec *) client_data;
+   DialogData *dialog_data;
+
+   if (event->type != ButtonPress ||
+       (event->xbutton.button != 8 && event->xbutton.button != 9))
+      return;
+   if (BehaviorOff("fm-keys"))
+      return;
+   dialog_data = _DtGetInstanceData ((XtPointer) file_mgr_rec);
+   if (dialog_data == NULL)
+      return;
+   FileMgrHistoryGo (file_mgr_rec, (FileMgrData *) dialog_data->data,
+                     event->xbutton.button == 8 ? -1 : 1);
+}
+
+
+
+
+/************************************************************************
+ *
  *  ShowNewDirectory
  *      Update the view to the new directory.
  *
@@ -3303,6 +3481,7 @@ ShowNewDirectory(
    int i;
    char *tmp_type;
    char *title;
+   char *previous_directory;
 
    tmp_type = DtDtsDataToDataType(directory_name, NULL, 0, NULL, NULL,
                                   NULL, NULL);
@@ -3343,6 +3522,9 @@ ShowNewDirectory(
       return;
    }
    DtDtsFreeDataType(tmp_type);
+
+   previous_directory = file_mgr_data->current_directory ?
+      XtNewString (file_mgr_data->current_directory) : NULL;
 
    if (openDirType == NEW)
    {
@@ -3430,6 +3612,9 @@ ShowNewDirectory(
    if (openDirType == NEW)
       ForceMyIconOpen (file_mgr_data->host, NULL);
    XmDropSiteEndUpdate(file_mgr_rec->file_window);
+
+   HistoryRecord (file_mgr_data, previous_directory);
+   XtFree (previous_directory);
 }
 
 
@@ -6812,6 +6997,17 @@ FileWindowKeyEH(Widget w, XtPointer client_data, XEvent *event,
       SelectAllFiles (file_mgr_data);
       if (file_mgr_data == trashFileMgrData)
          SensitizeTrashBtns ();
+      return;
+   }
+
+   /* Back, Forward (also in the File menu, whose accelerators usually
+      get these first) */
+   if ((keysym == XK_Left || keysym == XK_KP_Left ||
+        keysym == XK_Right || keysym == XK_KP_Right) &&
+       (state & Mod1Mask) && !(state & (ControlMask | ShiftMask)))
+   {
+      FileMgrHistoryGo (file_mgr_rec, file_mgr_data,
+                        (keysym == XK_Left || keysym == XK_KP_Left) ? -1 : 1);
       return;
    }
 

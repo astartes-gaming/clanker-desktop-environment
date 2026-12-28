@@ -1004,6 +1004,10 @@ extern void ShowNewDirectory(
                         FileMgrData *file_mgr_data,
                         char *host_name,
                         char *directory_name) ;
+extern Boolean FileMgrHistoryGo(
+                        FileMgrRec *file_mgr_rec,
+                        FileMgrData *file_mgr_data,
+                        int step) ;
 extern void FileMgrReread(
                         FileMgrRec *file_mgr_rec) ;
 extern void FileMgrBuildDirectories(
@@ -1184,6 +1188,14 @@ extern void ChangeToHome(
                         XtPointer client_data,
                         XtPointer call_data ) ;
 extern void ChangeToParent(
+                        Widget w,
+                        XtPointer client_data,
+                        XtPointer call_data ) ;
+extern void ChangeToBack(
+                        Widget w,
+                        XtPointer client_data,
+                        XtPointer call_data ) ;
+extern void ChangeToForward(
                         Widget w,
                         XtPointer client_data,
                         XtPointer call_data ) ;
