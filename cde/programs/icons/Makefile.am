@@ -9,6 +9,8 @@ DtUpdat.pm DtUpdat.bm DtUpdat_m.bm \
 DtBehav.pm DtBehav.bm DtBehav_m.bm \
 DtShort.pm DtShort.bm DtShort_m.bm DtDisps.pm DtDisps.bm DtDisps_m.bm \
 DtBordr.pm DtBordr.bm DtBordr_m.bm DtAuto.pm DtAuto.bm DtAuto_m.bm \
+Dtamyap.l.pm Dtamyap.l.bm Dtamyap.l_m.bm Dtamyap.m.pm Dtamyap.m.bm Dtamyap.m_m.bm \
+Dtamyap.t.pm Dtamyap.t.bm Dtamyap.t_m.bm \
 acroread.l.pm                   Dtmanpg.t.pm \
 acroread.m.pm                   Dtmanvw.m.bm \
 acroread.t.pm                   Dtmanvw.m_m.bm \

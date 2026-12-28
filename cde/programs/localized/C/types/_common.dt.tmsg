@@ -2764,6 +2764,18 @@ $
 13011 Information
 13012 System_Admin
 13013 Desktop_Tools
+$ 
+$ 13016 - the label of My_Applications, the personal application group that
+$   dtappadd puts applications in.  Translate into 1 word with no blanks.
+$ 
+13016 My_Applications
+$ 
+$ 13017 - this is the description for the My_Applications icon in the top
+$   level of the Application Manager.
+$ 
+13017 Double-click this icon to open the My_Applications \\\n\
+                        application group, with the applications you \\\n\
+                        added to the Application Manager yourself.
 
 $ 
 $ **************************************************************************
@@ -4694,6 +4706,8 @@ $ Used by mailer to handle text/enriched mime types.
 $ "-NEW"
 $ 
 31108 ENRICHED_TEXT
+$ See 13017
+31109 MYAPPS_APPGROUP
 $ See 3045 for detail
 
 
