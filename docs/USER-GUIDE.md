@@ -456,9 +456,13 @@ AccessX features) and are applied again at every login.
     CDE sessions run and put back when you log out or untick the box.
     Without qt5ct/qt6ct, Qt applications get Qt's GTK platform theme,
     which takes only some of the colors. A `QT_QPA_PLATFORMTHEME` of
-    your own in `~/.dtprofile` wins. A "CDE" color scheme is also
-    written for KDE, so Plasma's Colors settings can use the palette
-    too if you want it there.
+    your own in `~/.dtprofile` wins. KDE applications also get the
+    palette, and Qt's Fusion style, from a `kdeglobals` CDE keeps in
+    `~/.dt/theming/xdg` and reads before yours during CDE sessions only,
+    so your Plasma colors or Kvantum style (Breeze Dark, say) no longer
+    show through there; your own `~/.config/kdeglobals` is not changed.
+    A "CDE" color scheme is also written for KDE, so Plasma's Colors
+    settings can use the palette too if you want it there.
   - **GNOME (libadwaita) applications** (Calculator, Text Editor,
     Settings panels…) ignore GTK themes, so CDE puts the palette and
     Motif-style buttons in your GTK 4 style sheet
