@@ -1229,6 +1229,8 @@ void WithdrawWindow (ClientData *pCD)
 
     if (pCD->smClientID)
 	XFree (pCD->smClientID);
+    if (pCD->smClientKey)
+	XtFree (pCD->smClientKey);
 
     /*
      * Clean up references to this data before we free it.

@@ -1644,6 +1644,8 @@ struct _ClientData
     int		matteWidth;			/* resource */
     WHSize	maximumClientSize;		/* resource */
     String	smClientID;			/* SM_CLIENT_ID */
+    String	smClientKey;			/* its entry in dtwm.db: SM_CLIENT_ID
+						 * plus WM_WINDOW_ROLE (XtMalloc) */
     String	systemMenu;			/* resource */
     MenuItem    *mwmMenuItems;			/* custom menu items or NULL */
     MenuSpec	*systemMenuSpec;

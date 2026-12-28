@@ -324,7 +324,9 @@ settings are in `~/.dt/search`.
 - **Window positions**: an application's window opens where you last
   closed it (unless it chooses its own place, or another of its windows
   is open). Kept in `~/.dt/dtwm-positions`; `Dtwm*rememberPositions:
-  False` in `~/.Xdefaults` turns it off.
+  False` in `~/.Xdefaults` turns it off. At logout the session also
+  keeps each window's place, size and minimized state, also for KDE and
+  Xfce programs that restart with the session (Konsole, Kate, Thunar...).
 - **Switching windows**: hold **Alt** and press **Tab** to see the open
   windows; each Tab moves down (Shift+Tab up), releasing Alt switches,
   Escape cancels. A quick Alt+Tab goes back to the previous window.
