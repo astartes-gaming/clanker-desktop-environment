@@ -1306,6 +1306,119 @@ UnlockDisplay(
 static Position visibleY = -1;
 static Position hiddenY = -1;
 
+
+/*************************************<->*************************************
+ *
+ *  LockWatchScreenSize (), LockScreenResized ()
+ *
+ *  Description:
+ *  -----------
+ *  The screen can change size while the display is locked: a monitor is
+ *  plugged in or set up (RandR), or the window of a rootful Xwayland is
+ *  resized on its Wayland desktop.  The covers were made for the old
+ *  size, so the desktop showed around them, and the hidden password box
+ *  could come into view.  dtsession asks for the root windows' own
+ *  ConfigureNotify (StructureNotifyMask on a root window reports only
+ *  the root itself, so this is one event per resize), and the main loop
+ *  passes them here.  Works with any X server; RandR is not needed.
+ *
+ *************************************<->***********************************/
+void
+LockWatchScreenSize( void )
+{
+    XWindowAttributes attr;
+    Window root;
+    int i;
+
+    for (i = 0; i < ScreenCount(smGD.display); i++)
+    {
+        root = RootWindow(smGD.display, i);
+        if (XGetWindowAttributes(smGD.display, root, &attr))
+            XSelectInput(smGD.display, root,
+                         attr.your_event_mask | StructureNotifyMask);
+    }
+}
+
+void
+LockScreenResized( XEvent *event )
+{
+    int i, n, scr = -1;
+    Dimension w, h, dw = 0, dh = 0;
+    Position x, y;
+
+    if (event->type != ConfigureNotify)
+        return;
+    for (i = 0; i < ScreenCount(smGD.display); i++)
+        if (event->xconfigure.window == RootWindow(smGD.display, i))
+            scr = i;
+    if (scr < 0 || event->xconfigure.width <= 0 ||
+        event->xconfigure.height <= 0)
+        return;
+    w = (Dimension) event->xconfigure.width;
+    h = (Dimension) event->xconfigure.height;
+
+    if (scr == smGD.screen && hiddenY > -1)
+    {
+        /* below the screen again, wherever its bottom now is */
+        hiddenY = (Position) h + 15;
+        if (smGD.coverScreen == False && lockDlgVisible == False &&
+            smDD.lockDialog != NULL)
+        {
+            n = 0;
+            XtSetArg(uiArgs[n], XmNy, hiddenY); n++;
+            XtSetValues(smDD.lockDialog, uiArgs, n);
+        }
+    }
+
+    if (smGD.coverScreen == False || scr >= smGD.numSavedScreens ||
+        smDD.coverDialog[scr] == NULL)
+        return;
+
+    /* the larger maximum first, or the window manager refuses the size */
+    n = 0;
+    XtSetArg(uiArgs[n], XmNmaxWidth, (int) w); n++;
+    XtSetArg(uiArgs[n], XmNmaxHeight, (int) h); n++;
+    XtSetValues(smDD.coverDialog[scr], uiArgs, n);
+    n = 0;
+    XtSetArg(uiArgs[n], XmNx, 0); n++;
+    XtSetArg(uiArgs[n], XmNy, 0); n++;
+    XtSetArg(uiArgs[n], XmNwidth, w); n++;
+    XtSetArg(uiArgs[n], XmNheight, h); n++;
+    XtSetValues(smDD.coverDialog[scr], uiArgs, n);
+    if (smDD.coverDrawing[scr] != NULL)
+    {
+        n = 0;
+        XtSetArg(uiArgs[n], XmNwidth, w); n++;
+        XtSetArg(uiArgs[n], XmNheight, h); n++;
+        XtSetValues(smDD.coverDrawing[scr], uiArgs, n);
+    }
+    if (XtIsRealized(smDD.coverDialog[scr]))
+    {
+        /* Xt still thinks the shell is at 0,0 (the window manager moved
+         * its frame), so XmNx/XmNy alone may not ask for anything */
+        XMoveResizeWindow(smGD.display, XtWindow(smDD.coverDialog[scr]),
+                          0, 0, w, h);
+        XRaiseWindow(smGD.display, XtWindow(smDD.coverDialog[scr]));
+    }
+
+    /* the password box in the middle of the new size */
+    if (smDD.lockCoverDialog != NULL &&
+        XtParent(smDD.lockCoverDialog) == smDD.coverDrawing[scr])
+    {
+        n = 0;
+        XtSetArg(uiArgs[n], XmNwidth, &dw); n++;
+        XtSetArg(uiArgs[n], XmNheight, &dh); n++;
+        XtGetValues(smDD.lockCoverDialog, uiArgs, n);
+        x = (Position) (dw < w ? (w - dw) / 2 : 0);
+        y = (Position) (dh < h ? (h - dh) / 2 : 0);
+        n = 0;
+        XtSetArg(uiArgs[n], XmNx, x); n++;
+        XtSetArg(uiArgs[n], XmNy, y); n++;
+        XtSetValues(smDD.lockCoverDialog, uiArgs, n);
+    }
+    XFlush(smGD.display);
+}
+
 
 /*************************************<->*************************************
  *
