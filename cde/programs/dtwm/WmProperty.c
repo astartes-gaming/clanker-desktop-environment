@@ -1068,11 +1068,14 @@ GetMwmMenuItems(
     else
     /* parse the property string */
     {
-	char **textList;
-	int nItems;
+	char **textList = NULL;
+	int nItems = 0;
 
-	if (XmbTextPropertyToTextList(DISPLAY, &textProperty,
-				      &textList, &nItems) != Success)
+	/* An empty property converts to no strings at all (nItems 0,
+	 * textList NULL): treat it like a missing one. */
+	if ((XmbTextPropertyToTextList(DISPLAY, &textProperty,
+				       &textList, &nItems) != Success) ||
+	    (nItems < 1) || (textList == NULL) || (textList[0] == NULL))
 	{
 	    menuItems = NULL;
 	}
@@ -1080,6 +1083,9 @@ GetMwmMenuItems(
 	{
 	    menuItems = ParseMwmMenuStr (PSD_FOR_CLIENT(pCD), 
 					 (unsigned char *)textList[0]);
+	}
+	if (textList)
+	{
 	    XFreeStringList(textList);
 	}
 
