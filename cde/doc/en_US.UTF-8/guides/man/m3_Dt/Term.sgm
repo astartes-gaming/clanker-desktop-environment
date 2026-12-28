@@ -280,7 +280,7 @@ Set, Part 2 of 2</literal></entry></row>
 <entry align="left" valign="top"><systemitem class="resource">DtNsaveLines</systemitem></entry>
 <entry align="left" valign="top"><systemitem class="resource">DtCSaveLines</systemitem></entry>
 <entry align="left" valign="top"><literal>string</literal></entry>
-<entry align="left" valign="top">4s</entry>
+<entry align="left" valign="top">2000</entry>
 <entry align="left" valign="top">CG</entry></row>
 <row>
 <entry align="left" valign="top"><systemitem class="resource">DtNshadowType</systemitem></entry>

@@ -599,7 +599,7 @@ total length of the terminal buffer will be <Symbol Role="Variable">screens</Sym
 the terminal window. If the suffix is "s" (ess), the total length of the
 terminal buffer will be (<Symbol Role="Variable">screens</Symbol> plus one) times the length of the
 terminal window. <ComputerOutput>dtterm</ComputerOutput> will try to maintain the same buffer-to-window
-ratio when the window is resized larger. The default is "4s."
+ratio when the window is resized larger. The default is "2000" (2000 lines; the limit is 32767 lines).
 </Para>
 <Para Role="indent"><Symbol Role="Variable">screens</Symbol> specifies the number of screens or lines to save.
 </Para>
@@ -920,7 +920,7 @@ total length of the terminal buffer will be <Symbol Role="Variable">screens</Sym
 the terminal window. If the suffix is "s" (ess), the total length of the
 terminal buffer will be (<Symbol Role="Variable">screens</Symbol> plus one) times the length of the
 terminal window. <ComputerOutput>dtterm</ComputerOutput> will try to maintain the same buffer-to-window
-ratio when the window is resized larger. The default is "4s."</Para>
+ratio when the window is resized larger. The default is "2000" (2000 lines; the limit is 32767 lines).</Para>
 <Para Id="scrollbar"><ComputerOutput>scrollBar</ComputerOutput>
 </Para>
 <Para Role="indent">This resource specifies whether or not the scrollbar should be visible.

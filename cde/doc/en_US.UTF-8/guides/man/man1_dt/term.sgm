@@ -406,7 +406,7 @@ length of the terminal window. If the suffix is "s" (ess) the total length
 of the terminal buffer is ( <symbol role="Variable">screens</symbol>+1) times
 the length of the terminal window. The <command>dtterm</command> utility attempts
 to maintain the same buffer-to-window ratio when the window is resized larger.
-The default is <literal>4s</literal>. The <symbol role="Variable">screens</symbol>
+The default is <literal>2000</literal> (2000 lines; the limit is 32767 lines). The <symbol role="Variable">screens</symbol>
 argument specifies the number of screens or lines to save.</para>
 </listitem>
 </varlistentry>
@@ -818,7 +818,7 @@ Resource Set</literal></entry></row>
 <entry align="left" valign="top"><systemitem class="environvar">saveLines</systemitem></entry>
 <entry align="left" valign="top"><classname>SaveLines</classname></entry>
 <entry align="left" valign="top"><structname role="typedef">String</structname></entry>
-<entry align="left" valign="top">4s</entry></row>
+<entry align="left" valign="top">2000</entry></row>
 <row>
 <entry align="left" valign="top"><systemitem class="environvar">scrollBar</systemitem></entry>
 <entry align="left" valign="top"><classname>ScrollBar</classname></entry>

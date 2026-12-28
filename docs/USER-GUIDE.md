@@ -542,6 +542,9 @@ made from the palette.
 - **Copy and paste in dtterm:** select text and press **Ctrl+Shift+C**;
   **Ctrl+Shift+V** pastes (the same clipboard as other programs).
   Ctrl+C still interrupts the running program.
+- **Scroll-back in dtterm:** 2000 lines (classic CDE kept only 96).
+  Change it with `Dtterm*saveLines: 5000` in `~/.Xdefaults` or
+  `dtterm -sl 5000` (`10s` means ten screens; at most 32767 lines).
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)
   still open dtterm. If kitty or Ghostty cannot start (no OpenGL, as
   on very old graphics), dtterm opens instead.
