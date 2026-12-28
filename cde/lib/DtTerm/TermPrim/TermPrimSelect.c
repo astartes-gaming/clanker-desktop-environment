@@ -2443,6 +2443,10 @@ HandleDrop( Widget w, XmDropProcCallbackStruct *cb )
     XmTextPosition insert_pos, left, right;
     XtCallbackRec *dropDestroyCB, *dd_cb;
     dropDestroyCBClientData *clientData;
+    /* args[] points at this until XmDropTransferStart(), so it must not
+     * live in the inner block below.
+     */
+    XmDropTransferEntryRec transferEntries[2];
 
     clientData = (dropDestroyCBClientData *) XtMalloc(sizeof(dropDestroyCBClientData));
     dropDestroyCB = dd_cb = (XtCallbackRec *) XtMalloc(2 * sizeof (XtCallbackRec));
@@ -2463,7 +2467,6 @@ HandleDrop( Widget w, XmDropProcCallbackStruct *cb )
     XtGetValues((Widget) drag_cont, args, n);
 
      {
-       XmDropTransferEntryRec transferEntries[2];
        XmDropTransferEntryRec *transferList = NULL;
        Atom TEXT = XmInternAtom(XtDisplay(w), "TEXT", False);
        Atom COMPOUND_TEXT = XmInternAtom(XtDisplay(w), "COMPOUND_TEXT", False);
