@@ -573,6 +573,8 @@ CDE's own Calculator has three modes: **Scientific**, **Financial**
 **Developer** (hexadecimal, octal and binary; And, Or, Xor, Not and bit
 shifts). Switch with the Mode list above the keys, or right-click the
 keys and choose the mode. `dtcalc -mode developer` starts in it.
+In Scientific mode the `^` key (also a dead `^` key) is y^x, so
+`2^10=` gives 1024; in Developer mode `^` is Xor.
 Two more modes open in a window of their own, from the same Mode list
 or right-click menu:
 

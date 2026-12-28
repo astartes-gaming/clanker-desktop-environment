@@ -1862,6 +1862,13 @@ get_next_event(Widget widget, int ev_action, XEvent *xevent)
       if (!XLookupString(key_event, chs, 1, &ksym,
                          (XComposeStatus *) NULL))
       {
+#ifdef XK_dead_circumflex
+          /* A dead ^ key (e.g. on German or French layouts) gives no
+           * character; treat it as a plain '^'. */
+          if (ksym == XK_dead_circumflex)
+              chs[0] = '^' ;
+          else
+#endif
           if (key_event->keycode == NUM_LOCK)
               return(NUM_LOCK);
           else
@@ -2022,6 +2029,10 @@ get_next_event(Widget widget, int ev_action, XEvent *xevent)
  */
 
       if (cval == '*')      cval = KEY_MUL ;
+
+/*  '^' is y^x in Scientific mode (in Logical mode it is Xor). */
+
+      if (cval == '^' && v->modetype == SCIENTIFIC) cval = KEY_YTOX ;
 
 /*  All the rest of the ASCII characters. */
 
