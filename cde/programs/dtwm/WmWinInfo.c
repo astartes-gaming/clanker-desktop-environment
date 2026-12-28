@@ -1127,7 +1127,20 @@ ProcessWmHints (ClientData *pCD, Boolean firstTime)
 		         */
 		    }
 	        }
-	        if (!pCD->iconWindow && (flags & IconPixmapHint))
+	        /*
+	         * A _NET_WM_ICON image is preferred to the WM_HINTS pixmap:
+	         * Qt sets only that, and GTK's pixmap is too big to show.
+	         * (Without a WM_HINTS pixmap, a user iconImage still wins.)
+	         */
+	        if (!pCD->iconWindow &&
+		    ((flags & IconPixmapHint) || !pCD->iconImage) &&
+		    HasProperty (pCD, wmGD.xa__NET_WM_ICON) &&
+		    (pCD->iconPixmap = MakeNetWmIconPixmap (pCD)) != None)
+	        {
+		    pCD->iconFlags |= ICON_HINTS_PIXMAP | ICON_NET_WM_ICON;
+	        }
+	        if (!pCD->iconWindow && !pCD->iconPixmap &&
+		    (flags & IconPixmapHint))
 	        {
 		    iconMask = (flags & IconMaskHint) ?
 				pXWMHints->icon_mask : (Pixmap) NULL;
@@ -1259,7 +1272,8 @@ ProcessWmHints (ClientData *pCD, Boolean firstTime)
     }
     else /* not the first time the hints are processed */
     {
-	if (flags & IconPixmapHint)
+	/* (an icon from _NET_WM_ICON is kept: see ProcessNetWmIcon) */
+	if ((flags & IconPixmapHint) && !(pCD->iconFlags & ICON_NET_WM_ICON))
 	{
 	    /*
              * Process an icon image change if the icon image was initially
@@ -1318,6 +1332,39 @@ ProcessWmHints (ClientData *pCD, Boolean firstTime)
 
 
 } /* END OF FUNCTION ProcessWmHints */
+
+
+/*
+ * The client changed its _NET_WM_ICON: remake the icon image if the
+ * icon shows the client's own image (not a user iconImage resource or
+ * a client icon window).
+ */
+void ProcessNetWmIcon (ClientData *pCD)
+{
+    Pixmap iconPixmap;
+
+    if (!(pCD->clientFunctions & MWM_FUNC_MINIMIZE) || pCD->transientLeader ||
+	!(ICON_DECORATION(pCD) & ICON_IMAGE_PART) || pCD->iconWindow ||
+	!(pCD->useClientIcon || !pCD->iconImage))
+	return;
+    /* showing the user's iconImage, not a client image: keep it */
+    if (pCD->iconImage && !(pCD->iconFlags & ICON_HINTS_PIXMAP))
+	return;
+    if ((iconPixmap = MakeNetWmIconPixmap (pCD)) == None)
+	return;		/* no usable image: keep the one we have */
+
+    if ((pCD->iconFlags & ICON_HINTS_PIXMAP) && pCD->iconPixmap)
+	XFreePixmap (DISPLAY, pCD->iconPixmap);
+    pCD->iconFlags |= ICON_HINTS_PIXMAP | ICON_NET_WM_ICON;
+    pCD->iconPixmap = iconPixmap;
+
+    if (((pCD->clientState == MINIMIZED_STATE) ||
+	 ((pCD->pSD->useIconBox) && (P_ICON_BOX(pCD)))) &&
+	ICON_FRAME_WIN(pCD))
+    {
+	IconExposureProc (pCD, True);
+    }
+}
 
 
 

@@ -288,7 +288,8 @@ void SetupWmEwmh (void)
 	XA__NET_WM_STATE_ABOVE,
 	XA__NET_WM_STATE_BELOW,
 	XA__NET_CLIENT_LIST,
-	XA__NET_CLIENT_LIST_STACKING
+	XA__NET_CLIENT_LIST_STACKING,
+	XA__NET_WM_ICON
     };
 
     static char *atom_names[] = {
@@ -308,7 +309,8 @@ void SetupWmEwmh (void)
 	_XA__NET_WM_STATE_ABOVE,
 	_XA__NET_WM_STATE_BELOW,
 	"_NET_CLIENT_LIST",
-	"_NET_CLIENT_LIST_STACKING"
+	"_NET_CLIENT_LIST_STACKING",
+	"_NET_WM_ICON"
     };
 
     Atom atoms[XtNumber(atom_names)];
@@ -332,6 +334,7 @@ void SetupWmEwmh (void)
     wmGD.xa__NET_WM_STATE_BELOW = atoms[XA__NET_WM_STATE_BELOW];
     wmGD.xa__NET_CLIENT_LIST = atoms[XA__NET_CLIENT_LIST];
     wmGD.xa__NET_CLIENT_LIST_STACKING = atoms[XA__NET_CLIENT_LIST_STACKING];
+    wmGD.xa__NET_WM_ICON = atoms[XA__NET_WM_ICON];
 
     for (scr = 0; scr < wmGD.numScreens; ++scr)
     {
