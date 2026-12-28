@@ -60,6 +60,18 @@ outputs() {
 
 connected() { outputs | awk '$2 == "connected" { print $1 }'; }
 
+# Under Wayland the compositor arranges the monitors.  The CDE
+# (Xwayland) session unsets WAYLAND_DISPLAY for its programs, so look
+# at the X server too: Xwayland's outputs are XWAYLAND0, 1, ...  Its
+# RandR modes are emulated (up to 5120x2880), and setting them would
+# only resize or scale the X screen.
+wayland() {
+    [ -n "$WAYLAND_DISPLAY" ] && return 0
+    xrandr --current 2>/dev/null | grep -q '^XWAYLAND[0-9]* ' && return 0
+    # (23.1 and newer also name themselves as an X extension)
+    have xdpyinfo && xdpyinfo 2>/dev/null | grep -q '^ *XWAYLAND$'
+}
+
 # The set of connected monitors, as a file name.
 setkey() { connected | sort | tr '\n' '+' | sed 's/+$//; s/[^A-Za-z0-9_.+-]/_/g'; }
 
@@ -135,7 +147,8 @@ notify() {
 
 hotplug() {
     # under Wayland (cde-xwayland) the compositor arranges the monitors
-    [ -z "$DT_NO_DISPLAYS" ] && [ -z "$WAYLAND_DISPLAY" ] || return 0
+    [ -z "$DT_NO_DISPLAYS" ] || return 0
+    wayland && return 0
     if have autorandr && [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/autorandr" ]; then
         autorandr --change --default default >/dev/null 2>&1
         return
@@ -166,7 +179,7 @@ quick() {
 }
 
 next() {
-    [ -z "$WAYLAND_DISPLAY" ] || return 0
+    wayland && return 0
     n=`connected | wc -l`
     if [ "$n" -lt 2 ]; then
         notify "Only one display is connected."
@@ -185,6 +198,14 @@ next() {
     echo $m > "$DIR/.last-quick"
     quick $m
 }
+
+case $1 in
+""|next|extend|mirror|internal|external|save)
+    if wayland; then
+        notify "The Wayland compositor arranges the displays."
+        exit 0
+    fi ;;
+esac
 
 case $1 in
 "")
