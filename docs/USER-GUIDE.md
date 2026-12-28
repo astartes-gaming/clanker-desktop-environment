@@ -646,6 +646,10 @@ The Print Manager (the printer on the Front Panel) and the desktop's
   `cupsenable` and `cupsdisable`, or the old `accept`/`enable` names on
   older systems. CUPS may ask for an administrator password or require
   the `lpadmin` group.
+- **Add Printer...** in the Print Manager's *Printers* menu opens
+  `system-config-printer` if it is installed, otherwise the CUPS web
+  page (`http://localhost:631/admin`) in your browser; if neither is
+  available it explains how to add a printer.
 
 On systems without CUPS 2.2 only printers you set up are listed.
 

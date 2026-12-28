@@ -63,6 +63,7 @@ class DtApp : public Application
    friend void ModifyCB(void *data);
    friend boolean SelectPrintJobs(BaseUI *obj);
    friend void FindCB(void *data);
+   friend void AddPrinterCB(void *data);
    friend void AddQueues(BaseUI *obj, void *data);
    friend void RestoreAppCB(BaseUI *obj, void *data);
 
@@ -79,6 +80,7 @@ class DtApp : public Application
    static void ModifyCB(void *data);
    static boolean SelectPrintJobs(BaseUI *obj);
    static void FindCB(void *data);
+   static void AddPrinterCB(void *data);
    static void AddQueues(BaseUI *obj, void *data);
    static void RestoreAppCB(BaseUI *obj, void *data);
 

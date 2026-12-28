@@ -256,3 +256,15 @@ print jobs.  If you know this one does, please contact\n\
 your print server administrator."
 
 FindAcceleratorKeySeq "Ctrl<Key>f"
+
+$ ----- Printer menu: Add Printer -----
+AddPrinterChoiceL   "Add Printer..."
+AddPrinterMnemonicL "A"
+AddPrinterTitleL    "%s - Add Printer"
+AddPrinterHowToL    "\
+No printer setup tool was found.\n\
+\n\
+To add a printer, install system-config-printer, or open\n\
+http://localhost:631/admin in a web browser to use the\n\
+CUPS administration page.  On systems without CUPS, use\n\
+the system's printer administration tool (for example lpadmin)."
