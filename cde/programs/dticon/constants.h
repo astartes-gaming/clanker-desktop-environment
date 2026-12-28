@@ -91,8 +91,14 @@ typedef struct {
 #define MAX_ICON_WIDTH   256
 #define MAX_ICON_HEIGHT  256
 
-/* Maximum icon demensions */
-#define MAX_FNAME        256
+/* Longest file name, including its directory: a path cut short here is
+ * saved under a different name, so match the system's limit */
+#include <limits.h>
+#ifdef PATH_MAX
+#define MAX_FNAME        PATH_MAX
+#else
+#define MAX_FNAME        1024
+#endif
 
 #define min(a, b)	((a < b) ? a : b)
 #define max(a, b)	((a > b) ? a : b)
