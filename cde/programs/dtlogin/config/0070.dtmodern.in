@@ -300,11 +300,6 @@ _DTM_ENV_
 fi
 if [ -r "$HOME/.dt/theming/env" ]; then
   . "$HOME/.dt/theming/env"
-  # env files from before Qt followed the GTK theme: Qt without
-  # qt5ct/qt6ct takes the CDE colors from it
-  if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
-    QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
-  fi
   # KDE applications read the palette (and the Fusion style) from the
   # kdeglobals dtstyle writes there, before the user's own: another
   # desktop's colors or a Kvantum style would hide it otherwise.  The
@@ -314,6 +309,11 @@ if [ -r "$HOME/.dt/theming/env" ]; then
     *) XDG_CONFIG_DIRS="$HOME/.dt/theming/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
        export XDG_CONFIG_DIRS ;;
   esac
+  # env files from before Qt followed the GTK theme: Qt without
+  # qt5ct/qt6ct takes the CDE colors from it
+  if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
+    QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
+  fi
 elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
        [ -n "$DT_SCALE" ]; } &&
      [ -x "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" ]; then
