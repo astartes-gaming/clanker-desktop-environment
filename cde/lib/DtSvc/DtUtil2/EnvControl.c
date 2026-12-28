@@ -1095,9 +1095,11 @@ _DtWsmSetBackdropSearchPath (
     else
     {
 	/* 
-	 * Save the old path if not previously saved
+	 * Save the old path if not previously saved.  A value this
+	 * library put there itself (BV_PMPATH) is not the user's: leave
+	 * it out so DT_ENV_RESTORE_PRE_DT removes it.
 	 */
-	if (!_preDtEnvironment.pmPath)
+	if (!_preDtEnvironment.pmPath && !(envBitVector & BV_PMPATH))
 	{
 	    bytes_needed = strlen(PM_PATH_ENVIRON) + strlen(sOldEnv) + 2;
 	    _preDtEnvironment.pmPath = XtMalloc(bytes_needed);
@@ -1205,13 +1207,16 @@ _DtWsmSetBackdropSearchPath (
     else
     {
 	/* 
-	 * Save the old path if not previously saved
+	 * Save the old path if not previously saved (see above), in the
+	 * bitmap slot: storing it in pmPath made a restart (f.restart)
+	 * set XMICONSEARCHPATH to "H=<bitmap path>", so the restarted
+	 * dtwm found the 1-bit .bm icons before the color .pm ones.
 	 */
-	if (!_preDtEnvironment.bmPath)
+	if (!_preDtEnvironment.bmPath && !(envBitVector & BV_BMPATH))
 	{
 	    bytes_needed = strlen(BM_PATH_ENVIRON) + strlen(sOldEnv) + 2;
-	    _preDtEnvironment.pmPath = XtMalloc(bytes_needed);
-	    sprintf(_preDtEnvironment.pmPath,"%s=%s", BM_PATH_ENVIRON, sOldEnv);
+	    _preDtEnvironment.bmPath = XtMalloc(bytes_needed);
+	    sprintf(_preDtEnvironment.bmPath,"%s=%s", BM_PATH_ENVIRON, sOldEnv);
 	}
 
 	/* make a copy that we can modify locally */
