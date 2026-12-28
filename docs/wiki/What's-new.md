@@ -76,7 +76,7 @@ session.
   and `graphical-session.target`; the user's SELinux context on Fedora.
 - The session keeps your system language even where CDE has no
   translation for it, so UTF-8 window titles stay whole.
-- **Wayland**: CDE in a rootful Xwayland inside cage or labwc.
+- **Wayland**: CDE in a rootful Xwayland inside cage, labwc or sway.
 
 ![The Workspace menu](../images/workspace-menu.png)
 
