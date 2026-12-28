@@ -96,6 +96,10 @@ see the [README](../README.md).
 - **Web addresses in the Terminal**: hold Ctrl and click an address
   (`https://`, `http://`, `ftp://`, `file://`, `mailto:` or `www.`) to
   open it in your browser (through `xdg-open`).
+- **Find in the Terminal**: *Edit > Find...* (Ctrl+Shift+F) searches the
+  scrollback and the screen. *Find Previous* (or Return) looks upwards,
+  *Find Next* downwards; the match is scrolled into view and selected.
+  How far back it can look is set by the saved lines (`dtterm -sl 5000`).
 - **File Manager keys**: Ctrl+L puts the cursor in the path bar with the
   path selected (type a folder and press Return; File > Go To... still
   opens the Go To dialog), Ctrl+A selects all files (click a file first,

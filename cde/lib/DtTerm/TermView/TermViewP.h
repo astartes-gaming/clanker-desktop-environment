@@ -77,6 +77,10 @@ typedef struct _DtTermViewPart
     Widget helpWidget;
     Widget globalOptionsDialog;
     Widget terminalOptionsDialog;
+    Widget findDialog;			/* Clanker: Edit > Find...	*/
+    Widget findText;
+    Widget findCase;
+    Widget findStatus;
     char *emulationId;			/* $TERMINAL_EMULATOR variable	*/
     unsigned char charCursorStyle;
     int blinkRate;

@@ -567,6 +567,26 @@ _DtTermPrimBufferPadLineWc
     const short       newWidth
 );
 
+/*
+** Clanker: find pat (plen characters, already lower case if ignoreCase)
+** in a row.  Forward: the first match starting at column >= limit;
+** backward: the last match starting before column limit.  Returns the
+** match's first column and the column after it.
+*/
+extern Boolean
+_DtTermPrimBufferFindText
+(
+    TermBuffer tb,
+    short row,
+    const wchar_t *pat,
+    int plen,
+    Boolean ignoreCase,
+    Boolean backward,
+    int limit,
+    short *matchCol,
+    short *matchEnd
+);
+
 extern Boolean
 _DtTermPrimGetCharacterInfo
 (

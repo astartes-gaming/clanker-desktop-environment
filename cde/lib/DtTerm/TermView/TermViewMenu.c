@@ -45,6 +45,12 @@
 #include <Xm/LabelG.h>
 #include <Xm/SeparatoG.h>
 #include <Xm/SelectioB.h>
+#include <Xm/MessageB.h>
+#include <Xm/Form.h>
+#include <Xm/TextF.h>
+#include <Xm/ToggleB.h>
+#include <Xm/Label.h>
+#include <Xm/MwmUtil.h>
 #include <X11/keysym.h>
 #include "TermViewMenu.h"
 #include "TermViewP.h"
@@ -126,6 +132,8 @@ static void softResetCallback(Widget w, XtPointer client_data,
 static void hardResetCallback(Widget w, XtPointer client_data,
 	XtPointer call_data);
 static void copyClipboardCallback(Widget w, XtPointer client_data,
+        XtPointer call_data);
+static void findCallback(Widget w, XtPointer client_data,
         XtPointer call_data);
 static void pasteClipboardCallback(Widget w, XtPointer client_data,
         XtPointer call_data);
@@ -708,6 +716,22 @@ CreateMenu(Widget termView, Widget parent, Boolean menuBar,
 		  accelerator,
 		  acceleratorText,
                   pasteClipboardCallback, NULL);
+	(void) XtFree(accelerator);
+	(void) XtFree(acceleratorText);
+
+	(void) _DtTermViewCreateSeparator(pulldown[pc], "Separator");
+	/* Clanker: search the scrollback... */
+	ks = XStringToKeysym(GETMESSAGE(NL_SETN_ViewMenu,85, "F"));
+	accelerator = mallocGETMESSAGE(NL_SETN_ViewMenu,86,
+		"Ctrl Shift<Key>f");
+	acceleratorText = mallocGETMESSAGE(NL_SETN_ViewMenu,87,
+		"Ctrl+Shift+F");
+	(void) _DtTermViewCreatePushButton(pulldown[pc],
+		  (GETMESSAGE(NL_SETN_ViewMenu,84, "Find...")),
+		  ks,
+		  accelerator,
+		  acceleratorText,
+		  findCallback, NULL);
 	(void) XtFree(accelerator);
 	(void) XtFree(acceleratorText);
     }
@@ -1627,3 +1651,186 @@ _DtTermViewSetUserFontListIndex
     _DtTermAppUnlock(app);
 }
 
+
+
+/*
+ * Clanker: Edit > Find... -- a small dialog that searches the terminal's
+ * history buffer and screen (see _DtTermPrimSelectFind), one per
+ * terminal window.
+ */
+static void
+doFind(DtTermViewWidget tw, Boolean backward)
+{
+    Widget term;
+    char *text;
+    Boolean found = False;
+    XmString status;
+    Arg al[1];
+
+    if (!tw->termview.findText)
+	return;
+    text = XmTextFieldGetString(tw->termview.findText);
+    term = _DtTermViewGetChild((Widget) tw, DtTermTERM_WIDGET);
+    if (text && *text && term)
+	found = _DtTermPrimSelectFind(term, text, backward,
+		XmToggleButtonGetState(tw->termview.findCase));
+    status = XmStringCreateLocalized((found || !text || !*text) ? " " :
+	    (GETMESSAGE(NL_SETN_ViewMenu,94, "Not found")));
+    (void) XtSetArg(al[0], XmNlabelString, status);
+    (void) XtSetValues(tw->termview.findStatus, al, 1);
+    (void) XmStringFree(status);
+    if (!found && text && *text)
+	(void) XBell(XtDisplay((Widget) tw), 0);
+    if (text)
+	(void) XtFree(text);
+}
+
+/*ARGSUSED*/
+static void
+findPreviousCallback(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    doFind((DtTermViewWidget) client_data, True);
+}
+
+/*ARGSUSED*/
+static void
+findNextCallback(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    doFind((DtTermViewWidget) client_data, False);
+}
+
+/*ARGSUSED*/
+static void
+findCloseCallback(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    DtTermViewWidget tw = (DtTermViewWidget) client_data;
+
+    if (tw->termview.findDialog)
+	(void) XtUnmanageChild(tw->termview.findDialog);
+}
+
+static Widget
+createFindDialog(DtTermViewWidget tw)
+{
+    Widget dialog, form, label, button;
+    XmString title, prevString, closeString, string;
+    Arg al[20];
+    int ac;
+
+    title = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,88, "Terminal - Find")));
+    prevString = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,91, "Find Previous")));
+    closeString = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,93, "Close")));
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNdialogTitle, title);			ac++;
+    (void) XtSetArg(al[ac], XmNokLabelString, prevString);		ac++;
+    (void) XtSetArg(al[ac], XmNcancelLabelString, closeString);	ac++;
+    (void) XtSetArg(al[ac], XmNautoUnmanage, False);			ac++;
+    dialog = XmCreateTemplateDialog((Widget) tw, "findDialog", al, ac);
+    (void) XmStringFree(title);
+    (void) XmStringFree(prevString);
+    (void) XmStringFree(closeString);
+    (void) XtAddCallback(dialog, XmNokCallback, findPreviousCallback,
+	    (XtPointer) tw);
+    (void) XtAddCallback(dialog, XmNcancelCallback, findCloseCallback,
+	    (XtPointer) tw);
+
+    string = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,90, "Find Next")));
+    (void) XtSetArg(al[0], XmNlabelString, string);
+    button = XmCreatePushButtonGadget(dialog, "findNext", al, 1);
+    (void) XmStringFree(string);
+    (void) XtAddCallback(button, XmNactivateCallback, findNextCallback,
+	    (XtPointer) tw);
+    (void) XtManageChild(button);
+
+    ac = 0;
+    form = XmCreateForm(dialog, "form", al, ac);
+
+    string = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,89, "Find:")));
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNlabelString, string);			ac++;
+    (void) XtSetArg(al[ac], XmNleftAttachment, XmATTACH_FORM);		ac++;
+    (void) XtSetArg(al[ac], XmNtopAttachment, XmATTACH_FORM);		ac++;
+    (void) XtSetArg(al[ac], XmNtopOffset, 8);				ac++;
+    label = XmCreateLabelGadget(form, "findLabel", al, ac);
+    (void) XmStringFree(string);
+    (void) XtManageChild(label);
+
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNleftAttachment, XmATTACH_WIDGET);	ac++;
+    (void) XtSetArg(al[ac], XmNleftWidget, label);			ac++;
+    (void) XtSetArg(al[ac], XmNleftOffset, 5);				ac++;
+    (void) XtSetArg(al[ac], XmNrightAttachment, XmATTACH_FORM);	ac++;
+    (void) XtSetArg(al[ac], XmNtopAttachment, XmATTACH_FORM);		ac++;
+    (void) XtSetArg(al[ac], XmNcolumns, 30);				ac++;
+    tw->termview.findText = XmCreateTextField(form, "findText", al, ac);
+    /* Return activates the default button (Find Previous) */
+    (void) XtManageChild(tw->termview.findText);
+
+    string = XmStringCreateLocalized(
+	    (GETMESSAGE(NL_SETN_ViewMenu,92, "Ignore case")));
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNlabelString, string);			ac++;
+    (void) XtSetArg(al[ac], XmNset, True);				ac++;
+    (void) XtSetArg(al[ac], XmNleftAttachment, XmATTACH_OPPOSITE_WIDGET); ac++;
+    (void) XtSetArg(al[ac], XmNleftWidget, tw->termview.findText);	ac++;
+    (void) XtSetArg(al[ac], XmNtopAttachment, XmATTACH_WIDGET);	ac++;
+    (void) XtSetArg(al[ac], XmNtopWidget, tw->termview.findText);	ac++;
+    (void) XtSetArg(al[ac], XmNtopOffset, 5);				ac++;
+    tw->termview.findCase = XmCreateToggleButton(form, "ignoreCase", al, ac);
+    (void) XmStringFree(string);
+    (void) XtManageChild(tw->termview.findCase);
+
+    string = XmStringCreateLocalized(" ");	/* keeps its height */
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNlabelString, string);			ac++;
+    (void) XtSetArg(al[ac], XmNalignment, XmALIGNMENT_BEGINNING);	ac++;
+    (void) XtSetArg(al[ac], XmNleftAttachment, XmATTACH_OPPOSITE_WIDGET); ac++;
+    (void) XtSetArg(al[ac], XmNleftWidget, tw->termview.findText);	ac++;
+    (void) XtSetArg(al[ac], XmNrightAttachment, XmATTACH_FORM);	ac++;
+    (void) XtSetArg(al[ac], XmNtopAttachment, XmATTACH_WIDGET);	ac++;
+    (void) XtSetArg(al[ac], XmNtopWidget, tw->termview.findCase);	ac++;
+    (void) XtSetArg(al[ac], XmNtopOffset, 5);				ac++;
+    (void) XtSetArg(al[ac], XmNbottomAttachment, XmATTACH_FORM);	ac++;
+    tw->termview.findStatus = XmCreateLabel(form, "findStatus", al, ac);
+    (void) XmStringFree(string);
+    (void) XtManageChild(tw->termview.findStatus);
+    (void) XtManageChild(form);
+
+    ac = 0;
+    (void) XtSetArg(al[ac], XmNmwmFunctions, MWM_FUNC_MOVE);		ac++;
+    (void) XtSetArg(al[ac], XmNmwmDecorations,
+	    MWM_DECOR_MENU | MWM_DECOR_BORDER | MWM_DECOR_TITLE);	ac++;
+    (void) XtSetValues(XtParent(dialog), al, ac);
+    return(dialog);
+}
+
+/*ARGSUSED*/
+static void
+findCallback(Widget w, XtPointer client_data, XtPointer call_data)
+{
+    DtTermViewWidget tw;
+
+    /* since this may have been called from an accelerator, we need
+     * to insure that our context was set...
+     */
+    (void) setContext(w, client_data, call_data);
+    _DtTermProcessLock();
+    tw = (DtTermViewWidget) currentWidget;
+    _DtTermProcessUnlock();
+    if (!tw)
+	return;
+
+    if (!tw->termview.findDialog)
+	tw->termview.findDialog = createFindDialog(tw);
+    (void) XtManageChild(tw->termview.findDialog);
+    (void) raiseDialog(tw->termview.findDialog);
+    (void) XmTextFieldSetSelection(tw->termview.findText, 0,
+	    XmTextFieldGetLastPosition(tw->termview.findText),
+	    XtLastTimestampProcessed(XtDisplay(tw->termview.findText)));
+    (void) XmProcessTraversal(tw->termview.findText, XmTRAVERSE_CURRENT);
+}
