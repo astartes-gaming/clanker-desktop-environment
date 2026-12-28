@@ -175,8 +175,8 @@ StripEmbeddedNulls(
                 stringData[lastNull + 1] == (char)'\0')
               lastNull++;
 
-          memcpy(&stringData[firstNull], &stringData[lastNull + 1],
-                 *length - lastNull);
+          memmove(&stringData[firstNull], &stringData[lastNull + 1],
+                  *length - lastNull);
           *length -= 1 + lastNull - firstNull;
        }
 
