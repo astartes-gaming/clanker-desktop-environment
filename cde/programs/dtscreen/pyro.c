@@ -220,6 +220,8 @@ drawpyro(perwindow *pwin)
 	just_started = False;
 	if (random() % P_FUSILLADE == 0) {
 	    pp->p_ignite = orig_p_ignite / FUSILFACTOR;
+	    if (pp->p_ignite < 1)	/* large batchcount: avoid % 0 */
+		pp->p_ignite = 1;
 	    pp->fusilcount = INTRAND(FUSILLEN * 9 / 10, FUSILLEN * 11 / 10);
 	}
 	ignite(pwin, pp);

@@ -143,6 +143,7 @@ static LockStruct LockProcs[] = {
 #define DEF_NICE	"10"	/* dtscreen process nicelevel */
 #define DEF_SAT		"1.0"	/* color ramp saturation 0->1 */
 #define DEF_CLASSNAME	"Dtscreen"
+#define MAX_BATCHCOUNT	100000	/* qix's (batchcount + 1) * 2 must not overflow */
 
 static char *classname;
 static char modename[1024];
@@ -698,6 +699,8 @@ void CheckResources(void)
 
     if (batchcount < 1)
         Syntax("-batchcount argument must be positive.");
+    if (batchcount > MAX_BATCHCOUNT)	/* keeps mode allocations sane */
+        batchcount = MAX_BATCHCOUNT;
     if (saturation < 0.0 || saturation > 1.0)
         Syntax("-saturation argument must be between 0.0 and 1.0.");
     if (delay < 0)
