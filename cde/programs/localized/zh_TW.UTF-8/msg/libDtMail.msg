@@ -54,7 +54,9 @@ $
 $ Strings from libDtMail/Common/DtMailValuesBuiltin.C
 
 $set 2
+$quote "
 1 "%C" 
+$quote
 $ /* NL_COMMENT
 $  * The %C is the time and date format, please refer to strftime man page for 
 $  * explanation of each format.

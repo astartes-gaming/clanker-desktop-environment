@@ -112,6 +112,7 @@
 
 #include <sys/types.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <signal.h>
@@ -1293,15 +1294,23 @@ _DtPerfChkpntMsgSend("Begin XtInitialize");
       status = InitializeToolTalkProcid( &ttFd, toplevel, False );
       if (TT_OK != status)
       {
-          char *errfmt, *errmsg, *title, *statmsg;
+          char *errfmt, *errmsg, *title, *statmsg, *code;
           title = GETMESSAGE(21,38,"File Manager Error");
           errfmt = GETMESSAGE(18, 40,
-		   "Could not connect to ToolTalk:\n%s\nExiting ...");
+            "The desktop messaging service (ToolTalk) is not running.\n"
+            "The reason (for example, rpcbind or ttsession not running)\n"
+            "is written to ~/.dt/errorlog.\n\n"
+            "ToolTalk error: %s\nExiting ...");
           statmsg = tt_status_message(status);
+          if (statmsg == NULL) statmsg = "";
 
-          errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+          /* the log gets the whole text, the dialog only the TT_ERR_ code */
           fprintf(stderr, errfmt, statmsg);
-          sprintf(errmsg, errfmt, statmsg);
+          code = XtNewString(statmsg);
+          code[strcspn(code, " \t\n")] = '\0';
+          errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+          sprintf(errmsg, errfmt, code);
+          XtFree(code);
 
           /* put up error dialog and loop,
 	   * application will exit in dialog callback
@@ -1359,15 +1368,23 @@ _DtPerfChkpntMsgSend("Begin XtInitialize");
    status = InitializeToolTalkProcid( &ttFd, toplevel, True );
    if (TT_OK != status)
    {
-       char *errfmt, *errmsg, *title, *statmsg;
+       char *errfmt, *errmsg, *title, *statmsg, *code;
        title = GETMESSAGE(21,38,"File Manager Error");
        errfmt = GETMESSAGE(18, 40,
-		"Could not connect to ToolTalk:\n%s\nExiting ...");
+         "The desktop messaging service (ToolTalk) is not running.\n"
+         "The reason (for example, rpcbind or ttsession not running)\n"
+         "is written to ~/.dt/errorlog.\n\n"
+         "ToolTalk error: %s\nExiting ...");
        statmsg = tt_status_message(status);
+       if (statmsg == NULL) statmsg = "";
 
-       errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+       /* the log gets the whole text, the dialog only the TT_ERR_ code */
        fprintf(stderr, errfmt, statmsg);
-       sprintf(errmsg, errfmt, statmsg);
+       code = XtNewString(statmsg);
+       code[strcspn(code, " \t\n")] = '\0';
+       errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+       sprintf(errmsg, errfmt, code);
+       XtFree(code);
 
        /* put up error dialog and loop,
 	* application will exit in dialog callback
@@ -4225,7 +4242,7 @@ ViewSessionHandler(
 
            tmpStr = GETMESSAGE(18, 39, "Cannot start a second File Manager session because a File Manager\nsession is already open on the desktop.  If you want to start a new File\nManager session, you must first close all current File Manager windows\nand remove all File Manager objects from the workspaces.");
            msg = XtNewString(tmpStr);
-           title = XtNewString((GETMESSAGE(18,40,"Session Error")));
+           title = XtNewString((GETMESSAGE(18,41,"Session Error")));
 	   _DtMessage (toplevel, title, msg, NULL, HelpRequestCB);
            XtFree(msg);
 	   XtFree(title);

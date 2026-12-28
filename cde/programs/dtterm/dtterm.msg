@@ -344,5 +344,7 @@ $set 10
 $ ****** Module: sunDtTermServer.c
 $ These are the messages for the ToolTalk error dialog
 1 Terminal - Error
-2 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote "
+2 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\nExiting ..."
+$quote
 3 OK

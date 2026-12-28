@@ -1004,7 +1004,9 @@ $ MESSSAGE 39 WILL ONLY APPEAR IN THE DT ERRORLOG FILE
 
 $ 
 $ "-NEW"
+$quote "
 40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 
 

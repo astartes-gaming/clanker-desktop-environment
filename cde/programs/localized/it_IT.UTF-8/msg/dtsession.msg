@@ -77,7 +77,9 @@ $ This entire set is for the errorlog.
 $ DO NOT TRANSLATE THIS SET.
 
 $quote
+$quote "
 1 "Could not connect to ToolTalk message server:\n%sExiting ...\n"
+$quote
 2 The DT message server has exited.
 
 

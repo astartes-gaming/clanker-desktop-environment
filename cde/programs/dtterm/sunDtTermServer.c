@@ -29,6 +29,7 @@
  */
 
 #include <stdint.h>
+#include <string.h>
 
 #include "TermHeader.h"
 #include "TermPrimDebug.h"
@@ -151,7 +152,10 @@ InitializeToolTalkSession(Widget topLevel, Boolean sendStarted)
 
     ttstat = tt_ptr_error(procId);
     errfmt =
-      GETMESSAGE(10, 2, "Could not connect to ToolTalk:\n%s\nExiting ...");
+      GETMESSAGE(10, 2, "The desktop messaging service (ToolTalk) is not running.\n"
+          "The reason (for example, rpcbind or ttsession not running)\n"
+          "is written to ~/.dt/errorlog.\n\n"
+          "ToolTalk error: %s\nExiting ...");
     DieFromToolTalkError( topLevel, errfmt, ttstat );
 
     ttstat = tt_ptype_declare("DT_Terminal");
@@ -361,14 +365,24 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
 {
     Arg		 args[10];
     Widget	 dialog, dialogShell;
-    char	*errmsg, *statmsg, *title;
+    char	*errmsg, *statmsg, *code, *logmsg;
     XmString	 xms_errmsg, xms_ok, xms_title;
     int		 n;
 
     if (! tt_is_err(status)) return;
     statmsg = tt_status_message(status);
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
-    sprintf(errmsg, errfmt, statmsg);
+    /*
+     * tt_status_message() is "TT_ERR_xxx<tab>long explanation".  The
+     * dialog shows only the TT_ERR_xxx code; the whole text goes to the
+     * error log.
+     */
+    if (statmsg == NULL) statmsg = "";
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+    sprintf(errmsg, errfmt, code);
+    logmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+    sprintf(logmsg, errfmt, statmsg);
 
     xms_ok = GETXMSTRING(10, 3, "OK");
     xms_errmsg = XmStringCreateLocalized(errmsg);
@@ -397,9 +411,11 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
     XtManageChild(dialog);
     XtRealizeWidget(dialogShell);
 
-    _DtSimpleError("Dtterm", DtFatalError, NULL, errmsg);
+    _DtSimpleError("Dtterm", DtFatalError, NULL, "%s", logmsg);
 
     XtFree(errmsg);
+    XtFree(logmsg);
+    XtFree(code);
     XmStringFree(xms_ok);
     XmStringFree(xms_errmsg);
     XmStringFree(xms_title);

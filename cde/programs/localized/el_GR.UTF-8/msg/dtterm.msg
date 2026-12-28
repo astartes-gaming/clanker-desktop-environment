@@ -349,5 +349,7 @@ $set 10
 $ ****** Module: sunDtTermServer.c
 $ These are the messages for the ToolTalk error dialog
 1 Τερματικό - Σφάλμα
+$quote "
 2 "Δεν ήταν δυνατή η σύνδεση με τον εξυπηρετητή ToolTalk:\n%s\nΈξοδος ..."
+$quote
 3 OK

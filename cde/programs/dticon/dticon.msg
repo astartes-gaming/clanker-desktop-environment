@@ -86,7 +86,9 @@ $ "-NEW"
 6 OK
 $ 
 $ "-NEW"
-8 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote "
+8 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\nExiting ..."
+$quote
 
 $set 10
 $ *****************************************************************************

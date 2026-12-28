@@ -64,6 +64,7 @@
 
 #include "dtpad.h"
 #include <dirent.h>
+#include <string.h>
 #include <Dt/DtpadM.h>
 #include <Dt/HourGlass.h>
 
@@ -913,18 +914,27 @@ TTwarning( Editor *pPad, Tt_status status, char *errsuff )
     char	*errfmt;
     char	*errmsg;
     char	*statmsg;
+    char	*code;
     int		 done = 0;
 
     if (TT_OK == status || NULL == pPad) return;
 
-    errfmt =
-      GETMESSAGE(7, 13, "Could not connect to ToolTalk service:\n%s\n%s\n");
+    errfmt = GETMESSAGE(7, 13,
+      "The desktop messaging service (ToolTalk) is not running.\n"
+      "The reason (for example, rpcbind or ttsession not running)\n"
+      "is written to ~/.dt/errorlog.\n\n"
+      "ToolTalk error: %s\n%s\n");
     statmsg = tt_status_message(status);
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + strlen(errsuff) + 2);
-
+    if (NULL == statmsg) statmsg = "";
     if (NULL == errsuff) errsuff = "";
+
+    /* the log gets the whole text, the dialog only the TT_ERR_ code */
     fprintf(stderr, errfmt, statmsg, errsuff);
-    sprintf(errmsg, errfmt, statmsg, errsuff);
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + strlen(errsuff) + 2);
+    sprintf(errmsg, errfmt, code, errsuff);
+    XtFree(code);
     Warning(pPad, errmsg, XmDIALOG_ERROR);
 
     pFileWidgets = &pPad->fileStuff.fileWidgets;

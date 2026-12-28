@@ -50,13 +50,17 @@ $ These are the messages for the ToolTalk error dialog
 $ "-NEW"
 1 Dtwm - Warning
 $ "-NEW"
+$quote "
 2 "Could not connect to ToolTalk:\n%s\n"
+$quote
 $ "-NEW"
 3 OK
 $ "-NEW"
+$quote "
 4 "Could not get default ToolTalk session:\n%s\n"
 $ "-NEW"
 5 "Error constructing ToolTalk pattern:\n%s\n"
+$quote
 
 $set 6
 $    THIS COMMENT FOR DTWM TEAM ONLY -- WmBackdrop.c --

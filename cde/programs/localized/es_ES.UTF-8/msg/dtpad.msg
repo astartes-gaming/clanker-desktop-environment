@@ -366,11 +366,13 @@ Vea la página manual dtpad para obtener información detallada adicional acerca
 $ 
 
 $ "NEW-"
+$quote "
 11 "Exiting text editor ..."
 $ "NEW-"
 12 "Running in standalone mode ..."
 $ "NEW-"
 13 "Could not connect to ToolTalk service:\n%s\n%s\n"
+$quote
 
 $set 10        Redefine set#
 

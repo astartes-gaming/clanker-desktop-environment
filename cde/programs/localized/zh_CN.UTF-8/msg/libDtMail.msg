@@ -21,7 +21,9 @@ $ // DTME_NoError
 1 没有出现错误。
 
 $ // DTME_AlreadyLocked
+$quote "
 2 "The folder is locked by another session."
+$quote
 
 $ // DTME_BadArg
 3 将一个错误的实参作为该操作的参数传递。
@@ -36,31 +38,39 @@ $ // DTME_FileCreateFailed
 6 不能创建请求的文件。
 
 $ // DTME_FolderNotSet
+$quote "
 7 "The mailbox to incorporate was not set."
 
 $ // DTME_GetLockRefused
 8 "The user refused to take the lock of a locked mailbox."
+$quote
 
 $ // DTME_ImplFailure
 9 指定的实现不能执行请求的操作。
 
 $ // DTME_InitializationFailed
+$quote "
 10 "The instance could not be initialized."
 
 $ // DTME_InternalFailure
 11 "An internal failure occurred while performing the operation."
+$quote
 
 $ // DTME_InvalidError
 12 该错误结构是无效的。
 
 $ // DTME_InvalidOperationSequence
+$quote "
 13 "An operation was attempted before the instance was initialized."
+$quote
 
 $ // DTME_MD5ChecksumFailed
 14 此 MD5 签名与该消息内容不匹配。
 
 $ // DTME_MailTransportFailed
+$quote "
 15 "Unable to communicate with the mail transport."
+$quote
 
 $ // DTME_NoDataType
 16 没有与此传输类型匹配的数据类型。
@@ -69,7 +79,9 @@ $ // DTME_NoImplementations
 17 没有找到对该邮件库的实现。
 
 $ // DTME_NoMailBox
+$quote "
 18 "The mailbox was uninitialized at load time."
+$quote
 
 $ // DTME_NoMemory
 19 无足够内存执行此操作。
@@ -78,13 +90,17 @@ $ // DTME_NoMsgCat
 20 不存在用于 DtMail 的消息目录。
 
 $ // DTME_NoNewMail
+$quote "
 21 "There is no new mail to incorporate."
+$quote
 
 $ // DTME_NoObjectValue
 22 无法找到该对象的值。
 
 $ // DTME_NoSuchFile
+$quote "
 23 "The mailbox does not exist and creation was not requested."
+$quote
 
 $ // DTME_NoSuchImplementation
 24 指定的实现不存在。
@@ -93,6 +109,7 @@ $ // DTME_NoSuchType
 25 本软件库不认识此数据类型。
 
 $ // DTME_NoUser
+$quote "
 26 "The user for this session could not be identified."
 
 $ // DTME_NotInbox
@@ -100,6 +117,7 @@ $ // DTME_NotInbox
 
 $ // DTME_NotLocked
 28 "The mailbox is not locked for access."
+$quote
 
 $ // DTME_NotMailBox
 29 请求的文件不是一个具有可以由本程序识别格式的信箱。
@@ -108,7 +126,9 @@ $ // DTME_NotSupported
 30 当前实现不支持此操作。
 
 $ // DTME_ObjectAccessFailed
+$quote "
 31 "Unable to access an object required to complete the operation."
+$quote
 
 $ // DTME_ObjectCreationFailed
 32 不能创建一个完成此操作的对象。
@@ -120,16 +140,20 @@ $ // DTME_ObjectInvalid
 34 访问了一个无效的对象。
 
 $ // DTME_OpenContainerInterrupted
+$quote "
 35 "The user interrupted the process of opening a mailbox."
+$quote
 
 $ // DTME_OperationInvalid
 36 在执行该操作时出现内部错误。
 
 $ // DTME_OtherOwnsWrite
+$quote "
 37 "Another mail program owns the write access to the mailbox."
 
 $ // DTME_RequestDenied
 38 "The other session denied the request for lock or copy."
+$quote
 
 $ // DTME_TTFailure
 39 有一个 ToolTalk 消息不能处理。
@@ -138,10 +162,12 @@ $ // DTME_TransportFailed
 40 邮件传输失败。
 
 $ // DTME_UnknownFormat
+$quote "
 41 "The message is not in one of the supported formats."
 
 $ // DTME_UnknownOpenError
 42 "An unknown error occurred when opening a mailbox."
+$quote
 
 $ // DTME_UserAbort
 43 用户终止了此操作。
@@ -150,6 +176,7 @@ $ // DTME_UserInterrupted
 44 用户中断了此操作。
 
 $ // DTME_ObjectReadOnly
+$quote "
 45 "The mailbox permissions only allow read access."
 
 $ // DTME_NoPermission
@@ -229,6 +256,7 @@ $ // DTME_CannotRenameNewMailboxFileOverOld
 
 $ // DTME_InternalAssertionFailure
 71 "An internal error has occurred within this application.\nThere is no way to recover and continue from this error.\nError condition: %s\n"
+$quote
  
 $ 
 $ Strings from libDtMail/Common/DtMailValuesBuiltin.C
@@ -238,5 +266,7 @@ $ /* NL_COMMENT
 $  * The %C is the time and date format, please refer to strftime man page for 
 $  * explanation of each format.
 $  */
+$quote "
 1 "%C" 
+$quote
 

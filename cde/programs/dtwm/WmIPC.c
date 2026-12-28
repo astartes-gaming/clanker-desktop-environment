@@ -33,6 +33,7 @@
  */
 #include "WmGlobal.h"
 #include "WmProtocol.h"
+#include <string.h>
 #include <Xm/XmAll.h>
 #include <Dt/Dt.h>
 #include <Dt/DtP.h>
@@ -165,8 +166,12 @@ dtInitializeMessaging(Widget toplevel)
     procId = tt_open();
     status = tt_ptr_error(procId);
     if (status != TT_OK) {
-        errfmt =
-          GETMESSAGE(2, 2, "Could not connect to ToolTalk:\n%s\n");
+        errfmt = GETMESSAGE(2, 2,
+          "The desktop messaging service (ToolTalk) is not running,\n"
+          "so some desktop features will not work.\n"
+          "The reason (for example, rpcbind or ttsession not running)\n"
+          "is written to ~/.dt/errorlog.\n\n"
+          "ToolTalk error: %s\n");
         ToolTalkError(toplevel, errfmt, status);
 	return;
     }
@@ -935,15 +940,25 @@ ToolTalkError(Widget parent, char *errfmt, Tt_status status)
 {
     Arg		 args[10];
     Widget	 dialog, dialogShell;
-    char	*errmsg, *statmsg, *title;
+    char	*errmsg, *statmsg, *code, *logmsg;
     XmString	 xms_errmsg, xms_ok, xms_title;
     int		 n;
 
     if (! tt_is_err(status)) return;
 
+    /*
+     * tt_status_message() is "TT_ERR_xxx<tab>long explanation".  The
+     * dialog shows only the TT_ERR_xxx code; the whole text goes to the
+     * error log.
+     */
     statmsg = tt_status_message(status);
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
-    sprintf(errmsg, errfmt, statmsg);
+    if (statmsg == NULL) statmsg = "";
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+    sprintf(errmsg, errfmt, code);
+    logmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+    sprintf(logmsg, errfmt, statmsg);
 
     xms_ok = GETXMSTRING(2, 3, "OK");
     xms_errmsg = XmStringCreateLocalized(errmsg);
@@ -972,9 +987,11 @@ ToolTalkError(Widget parent, char *errfmt, Tt_status status)
     XtManageChild(dialog);
     XtRealizeWidget(dialogShell);
 
-    _DtSimpleError("Dtwm", DtFatalError, NULL, errmsg);
+    _DtSimpleError("Dtwm", DtFatalError, NULL, "%s", logmsg);
 
     XtFree(errmsg);
+    XtFree(logmsg);
+    XtFree(code);
     XmStringFree(xms_ok);
     XmStringFree(xms_errmsg);
     XmStringFree(xms_title);
