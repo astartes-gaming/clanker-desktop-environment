@@ -2007,6 +2007,7 @@ typedef struct _WmGlobalData
     Atom	xa_WMSAVE_HINT;
 
     Atom	xa__NET_ACTIVE_WINDOW;
+    Atom	xa__NET_CLOSE_WINDOW;
     Atom	xa__NET_CLIENT_LIST;
     Atom	xa__NET_CLIENT_LIST_STACKING;
     Atom	xa_UTF8_STRING;

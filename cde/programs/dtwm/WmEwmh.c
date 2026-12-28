@@ -276,6 +276,7 @@ void SetupWmEwmh (void)
 	XA__NET_SUPPORTED,
 	XA__NET_SUPPORTING_WM_CHECK,
 	XA__NET_ACTIVE_WINDOW,
+	XA__NET_CLOSE_WINDOW,
 	XA__NET_WM_NAME,
 	XA__NET_WM_ICON_NAME,
 	XA__NET_WM_VISIBLE_NAME,
@@ -296,6 +297,7 @@ void SetupWmEwmh (void)
 	_XA__NET_SUPPORTED,
 	_XA__NET_SUPPORTING_WM_CHECK,
 	_XA__NET_ACTIVE_WINDOW,
+	"_NET_CLOSE_WINDOW",
 	_XA__NET_WM_NAME,
 	_XA__NET_WM_ICON_NAME,
 	_XA__NET_WM_VISIBLE_NAME,
@@ -316,6 +318,7 @@ void SetupWmEwmh (void)
     XInternAtoms(DISPLAY, atom_names, XtNumber(atom_names), False, atoms);
 
     wmGD.xa__NET_ACTIVE_WINDOW = atoms[XA__NET_ACTIVE_WINDOW];
+    wmGD.xa__NET_CLOSE_WINDOW = atoms[XA__NET_CLOSE_WINDOW];
     wmGD.xa_UTF8_STRING = atoms[XA_UTF8_STRING];
     wmGD.xa__NET_WM_NAME = atoms[XA__NET_WM_NAME];
     wmGD.xa__NET_WM_ICON_NAME = atoms[XA__NET_WM_ICON_NAME];
