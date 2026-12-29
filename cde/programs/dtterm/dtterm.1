@@ -556,7 +556,8 @@ The
 utility attempts to maintain the same buffer-to-window
 ratio when the window is resized larger.
 The default is
-.BR 4s .
+.BR 2000
+(2000 lines; the limit is 32767 lines).
 The
 .I screens
 argument specifies the number of screens or lines to save.
@@ -882,7 +883,7 @@ pointerColor@Foreground@String@foreground color
 pointerColorBackground@Background@String@background color
 pointerShape@PointerShape@String@``xterm''
 reverseWrap@ReverseWrap@Boolean@False
-saveLines@SaveLines@String@4s
+saveLines@SaveLines@String@2000
 scrollBar@ScrollBar@Boolean@True
 sunFunctionKeys@SunFunctionKeys@Boolean@False
 termId@TermId@String@``vt220''
