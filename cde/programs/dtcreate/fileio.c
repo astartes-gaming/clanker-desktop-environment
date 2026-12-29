@@ -304,6 +304,74 @@ by modifying the file with a text editor or some other tool.");
 
 /*****************************************************************************/
 /*                                                                           */
+/*  WriteDescription                                                         */
+/*                                                                           */
+/*    Writes a DESCRIPTION field.  The help text boxes are multi-line, but   */
+/*    in a .dt file a field ends with its line unless the line ends with a   */
+/*    backslash: a bare newline turned every later line of the help text    */
+/*    into a bogus field.  Each line of text is written on its own line,     */
+/*    joined with continuation backslashes.  Blank lines are dropped, and a  */
+/*    line that a reader could take for something else (a '#' comment, a    */
+/*    '{' or '}', or an upper-case word such as TYPE that dtcreate's own     */
+/*    parser reads as a keyword) is kept on the previous line instead.       */
+/*    Trailing blanks and backslashes are dropped, since a trailing          */
+/*    backslash would continue the field into the closing '}'.              */
+/*                                                                           */
+/*****************************************************************************/
+static Boolean StartsLikeField(char *psz, char *pszEnd)
+{
+  char *p;
+
+  if (*psz == '#' || *psz == '{' || *psz == '}')
+     return(TRUE);
+  for (p = psz; p < pszEnd && *p != ' ' && *p != '\t'; p++) {
+     if (!((*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_'))
+        return(FALSE);
+  }
+  return(TRUE);
+}
+
+static void WriteDescription(FILE *fp, char *pszText)
+{
+  char    *p, *pszLine, *pszEnd;
+  int     len;
+  Boolean bFirst = TRUE;
+
+  fprintf(fp, "     DESCRIPTION   ");
+  p = pszText;
+  while (*p) {
+     while (*p == ' ' || *p == '\t' || *p == '\r')
+        p++;
+     pszLine = pszEnd = p;
+     /* walk by characters so a backslash byte inside a multibyte */
+     /* character is not taken for a continuation mark            */
+     while (*p && *p != '\n') {
+        len = mblen(p, MB_CUR_MAX);
+        if (len < 1)
+           len = 1;
+        if (len > 1 || (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\\'))
+           pszEnd = p + len;
+        while (len-- > 0 && *p && *p != '\n')
+           p++;
+     }
+     if (*p == '\n')
+        p++;
+     if (pszEnd == pszLine)
+        continue;
+     if (!bFirst) {
+        if (StartsLikeField(pszLine, pszEnd))
+           fputc(' ', fp);
+        else
+           fprintf(fp, " \\\n                   ");
+     }
+     fwrite(pszLine, 1, pszEnd - pszLine, fp);
+     bFirst = FALSE;
+  }
+  fputc('\n', fp);
+}
+
+/*****************************************************************************/
+/*                                                                           */
 /*  MakeExecString                                                           */
 /*                                                                           */
 /*    return codes:                                                          */
@@ -508,7 +576,7 @@ ushort WriteDefinitionFile(char *pszFile, ActionData *pAD)
   }
 
   if (pAD->pszHelp) {
-    fprintf(fp, "     DESCRIPTION   %s\n", pAD->pszHelp);
+    WriteDescription(fp, pAD->pszHelp);
   }
   fprintf(fp, "}\n");
   fprintf(fp, "\n");
@@ -542,7 +610,7 @@ ushort WriteDefinitionFile(char *pszFile, ActionData *pAD)
 #endif
       }
       if (pFtD->pszHelp) {
-        fprintf(fp, "     DESCRIPTION   %s\n", pFtD->pszHelp);
+        WriteDescription(fp, pFtD->pszHelp);
       }
       fprintf(fp, "}\n");
       fprintf(fp, "\n");
