@@ -10,10 +10,17 @@
 ##  (cde-xwayland.desktop in /usr/share/wayland-sessions); it can
 ##  also be started from a text console.
 ##
-##  The compositor is cage, else labwc (DT_WAYLAND_COMPOSITOR names
-##  another; it must run its arguments as the session command).  When
-##  started inside a Wayland session already ($WAYLAND_DISPLAY set),
-##  Xwayland opens there as a window instead.
+##  The compositor is cage, else labwc, else sway
+##  (DT_WAYLAND_COMPOSITOR names another; it must run its arguments as
+##  the session command).  When started inside a Wayland session
+##  already ($WAYLAND_DISPLAY set), Xwayland opens there as a window
+##  instead.
+##
+##  Xwayland's options are checked before use (-decorate needs 23.1
+##  built with libdecor; a desktop in a window needs 22.1).  The
+##  keyboard layout chosen in Settings > Input (~/.dt/keyboard) is
+##  given to the compositor (XKB_DEFAULT_*), and Xwayland is told to
+##  keep the layout CDE sets (-nokeymap) rather than the compositor's.
 ##
 ##  The X display is private: a fresh xauth cookie, no TCP.
 ##
@@ -26,6 +33,12 @@ case $BIN in /*) ;; *) BIN=`cd "$BIN" && pwd` ;; esac
 
 have() { type "$1" >/dev/null 2>&1; }
 die() { echo "dtwayland: $*" >&2; exit 1; }
+
+# Settings > Input: layout=, variant=, options= in ~/.dt/keyboard
+kbd() {
+    [ -r "$HOME/.dt/keyboard" ] &&
+        sed -n "s/^$1=//p" "$HOME/.dt/keyboard" 2>/dev/null | tail -1
+}
 
 # Inside the compositor: start Xwayland and the CDE session in it.
 inside() {
@@ -56,13 +69,26 @@ inside() {
     # compositor (cage) makes that window fill the screen; anywhere
     # else it is a normal, decorated, resizable window.  (-fullscreen
     # would keep a 640x480 screen and scale it.)
-    if [ "$DTWAYLAND_KIOSK" = 1 ]; then
-        look=
-    else
-        look=-decorate
+    # Older Xwayland has fewer options, and stops at one it doesn't
+    # know: ask it first.
+    xopts=`Xwayland -help 2>&1`
+    case $xopts in
+        *-geometry*) ;;
+        *) die "this Xwayland is too old to show a desktop in a window (22.1 or newer is needed)" ;;
+    esac
+    look=
+    if [ "$DTWAYLAND_KIOSK" != 1 ]; then
+        case $xopts in *-decorate*) look=-decorate ;; esac
     fi
-    unset DTWAYLAND_KIOSK
-    Xwayland $DISPLAY $look -auth "$XAUTHORITY" -nolisten tcp -noreset &
+    sway=$DTWAYLAND_SWAY
+    unset DTWAYLAND_KIOSK DTWAYLAND_SWAY
+    # The compositor sends its keymap again at every focus change, which
+    # would undo the layout CDE sets at login (setxkbmap); keep CDE's.
+    keymap=
+    if [ -n "`kbd layout`" ]; then
+        case $xopts in *-nokeymap*) keymap=-nokeymap ;; esac
+    fi
+    Xwayland $DISPLAY $look $keymap -auth "$XAUTHORITY" -nolisten tcp -noreset &
     xpid=$!
     i=0
     while [ ! -e /tmp/.X11-unix/X$n ]; do
@@ -86,6 +112,10 @@ inside() {
     status=$?
     kill $xpid 2>/dev/null
     rm -f "$XAUTHORITY"
+    # sway doesn't end with its first program
+    if [ "$sway" = 1 ]; then
+        swaymsg exit >/dev/null 2>&1
+    fi
     exit $status
 }
 
@@ -101,13 +131,44 @@ if ! ls /dev/dri/renderD* >/dev/null 2>&1; then
     export WLR_RENDERER
 fi
 
-for c in $DT_WAYLAND_COMPOSITOR cage labwc; do
+# The compositor started here uses the layout of Settings > Input too
+# (wlroots compositors read XKB_DEFAULT_* when not configured).
+l=`kbd layout`
+if [ -n "$l" ] && [ -z "$XKB_DEFAULT_LAYOUT" ]; then
+    XKB_DEFAULT_LAYOUT=$l
+    XKB_DEFAULT_VARIANT=`kbd variant`
+    XKB_DEFAULT_OPTIONS=`kbd options`
+    export XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS
+    [ -n "$XKB_DEFAULT_VARIANT" ] || unset XKB_DEFAULT_VARIANT
+    [ -n "$XKB_DEFAULT_OPTIONS" ] || unset XKB_DEFAULT_OPTIONS
+fi
+
+for c in $DT_WAYLAND_COMPOSITOR cage labwc sway; do
     have "$c" || continue
     case `basename "$c"` in
         cage)  DTWAYLAND_KIOSK=1; export DTWAYLAND_KIOSK
                exec "$c" -s -- "$0" --inside ;;     # -s: allow VT switching
-        labwc) exec "$c" -s "$0 --inside" ;;
+        labwc) # -S (0.7.2): end the compositor with the session
+               if "$c" --help 2>&1 | grep -q -e '--session'; then
+                   exec "$c" -S "$0 --inside"
+               fi
+               exec "$c" -s "$0 --inside; $c --exit" ;;
+        sway)  # one tiled window fills the screen; no key bindings of
+               # its own, so every key reaches CDE
+               DTWAYLAND_KIOSK=1 DTWAYLAND_SWAY=1
+               export DTWAYLAND_KIOSK DTWAYLAND_SWAY
+               conf=${XDG_RUNTIME_DIR:-/tmp}/dtwayland-sway.$$
+               ( umask 077
+                 { echo 'default_border none'
+                   echo 'default_floating_border none'
+                   echo 'xwayland disable'
+                   echo "exec $0 --inside"
+                 } > "$conf" ) || die "cannot write $conf"
+               "$c" -c "$conf"
+               status=$?
+               rm -f "$conf"
+               exit $status ;;
         *)     exec "$c" "$0" --inside ;;
     esac
 done
-die "no Wayland compositor found (install cage or labwc)"
+die "no Wayland compositor found (install cage, labwc or sway)"
