@@ -2082,25 +2082,19 @@ ParseAppArgs(
         switch (cmd_arg[1])
         {
             case 'f':
-              if (++i < num) {
-                if (strncpy(start_file, cmd[i], 255)) {
-                  param_flag[AUTO_FILE] = True;
-                  argsNeedProcessed = True;
-                }
-                else
-                  Abort(GETSTR(10,52, "Invalid use of the '-f' parameter"));
+              if (++i < num && strlen(cmd[i]) < sizeof(start_file)) {
+                strcpy(start_file, cmd[i]);
+                param_flag[AUTO_FILE] = True;
+                argsNeedProcessed = True;
               }
               else
                 Abort(GETSTR(10,52, "Invalid use of the '-f' parameter"));
               continue;
-            case 'x': if (++i < num)
+            case 'x': if (++i < num && strlen(cmd[i]) < sizeof(start_size))
               {
-                if (strcpy(start_size, cmd[i])) {
-                  param_flag[AUTO_SIZE] = True;
-                  argsNeedProcessed = True;
-                }
-                else
-                  Abort(GETSTR(10,54, "Invalid use of the '-x' parameter"));
+                strcpy(start_size, cmd[i]);
+                param_flag[AUTO_SIZE] = True;
+                argsNeedProcessed = True;
               }
               else
                 Abort(GETSTR(10,54, "Invalid use of the '-x' parameter"));
