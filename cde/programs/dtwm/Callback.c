@@ -104,6 +104,8 @@ Boolean CheckControlTypeFile (ControlData *);
 
 static void SwitchRenameCancel (Widget, XEvent *, String *, Cardinal *);
 static void SwitchRenameCB (Widget, XtPointer, XtPointer);
+static void StripControlChars (char *);
+static void SwitchRenameVerifyCB (Widget, XtPointer, XtPointer);
 static void GetValuesFromDataType(char *, char *, SubpanelData *,
 			          ElementValue **);
 
@@ -122,7 +124,12 @@ void CustomizeTransferDropCB (Widget, XtPointer, XtPointer);
 /*	on the switch button for renaming the workspace.  They  */
 /*	are necessary for handling escape key processing.       */
 
-static char translations_escape[] = "<Key>osfCancel:Escape()";
+/*  Ctrl+A selects the whole name, so typing replaces it.  Without  */
+/*  this, XmTextField inserted a literal ^A (\001) into the name.     */
+
+static char translations_escape[] =
+   "<Key>osfCancel:Escape()\n"
+   "Ctrl<Key>a:select-all()";
 
 static XtActionsRec action_table[] = {
    {"Escape", SwitchRenameCancel},
@@ -1026,6 +1033,7 @@ SwitchRenameCB (Widget    w,
 
    valid = True;
 
+   StripControlChars (edit_string);
    _DtStripSpaces (edit_string);
 
    if (strlen (edit_string) == 0)
@@ -1096,6 +1104,71 @@ SwitchRenameCB (Widget    w,
  ************************************************************************/
 
 
+/************************************************************************
+ *
+ *  SwitchRenameVerifyCB
+ *	Drop control characters (other Ctrl+key combinations, pasted
+ *	newlines and tabs) from text typed or pasted into the workspace
+ *	name field, so they never end up in the workspace name.
+ *	Control bytes never occur inside multibyte characters of the
+ *	locale encodings X supports, so this is safe byte by byte.
+ *
+ ************************************************************************/
+
+static void
+StripControlChars (char * str)
+
+
+{
+   char * dst = str;
+
+   for (; *str != '\0'; str++)
+   {
+      if ((unsigned char) *str >= 0x20 && *str != 0x7f)
+         *dst++ = *str;
+   }
+
+   *dst = '\0';
+}
+
+
+
+
+static void
+SwitchRenameVerifyCB (Widget    w,
+                      XtPointer client_data,
+                      XtPointer call_data)
+
+
+{
+   XmTextVerifyCallbackStruct * cbs = (XmTextVerifyCallbackStruct *) call_data;
+   char * src;
+   char * dst;
+   int    i;
+
+   if (cbs == NULL || cbs->text == NULL || cbs->text->ptr == NULL)
+      return;
+
+   src = dst = cbs->text->ptr;
+
+   for (i = 0; i < cbs->text->length; i++, src++)
+   {
+      if ((unsigned char) *src >= 0x20 && *src != 0x7f)
+         *dst++ = *src;
+   }
+
+   /*  Only control characters: ignore the key (or paste) entirely,  */
+   /*  instead of deleting a selection it would have replaced.        */
+
+   if (dst == cbs->text->ptr && cbs->text->length > 0)
+      cbs->doit = False;
+
+   cbs->text->length = (int) (dst - cbs->text->ptr);
+}
+
+
+
+
 void
 SwitchRenameLabel (Widget    switch_button,
                    BoxData * box_data)
@@ -1135,6 +1208,8 @@ SwitchRenameLabel (Widget    switch_button,
       XtAppAddActions(XtWidgetToApplicationContext(panel.shell),action_table,1);
       trans_table = XtParseTranslationTable (translations_escape);
       XtOverrideTranslations (switch_edit, trans_table);
+      XtAddCallback (switch_edit, XmNmodifyVerifyCallback,
+                     SwitchRenameVerifyCB, NULL);
    }
 
 
@@ -1164,6 +1239,10 @@ SwitchRenameLabel (Widget    switch_button,
 				    XmCHARSET_TEXT, XmCHARSET_TEXT))
        != (char *)NULL)
    {
+      /*  Clean a name saved with control characters by older dtwm.  */
+
+      StripControlChars (edit_string);
+
 
       /*  Set the switch editing field to the new resource set  */
 

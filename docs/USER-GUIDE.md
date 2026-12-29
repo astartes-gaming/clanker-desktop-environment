@@ -206,7 +206,7 @@ Xephyr (`sudo apt install xserver-xephyr` on Debian and Ubuntu,
 | Clock, calendar, Home Folder, Text Editor, Mail | Start those applications. Click the small arrow above a button to open its drawer; it closes when you start something from it, click the arrow again, or click the desktop. |
 | Lock (padlock) | Locks the screen. |
 | Search (below the lock) | Search applications, settings, windows, files and the web; calculate; run a command (see [Search](#search)). Accessibility is in the Settings drawer. |
-| Workspace buttons | Switch workspaces. Double-click a name to rename it. |
+| Workspace buttons | Switch workspaces. Double-click a name to rename it (Ctrl+A selects the whole name, Escape cancels). |
 | Light above Exit | Blinks while an application starts. Click it to open the **Task Manager**. |
 | Exit | Logs out. |
 | Printer, Settings, Applications, Help, Trash | Start those. |
