@@ -173,6 +173,9 @@ PostAlreadyExistsDlg(
  *	2.  We're editing a file, so use its path.
  *	3.  Use the CWD of our process.
  *
+ *    The proposed file name is the current file's name (without its
+ *    folder), or UNTITLED for a new document.
+ *
  ************************************************************************/
 void
 SetSaveAsDirAndFile(Editor *pPad)
@@ -184,6 +187,7 @@ SetSaveAsDirAndFile(Editor *pPad)
     Arg args[5];
     int n;
     XmString dirString;
+    char *fileName = pPad->fileStuff.fileName, *baseName;
     dirbuf[0] = (char) '\0';
 
     /* -----> Get the file name field from the previous SaveAs FSB.
@@ -223,6 +227,14 @@ SetSaveAsDirAndFile(Editor *pPad)
     } else {
 	if (pPad->fileStuff.pathDir[0] != (char)'\0')
 	    strcpy(dirbuf, pPad->fileStuff.pathDir);
+	else if (fileName != NULL && fileName[0] == '/' &&
+		 (lastSlash = MbStrrchr(fileName, '/')) != NULL &&
+		 (size_t) (lastSlash - fileName) + 1 < MAX_DIR_PATH_LEN - 16) {
+	    /* -----> a file named on the command line or by ToolTalk does
+	     *        not set pathDir: use its folder */
+	    memcpy(dirbuf, fileName, (size_t) (lastSlash - fileName) + 1);
+	    dirbuf[lastSlash - fileName + 1] = (char)'\0';
+	}
 	/* -----> make sure dir ends in '/' */
 	if (dirbuf[0] != (char )'\0') {
 	    if (strlen(dirbuf) && dirbuf[strlen(dirbuf) - 1] != (char)'/')
@@ -243,10 +255,22 @@ SetSaveAsDirAndFile(Editor *pPad)
     XmStringFree(dirString);
     dirbuf[firstSelect] = (char)'\0';
 
-    /* -----> set the default file name and select it */
-    strcpy(dirbuf, GETMESSAGE(5, 21, "UNTITLED"));
-    lastSelect = strlen(dirbuf);
+    /* -----> propose the current file's name (UNTITLED for a new one)
+     *        and select it */
+    baseName = NULL;
+    if (fileName != NULL && *fileName != (char)'\0') {
+	baseName = MbStrrchr(fileName, '/');
+	baseName = baseName ? baseName + 1 : fileName;
+	if (*baseName == (char)'\0' || strlen(baseName) >= MAX_DIR_PATH_LEN)
+	    baseName = NULL;
+    }
+    if (baseName != NULL)
+	strcpy(dirbuf, baseName);
+    else
+	strcpy(dirbuf, GETMESSAGE(5, 21, "UNTITLED"));
     XmTextFieldSetString(textField, dirbuf);
+    /* positions count characters, not bytes (multibyte names) */
+    lastSelect = (int) XmTextFieldGetLastPosition(textField);
     XmTextFieldSetSelection(textField, 0, lastSelect, CurrentTime);
 }
 
