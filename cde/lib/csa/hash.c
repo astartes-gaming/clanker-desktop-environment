@@ -231,7 +231,7 @@ static int hash_string(const char *s, int modulo)
 	int i=1;
 
  	while(*s!=0)
-	  result += (*s++ << i++);
+	  result += ((unsigned) *s++ << (i++ & 31));
 
  	return(result % modulo); 
 }

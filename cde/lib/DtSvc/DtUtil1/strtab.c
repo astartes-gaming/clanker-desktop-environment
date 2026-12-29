@@ -102,7 +102,7 @@ DtShmBoson _DtShmStringToBoson(DtShmStrtab strtab, const char * string)
   s = (unsigned const char *) string;
 
   while(*s!=0)
-    j += (*s++ << i++); 
+    j += ((unsigned) *s++ << (i++ & 31));
   
   i = j % ((strtab_t *) strtab)->st_count;
   
@@ -277,7 +277,7 @@ static void build_it(int a, struct strtab_build * ptr, unsigned char * key)
   s = key;
 
   while(*s!=0)
-    j += (*s++ << i++); 
+    j += ((unsigned) *s++ << (i++ & 31));
   
   i = j % ((strtab_t *) ptr->strtab)->st_count;
   
