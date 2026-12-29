@@ -1480,7 +1480,8 @@ void DtApp::UpdateQueues()
 #endif
 	 char *output;
 	 Invoke *_thread = new Invoke(cmd, &output);
-	 strtok(output, "\n");
+	 if (output)
+	    strtok(output, "\n");
          for (j = 0; j < n_queues; j++)
             if (!STRCMP(output, queues[j]->Name()))
 	     {
@@ -1488,7 +1489,7 @@ void DtApp::UpdateQueues()
 	       break;
 	     }
 	 delete _thread;
-	 delete output;
+	 free(output);	// Invoke allocates it with malloc
        }
       if (found == -1)
        {

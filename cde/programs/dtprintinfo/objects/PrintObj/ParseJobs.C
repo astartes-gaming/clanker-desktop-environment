@@ -459,7 +459,7 @@ void LocalPrintJobs(char *printer, char **job_list, int *n_jobs)
    SETEUID(getuid());
 
    delete [] cmd;
-   delete output;
+   free(output);	// Invoke allocates it with malloc
    delete _thread;
 }
 #endif
