@@ -34,6 +34,9 @@
  * Included Files:
  */
 
+#include <stdlib.h>
+#include <X11/Xatom.h>
+
 #include "WmGlobal.h"
 
 #define MWM_NEED_IIMAGE
@@ -131,6 +134,208 @@ Pixmap MakeClientIconPixmap (
 
 
 } /* END OF FUNCTION MakeClientIconPixmap */
+
+
+
+/*
+ * _NET_WM_ICON: the icon modern toolkits give their windows, as one or
+ * more ARGB images (width, height, then width*height pixels, each in
+ * a 32-bit CARDINAL).  Qt sets only this (no WM_HINTS icon pixmap), and
+ * GTK's WM_HINTS pixmap is 128x128 or larger, of which dtwm would show
+ * only the middle.  The image picked is the smallest one that fills
+ * the icon (iconImageMaximum), else the largest one; it is scaled to
+ * fit and blended onto the icon background.
+ *
+ * Only for TrueColor and DirectColor screens: on others (8-bit
+ * PseudoColor...) this returns None and the WM_HINTS pixmap or the
+ * default image is used, as before.
+ */
+
+#define NET_WM_ICON_MAX_ITEMS	(300L * 1024L)	/* 32-bit items read */
+#define NET_WM_ICON_MAX_SIDE	1024UL
+
+static unsigned long MaskShift (unsigned long mask, int *bits)
+{
+    unsigned long shift = 0;
+
+    *bits = 0;
+    if (!mask)
+	return 0;
+    while (!(mask & 1UL))
+    {
+	mask >>= 1;
+	shift++;
+    }
+    while (mask & 1UL)
+    {
+	mask >>= 1;
+	(*bits)++;
+    }
+    return shift;
+}
+
+/* 8-bit channel value <-> the visual's field */
+static unsigned long ToField (unsigned int v, unsigned long shift, int bits)
+{
+    unsigned long f = (bits >= 8) ? ((unsigned long) v << (bits - 8))
+				  : ((unsigned long) v >> (8 - bits));
+    return f << shift;
+}
+
+static unsigned int FromField (unsigned long pixel, unsigned long mask,
+			       unsigned long shift, int bits)
+{
+    unsigned long f = (pixel & mask) >> shift;
+
+    if (bits <= 0)
+	return 0;
+    return (bits >= 8) ? (unsigned int) (f >> (bits - 8))
+		       : (unsigned int) ((f * 255UL) / ((1UL << bits) - 1));
+}
+
+Pixmap MakeNetWmIconPixmap (ClientData *pCD)
+{
+    WmScreenData *pSD = pCD->pSD;
+    Visual *vis = DefaultVisual (DISPLAY, pSD->screen);
+    unsigned int depth = DefaultDepth (DISPLAY, pSD->screen);
+    unsigned long *data = NULL;
+    unsigned long nitems = 0, leftover, i, w = 0, h = 0;
+    unsigned long best = 0, bw = 0, bh = 0;
+    unsigned long tw, th, dw, dh, x, y, sx, sy;
+    unsigned long rs, gs, bs;
+    int rb, gb, bb;
+    unsigned int bgR, bgG, bgB;
+    Atom actualType;
+    int actualFormat;
+    Boolean found = False, bestFills = False;
+    XImage *img = NULL;
+    Pixmap tmp = None, result = None;
+    GC gc;
+
+    if (wmGD.xa__NET_WM_ICON == None ||
+	(vis->class != TrueColor && vis->class != DirectColor) ||
+	depth < 15)
+	return None;
+
+    if (XGetWindowProperty (DISPLAY, pCD->client, wmGD.xa__NET_WM_ICON,
+			    0L, NET_WM_ICON_MAX_ITEMS, False, XA_CARDINAL,
+			    &actualType, &actualFormat, &nitems, &leftover,
+			    (unsigned char **) &data) != Success)
+	return None;
+    if (!data || actualType != XA_CARDINAL || actualFormat != 32)
+	goto done;
+
+    tw = pSD->iconImageMaximum.width;
+    th = pSD->iconImageMaximum.height;
+    if (!tw || !th)
+	goto done;
+
+    /* pick an image (format 32 items come back as longs) */
+    for (i = 0; i + 2 <= nitems; i += 2 + w * h)
+    {
+	Boolean fills;
+
+	w = data[i] & 0xffffffffUL;
+	h = data[i + 1] & 0xffffffffUL;
+	if (!w || !h || w > NET_WM_ICON_MAX_SIDE || h > NET_WM_ICON_MAX_SIDE ||
+	    w * h > nitems - i - 2)
+	    break;			/* bad, or cut off at the read limit */
+	fills = (w >= tw && h >= th);
+	if (!found ||
+	    (fills && (!bestFills || w * h < bw * bh)) ||
+	    (!fills && !bestFills && w * h > bw * bh))
+	{
+	    found = True;
+	    bestFills = fills;
+	    best = i + 2;
+	    bw = w;
+	    bh = h;
+	}
+    }
+    if (!found)
+	goto done;
+
+    /* fit in tw x th, keeping the shape */
+    if (bw * th > bh * tw)
+    {
+	dw = tw;
+	dh = (bh * tw + bw / 2) / bw;
+    }
+    else
+    {
+	dh = th;
+	dw = (bw * th + bh / 2) / bh;
+    }
+    if (!dw) dw = 1;
+    if (!dh) dh = 1;
+
+    rs = MaskShift (vis->red_mask, &rb);
+    gs = MaskShift (vis->green_mask, &gb);
+    bs = MaskShift (vis->blue_mask, &bb);
+    bgR = FromField (pCD->iconImageBackground, vis->red_mask, rs, rb);
+    bgG = FromField (pCD->iconImageBackground, vis->green_mask, gs, gb);
+    bgB = FromField (pCD->iconImageBackground, vis->blue_mask, bs, bb);
+
+    img = XCreateImage (DISPLAY, vis, depth, ZPixmap, 0, NULL,
+			(unsigned int) dw, (unsigned int) dh, 32, 0);
+    if (!img)
+	goto done;
+    if (!(img->data = malloc ((size_t) img->bytes_per_line * dh)))
+	goto done;
+
+    for (y = 0; y < dh; y++)
+    {
+	unsigned long y0 = y * bh / dh, y1 = (y + 1) * bh / dh;
+
+	if (y1 <= y0) y1 = y0 + 1;
+	for (x = 0; x < dw; x++)
+	{
+	    unsigned long x0 = x * bw / dw, x1 = (x + 1) * bw / dw;
+	    unsigned long a = 0, r = 0, g = 0, b = 0, n = 0;
+
+	    if (x1 <= x0) x1 = x0 + 1;
+	    /* average the source pixels under this one (premultiplied) */
+	    for (sy = y0; sy < y1; sy++)
+		for (sx = x0; sx < x1; sx++)
+		{
+		    unsigned long p = data[best + sy * bw + sx];
+		    unsigned long pa = (p >> 24) & 0xff;
+
+		    a += pa;
+		    r += ((p >> 16) & 0xff) * pa;
+		    g += ((p >> 8) & 0xff) * pa;
+		    b += (p & 0xff) * pa;
+		    n++;
+		}
+	    /* over the icon background */
+	    r = (r / 255 + bgR * (255 * n - a) / 255) / n;
+	    g = (g / 255 + bgG * (255 * n - a) / 255) / n;
+	    b = (b / 255 + bgB * (255 * n - a) / 255) / n;
+	    XPutPixel (img, (int) x, (int) y,
+		       ToField ((unsigned int) (r > 255 ? 255 : r), rs, rb) |
+		       ToField ((unsigned int) (g > 255 ? 255 : g), gs, gb) |
+		       ToField ((unsigned int) (b > 255 ? 255 : b), bs, bb));
+	}
+    }
+
+    tmp = XCreatePixmap (DISPLAY, pSD->rootWindow, (unsigned int) dw,
+			 (unsigned int) dh, depth);
+    gc = XCreateGC (DISPLAY, tmp, 0L, NULL);
+    XPutImage (DISPLAY, tmp, gc, img, 0, 0, 0, 0,
+	       (unsigned int) dw, (unsigned int) dh);
+    XFreeGC (DISPLAY, gc);
+
+    result = MakeIconPixmap (pCD, tmp, (Pixmap) None, (unsigned int) dw,
+			     (unsigned int) dh, depth);
+    XFreePixmap (DISPLAY, tmp);
+
+done:
+    if (img)
+	XDestroyImage (img);		/* frees img->data too */
+    if (data)
+	XFree ((char *) data);
+    return result;
+}
 
 
 

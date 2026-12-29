@@ -351,6 +351,11 @@ settings are in `~/.dt/search`.
   windows; each Tab moves down (Shift+Tab up), releasing Alt switches,
   Escape cancels. A quick Alt+Tab goes back to the previous window.
   (With xfwm4, xfwm4's own switcher does this.)
+- **Minimized windows** become icons that show the application's own
+  picture, also for GTK and Qt applications (Kate, Dolphin, Thunar,
+  Mousepad...). To use another picture, put e.g.
+  `Dtwm*kate*useClientIcon: False` and `Dtwm*kate*iconImage:
+  /path/to/icon.pm` in `~/.Xdefaults`.
 - **Window menu**: the button at the left of each title bar (or
   **Alt+Space**): maximize, minimize, move, resize, always on top, move
   to another workspace, close.

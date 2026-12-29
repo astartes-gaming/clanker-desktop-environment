@@ -53,6 +53,7 @@ extern void PlaceIconOnScreen (ClientData *pCD, int *pX, int *pY);
 extern void ProcessMwmHints (ClientData *pCD);
 extern void ProcessWmClass (ClientData *pCD);
 extern void ProcessWmHints (ClientData *pCD, Boolean firstTime);
+extern void ProcessNetWmIcon (ClientData *pCD);
 extern void ProcessWmIconTitle (ClientData *pCD, Boolean firstTime);
 extern void ProcessWmNormalHints (ClientData *pCD, Boolean firstTime, 
 				  long manageFlags);

@@ -1829,6 +1829,7 @@ typedef struct _ClientData *PtrClientData;
 #define ICON_HINTS_POSITION		(1L << 0)
 #define ICON_HINTS_TITLE		(1L << 1)
 #define ICON_HINTS_PIXMAP		(1L << 2)
+#define ICON_NET_WM_ICON		(1L << 3)  /* iconPixmap is from _NET_WM_ICON */
 
 /* client protocol flags and sizes: */
 #define PROTOCOL_WM_SAVE_YOURSELF	(1L << 0)
@@ -2023,6 +2024,7 @@ typedef struct _WmGlobalData
     Atom	xa__NET_WM_STATE_FULLSCREEN;
     Atom	xa__NET_WM_STATE_ABOVE;
     Atom	xa__NET_WM_STATE_BELOW;
+    Atom	xa__NET_WM_ICON;
 
     /* atoms used for workspace management: */
 

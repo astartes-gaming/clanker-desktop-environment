@@ -880,6 +880,11 @@ void HandleCPropertyNotify (ClientData *pCD, XPropertyEvent *propertyEvent)
 	    {
 		ProcessWmIconTitle (pCD, FALSE /*not first time*/);
 	    }
+	    else if (propertyEvent->atom == wmGD.xa__NET_WM_ICON &&
+		     propertyEvent->state == PropertyNewValue)
+	    {
+		ProcessNetWmIcon (pCD);
+	    }
 	    break;
 	}
     }
