@@ -1513,8 +1513,11 @@ process_item(int n)
 
   if (n < 0 || n >= TITEMS)
     {
+      /* A key that is on no button (get_index returns TITEMS): there is
+       * no buttons[n] to read or call. */
       beep() ;
       v->error = TRUE;
+      return ;
     }
 
   v->current = buttons[n].value ;
