@@ -302,6 +302,15 @@ _DTM_ENV_
 fi
 if [ -r "$HOME/.dt/theming/env" ]; then
   . "$HOME/.dt/theming/env"
+  # KDE applications read the palette (and the Fusion style) from the
+  # kdeglobals dtstyle writes there, before the user's own: another
+  # desktop's colors or a Kvantum style would hide it otherwise.  The
+  # session's XDG_CONFIG_DIRS goes back as it was at logout (step 4).
+  case ":${XDG_CONFIG_DIRS:-/etc/xdg}:" in
+    *":$HOME/.dt/theming/xdg:"*) ;;
+    *) XDG_CONFIG_DIRS="$HOME/.dt/theming/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+       export XDG_CONFIG_DIRS ;;
+  esac
   # env files from before Qt followed the GTK theme: Qt without
   # qt5ct/qt6ct takes the CDE colors from it
   if [ -z "$QT_QPA_PLATFORMTHEME" ]; then

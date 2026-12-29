@@ -16,7 +16,8 @@ for programs D-Bus starts, and the value is back in other desktops.
 | Toolkit | How it follows the palette |
 |---|---|
 | GTK 3 / GTK 4 | The `CDE` theme, announced over XSETTINGS (`dtxsettings`) |
-| Qt 5 / Qt 6, KDE | Qt's GTK platform theme, or qt5ct/qt6ct with a CDE palette |
+| Qt 5 / Qt 6 | Qt's GTK platform theme, or qt5ct/qt6ct with a CDE palette |
+| KDE applications | Also `~/.dt/theming/xdg/kdeglobals`, first in `XDG_CONFIG_DIRS` in CDE sessions: the palette's color groups and the Fusion style, marked immutable so the user's own kdeglobals (another desktop's colors, a Kvantum style) cannot hide them |
 | Firefox, LibreWolf | The GTK theme; a marked line in `user.js` turns off libadwaita colors |
 | Chromium-based browsers, Electron | Profiles on the default theme are switched to "GTK" at login |
 | LibreOffice | GTK theme |
