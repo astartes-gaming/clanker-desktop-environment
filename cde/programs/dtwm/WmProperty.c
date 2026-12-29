@@ -153,10 +153,11 @@ GetNormalHints(
 	sizeHints.max_aspect.y = (int)property->maxAspectY;
 
 
-	if (nitems == (PROP_SIZE_HINTS_ELEMENTS - 3))
+	if (nitems < PROP_SIZE_HINTS_ELEMENTS)
 	{
 	    /*
-	     *  This is ICCC_R2.
+	     *  This is ICCC_R2 (or a short property: the base size and
+	     *  gravity fields are missing, so don't read past the data).
 	     */
 
 	    sizeHints.icccVersion = ICCC_R2;
