@@ -107,7 +107,9 @@ see the [README](../README.md).
   opens the Go To dialog), Ctrl+A selects all files (click a file first,
   so the file area has the focus), Backspace or Alt+Up goes to the
   parent folder, Home and End go to the first and last item, and typing
-  a name's first letters jumps to it. Ctrl+1, Ctrl+2 and Ctrl+3 (also
+  a name's first letters jumps to it. Alt+Left and Alt+Right (also
+  File > Back and Forward, and the mouse's side buttons) go back and
+  forward through the folders that window has shown. Ctrl+1, Ctrl+2 and Ctrl+3 (also
   View > Icons, Small Icons, Details) switch how the folder is shown.
   The status line shows the selection's size and the free disk space.
 - **Warnings**: a notification tells you when your home folder's disk

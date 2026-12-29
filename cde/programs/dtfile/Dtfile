@@ -62,6 +62,10 @@ Dtfile*actionMenu.rename.acceleratorText:             F2
 Dtfile*actionMenu.rename.accelerator:                 <Key>F2
 Dtfile*viewMenu.refresh.acceleratorText:              F5
 Dtfile*viewMenu.refresh.accelerator:                  <Key>F5
+Dtfile*fileMenu.goBack.acceleratorText:               Alt+Left
+Dtfile*fileMenu.goBack.accelerator:                   Alt<Key>Left
+Dtfile*fileMenu.goForward.acceleratorText:            Alt+Right
+Dtfile*fileMenu.goForward.accelerator:                Alt<Key>Right
 Dtfile*fileMenu.changeTo.acceleratorText:             Ctrl+L
 Dtfile*fileMenu.changeTo.accelerator:                 Ctrl<Key>l
 Dtfile*fileMenu.newFolder.acceleratorText:            Ctrl+Shift+N

@@ -65,6 +65,7 @@
 
 #include <Xm/XmP.h>
 #include <Xm/CascadeBG.h>
+#include <Xm/Text.h>
 #include <Xm/TextF.h>
 #include <Xm/PushBG.h>
 #include <Xm/RowColumn.h>
@@ -101,9 +102,9 @@
 #define INDICATOR_TIME 12
 
 #if defined(ADD_SHOW_TRASH)
-static int menuItemCount = 55;
+static int menuItemCount = 57;
 #else
-static int menuItemCount = 54;
+static int menuItemCount = 56;
 #endif
 static MenuDesc * mainMenu = NULL;
 static Widget * actionsPaneId = NULL;
@@ -244,6 +245,20 @@ CreateMenu(
       mainMenu[j].helpData = HELP_FILE_MENU_STR;
       mainMenu[j].name = "goUp";
       mainMenu[j++].activateCallback = ChangeToParent;
+
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 176, "Back"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 177, "B"));
+      mainMenu[j].helpData = HELP_FILE_MENU_STR;
+      mainMenu[j].name = "goBack";
+      mainMenu[j++].activateCallback = ChangeToBack;
+
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 178, "Forward"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 179, "r"));
+      mainMenu[j].helpData = HELP_FILE_MENU_STR;
+      mainMenu[j].name = "goForward";
+      mainMenu[j++].activateCallback = ChangeToForward;
 
       change_directoryBtn = &(mainMenu[j].widget);
       mainMenu[j].maskBit = CHANGEDIR;
@@ -1247,6 +1262,72 @@ ChangeToHome(
 
    if( found )
       XtFree(host);
+}
+
+
+
+
+/************************************************************************
+ *
+ *  ChangeToBack, ChangeToForward
+ *	Show the folder before / after this one in the window's history.
+ *
+ ************************************************************************/
+
+static void
+ChangeToHistory(
+        Widget w,
+        XtPointer client_data,
+        int step )
+{
+   FileMgrRec * file_mgr_rec;
+   DialogData * dialog_data;
+   Arg args[1];
+   Widget mbar;
+   Widget focus_widget;
+
+   XmUpdateDisplay (w);
+   if((int)(XtArgVal)client_data == FM_POPUP)
+      mbar = XtParent(w);
+   else
+      mbar = XmGetPostedFromWidget(XtParent(w));
+
+   XtSetArg(args[0], XmNuserData, &file_mgr_rec);
+   XtGetValues(mbar, args, 1);
+
+   /* Ignore accelerators received after we're unposted */
+   if ((dialog_data = _DtGetInstanceData ((XtPointer)file_mgr_rec)) == NULL)
+      return;
+
+   /* a name being edited keeps its own keys */
+   focus_widget = XmGetFocusWidget(file_mgr_rec->file_window);
+   if (focus_widget && focus_widget != file_mgr_rec->current_directory_text &&
+       (XmIsText (focus_widget) || XmIsTextField (focus_widget)))
+      return;
+
+   if (FileMgrHistoryGo (file_mgr_rec, (FileMgrData *) dialog_data->data,
+                         step))
+      _DtGlobalUpdateMenuItemState(*upBarBtn, MOVE_UP,
+                                   (file_mgr_rec->menuStates & MOVE_UP) != 0,
+                                   &currentMenuStates);
+}
+
+void
+ChangeToBack(
+        Widget w,
+        XtPointer client_data,
+        XtPointer call_data )
+{
+   ChangeToHistory (w, client_data, -1);
+}
+
+void
+ChangeToForward(
+        Widget w,
+        XtPointer client_data,
+        XtPointer call_data )
+{
+   ChangeToHistory (w, client_data, 1);
 }
 
 

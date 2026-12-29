@@ -1202,6 +1202,10 @@ $ Messages 160-164 are the Details view column titles
 173 m
 174 Details
 175 D
+176 Back
+177 B
+178 Forward
+179 r
 
 
 
