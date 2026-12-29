@@ -138,6 +138,9 @@ ilPtr ilReadFileTags (
     )
 {
 #define RFT_FATAL_ERROR(_error) {error = (_error);  goto RFTFatalError; }
+    /* Each converted tag is followed by its data; tags start on 8-byte
+       boundaries so ilFileTag's long and pointer members are aligned. */
+#define IL_TAG_ROUND(_n) (((unsigned long)(_n) + 7UL) & ~7UL)
 ilFileImagePtr          pFileImage;
 ilTIFFTagPtr            pFileTag, pFileTags;
 ilError                 error;
@@ -222,9 +225,9 @@ ilBool         bigEndian;
             else pFileTag++;
             }
         if (tagFound) {
-            mallocSize += (sizeof (ilFileTag) +
-                ((unsigned long)pFileTag->length *
-                 (unsigned long)_ilTagTypeItemSizes [pFileTag->type] + 3)) & ~3UL;
+            mallocSize += IL_TAG_ROUND (sizeof (ilFileTag) +
+                (unsigned long)pFileTag->length *
+                 (unsigned long)_ilTagTypeItemSizes [pFileTag->type]);
             if (mallocSize > 0x0FFFFFFFUL)  /* Clanker: 256 MB for all tags */
                 RFT_FATAL_ERROR (IL_ERROR_FILE_MALFORMED_TAG)
             *ppTag++ = (ilFileTag *)pFileTag;
@@ -274,14 +277,19 @@ ilBool         bigEndian;
             nItems = pTag->nItems = pFileTag->length;
             pTagData = (ilPtr)pTag + sizeof(ilFileTag);
 
+            /* The next tag starts past this one and its data, rounded up so
+               that its pointer and long members are aligned (as mallocSize
+               above counted it): strict-alignment CPUs fault otherwise. */
             if (nItems == 0) {
                 pTag->pItems = (ilPtr)NULL;
-                pTag = (ilFileTag *)pTagData;   /* point pTag to spot for next tag */
+                pTag = (ilFileTag *)((ilPtr)pTag +
+                    IL_TAG_ROUND (sizeof (ilFileTag)));
                 }
             else {
                 pTag->pItems = pTagData;        /* data follows the tag */
-                pTag = (ilFileTag *)(pTagData + /* next spot = past data, long-aligned */
-                    ((nItems * _ilTagTypeItemSizes [tagType] + 3) & ~3));
+                pTag = (ilFileTag *)((ilPtr)pTag +
+                    IL_TAG_ROUND (sizeof (ilFileTag) +
+                        (unsigned long)nItems * _ilTagTypeItemSizes [tagType]));
 
                     /*  Byte flip the tag data to the spot pointed to by "pTagData",
                         i.e. right after the 12 bytes for the tag.  In TIFF, the data

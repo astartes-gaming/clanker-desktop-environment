@@ -337,12 +337,12 @@ static ilError ilDecompLZWExecute(
                     if (--nBytesToGo < 0)
                         return IL_ERROR_COMPRESSED_DATA;
                     if (--nBytesToGo < 0) {
-                        bits |= (*pSrcByte++ << (24 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (24 - bitCount));
                         bitCount += 8;
                         }
                     else {
-                        bits |= (*pSrcByte++ << (24 - bitCount));
-                        bits |= (*pSrcByte++ << (16 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (24 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (16 - bitCount));
                         bitCount += 16;
                         }
                     }
@@ -363,12 +363,12 @@ static ilError ilDecompLZWExecute(
                     if (--nBytesToGo < 0)
                         return IL_ERROR_COMPRESSED_DATA;
                     if (--nBytesToGo < 0) {
-                        bits |= (*pSrcByte++ << (24 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (24 - bitCount));
                         bitCount += 8;
                         }
                     else {
-                        bits |= (*pSrcByte++ << (24 - bitCount));
-                        bits |= (*pSrcByte++ << (16 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (24 - bitCount));
+                        bits |= ((CARD32)*pSrcByte++ << (16 - bitCount));
                         bitCount += 16;
                         }
                     }
