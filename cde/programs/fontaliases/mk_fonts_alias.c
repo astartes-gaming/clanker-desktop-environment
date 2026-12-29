@@ -1278,6 +1278,35 @@ static void mixed_iface_iso8859(bool is_user, bool is_bold) {
   }
 }
 
+/*
+ * Unicode aliases.  A font set in a UTF-8 locale asks for an
+ * ISO10646-1 font last, for the characters none of the ISO8859 fonts
+ * has: the em dash and curly quotes of UTF-8 window titles, and Greek
+ * and Cyrillic where the mixed set has no ISO8859-5 or -7 fonts.
+ * They are the Unicode versions of the Latin-1 fonts, with the same
+ * names and sizes but for the charset.  An X server without them
+ * (before XFree86 4) does not list these aliases, and font sets work
+ * as before.
+ */
+static void to_iso10646_1(void) {
+  for (int i = 0; i < IFACE_FAL_SIZE; ++i) {
+    struct font_alias_t *pfa = &iface_fal[i];
+
+    pfa->font->rgstry  = "iso10646";
+    pfa->alias->rgstry = pfa->font->rgstry;
+  }
+}
+
+static void iface_iso10646_1(bool is_user, bool is_bold) {
+  iface_iso8859(is_user, is_bold);
+  to_iso10646_1();
+}
+
+static void mixed_iface_iso10646_1(bool is_user, bool is_bold) {
+  mixed_iface_iso8859(is_user, is_bold);
+  to_iso10646_1();
+}
+
 static void print_mixed_iface_iso8859(char *encdng) {
   print_iface(mixed_iface_iso8859, encdng);
 }
@@ -1308,15 +1337,23 @@ int main(int argc, char *argv[]) {
   for (int i = 0; i < sizeof(iface_encdng) / sizeof(char *); ++i) {
     char *encdng = iface_encdng[i];
 
-    if (argc > 1) {
-      if (strcmp(encdng, "5") &&
-          strcmp(encdng, "7") &&
-          strcmp(encdng, "8") &&
-          strcmp(encdng, "16"))
-        print_mixed_iface_iso8859(encdng);
-    }
+    /*
+     * Lucida has no Cyrillic, Greek, Hebrew or ISO8859-16 fonts: the
+     * mixed set takes misc-fixed for those, as it does for KOI8-R.
+     * Without them a UTF-8 font set draws those letters with another
+     * charset's font, as wrong letters.
+     */
+    if (argc > 1 &&
+        strcmp(encdng, "5") &&
+        strcmp(encdng, "7") &&
+        strcmp(encdng, "8") &&
+        strcmp(encdng, "16"))
+      print_mixed_iface_iso8859(encdng);
     else print_iface_iso8859(encdng);
   }
+
+  if (argc > 1) print_iface(mixed_iface_iso10646_1, "1");
+  else print_iface(iface_iso10646_1, "1");
 
   print_iface_iso8859_11();
   print_iface_koi8_r();
