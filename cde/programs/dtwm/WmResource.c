@@ -4272,67 +4272,210 @@ ProcessAppearanceResources (WmScreenData *pSD)
 
 /*************************************<->*************************************
  *
- *  FallbackMakeTitleHeight (pAData)
+ *  GetRenderTableFont (fontList, ppFont, pTitleHeight)
  *
  *
  *  Description:
  *  -----------
- *  This function makes title hight for AppearanceData
- *  (using XExtentsOfFontSet on pAData->fontList)
+ *  Find a core font with the metrics of a render table, for the code that
+ *  needs an XFontStruct (text heights, GC fonts, XTextExtents).  The text
+ *  itself is always drawn with the render table.
+ *
+ *  XmeRenderTableGetDefaultFont() only handles XLFD fonts and fontsets in
+ *  some locales: in UTF-8 locales it fails on fontsets (the usual
+ *  "-dt-interface system-...:" resources), and it never handles Xft
+ *  fonts.  In those cases the font is taken from the entry itself: the
+ *  first loaded font of a fontset, or, for Xft, a core font whose ascent
+ *  and descent are those the render table draws with.
+ *
+ *  Results are cached per render table: the live palette rebuilds the
+ *  appearance resources with the same font lists and must not load (and
+ *  leak) a new font each time.
  *
  *  Inputs:
  *  ------
- *
- *  pAData = pointer to appearance data structure containing resource info
- *
+ *  fontList = render table (appearance fontList resource)
  *
  *  Outputs:
  *  -------
- *  *pAData - pAData->titleHeight is updated
- *  return = 1 on success, 0 on failure (pAData->titleHeight is intact)
+ *  *ppFont = font to use for metrics and GCs
+ *  *pTitleHeight = height of a line of text, without title bar padding
+ *  return = False if no font at all could be found
  *
  *************************************<->***********************************/
 
-int
-FallbackMakeTitleHeight (AppearanceData *pAData) {
-  XmFontContext       fc;
-  XmFontType          type;
-  XmFontListEntry     entry;
-  XtPointer           pFont;
-  XFontSetExtents     *pExtents;
-  int                 result = 0;
+typedef struct _WmRTFontCache {
+    XmFontList			fontList;
+    XFontStruct			*font;
+    int				height;
+    struct _WmRTFontCache	*next;
+} WmRTFontCache;
 
-  XmFontListInitFontContext ( &fc, pAData->fontList);
-  pAData->titleHeight = 0;
-  entry = XmFontListNextEntry (fc);
-  while (entry)
-  {
-    pFont = XmFontListEntryGetFont (entry, &type);
-    switch (type)
+static WmRTFontCache *rtFontCache = NULL;
+
+/*
+ * Return a font with the same per-character data as pFont but with the
+ * given ascent and descent.  The copy shares pFont's server font and
+ * per_char array; it is never freed (fonts live as long as dtwm).
+ */
+static XFontStruct *
+FontWithMetrics (XFontStruct *pFont, int ascent, int descent)
+{
+    XFontStruct *pCopy;
+
+    if ((pFont->ascent == ascent) && (pFont->descent == descent))
     {
-    case XmFONT_IS_FONT:
-      /* does not really happen since XmeRenderTableGetDefaultFont
-	 seems to fail only on fontsets */
-      break;
-    case XmFONT_IS_FONTSET:
-      if (!(pExtents = XExtentsOfFontSet ((XFontSet) pFont))) {
-	break;
-      }
-      if (WM_TITLE_BAR_PADDING + pExtents->max_logical_extent.height > pAData->titleHeight) {
-	pAData->titleHeight = WM_TITLE_BAR_PADDING + pExtents->max_logical_extent.height;
-	result = 1;
-      }
-      break;
-    default:
-      break;
+	return (pFont);
     }
-    entry = XmFontListNextEntry (fc);
-  }
-  XmFontListFreeFontContext (fc);
-  return result;
+    if ((pCopy = (XFontStruct *) XtMalloc (sizeof (XFontStruct))) == NULL)
+    {
+	return (pFont);
+    }
+    *pCopy = *pFont;
+    pCopy->ascent = ascent;
+    pCopy->descent = descent;
+    return (pCopy);
 }
 
-
+static Boolean
+GetRenderTableFont (XmFontList fontList, XFontStruct **ppFont,
+		    int *pTitleHeight)
+{
+    WmRTFontCache	*pCache;
+    XmFontContext	fc;
+    XmFontListEntry	entry;
+    XmFontType		type;
+    XtPointer		pEntryFont;
+    XFontStruct		*pFont = NULL;
+    XFontStruct		**fontStructs;
+    char		**fontNames;
+    XFontSetExtents	*pExtents;
+    XmString		sample;
+    int			height = 0;
+    int			ascent, descent;
+    int			i, nFonts;
+
+    for (pCache = rtFontCache; pCache; pCache = pCache->next)
+    {
+	if (pCache->fontList == fontList)
+	{
+	    *ppFont = pCache->font;
+	    *pTitleHeight = pCache->height;
+	    return (True);
+	}
+    }
+
+    if (fontList && XmeRenderTableGetDefaultFont (fontList, &pFont) && pFont)
+    {
+	/* the font Motif itself picks as the default, as always */
+	height = pFont->ascent + pFont->descent;
+    }
+    else if (fontList && XmFontListInitFontContext (&fc, fontList))
+    {
+	pFont = NULL;
+	while ((entry = XmFontListNextEntry (fc)) != NULL)
+	{
+	    pEntryFont = XmFontListEntryGetFont (entry, &type);
+	    if (pEntryFont == NULL)
+	    {
+		continue;
+	    }
+	    switch (type)
+	    {
+	    case XmFONT_IS_FONT:
+		if (pFont == NULL)
+		{
+		    pFont = (XFontStruct *) pEntryFont;
+		}
+		if (((XFontStruct *) pEntryFont)->ascent +
+		    ((XFontStruct *) pEntryFont)->descent > height)
+		{
+		    height = ((XFontStruct *) pEntryFont)->ascent +
+			     ((XFontStruct *) pEntryFont)->descent;
+		}
+		break;
+
+	    case XmFONT_IS_FONTSET:
+		nFonts = XFontsOfFontSet ((XFontSet) pEntryFont,
+					  &fontStructs, &fontNames);
+		/* fonts of a fontset may be loaded on demand (fid 0) */
+		for (i = 0; (i < nFonts) && (pFont == NULL); i++)
+		{
+		    if (fontStructs[i] && fontStructs[i]->fid)
+		    {
+			pFont = fontStructs[i];
+		    }
+		}
+		if ((pFont == NULL) && (nFonts > 0) && fontNames[0])
+		{
+		    pFont = XLoadQueryFont (DISPLAY, fontNames[0]);
+		}
+		/*
+		 * The title bar must fit every charset of the fontset
+		 * (CJK titles in a UTF-8 locale).
+		 */
+		if ((pExtents = XExtentsOfFontSet ((XFontSet) pEntryFont)) &&
+		    (pExtents->max_logical_extent.height > height))
+		{
+		    height = pExtents->max_logical_extent.height;
+		}
+		break;
+
+	    default:		/* XmFONT_IS_XFT (Motif 2.3 built with Xft) */
+		break;
+	    }
+	}
+	XmFontListFreeFontContext (fc);
+    }
+    else
+    {
+	pFont = NULL;
+    }
+
+    if ((pFont == NULL) || (height <= 0))
+    {
+	/*
+	 * Xft render table (no core font in it): ask Motif for the
+	 * metrics it draws the text with, and give a core font those
+	 * metrics so that every text height computed from it matches.
+	 */
+	ascent = descent = 0;
+	if (fontList && (sample = XmStringCreateLocalized ("Xg")) != NULL)
+	{
+	    ascent = XmStringBaseline (fontList, sample);
+	    descent = (int) XmStringHeight (fontList, sample) - ascent;
+	    XmStringFree (sample);
+	}
+	if (pFont == NULL)
+	{
+	    if ((pFont = XLoadQueryFont (DISPLAY, "fixed")) == NULL)
+	    {
+		return (False);
+	    }
+	    if ((ascent > 0) && (descent >= 0))
+	    {
+		pFont = FontWithMetrics (pFont, ascent, descent);
+	    }
+	}
+	height = (ascent + descent > 0) ? (ascent + descent) :
+		 (pFont->ascent + pFont->descent);
+    }
+
+    if ((pCache = (WmRTFontCache *) XtMalloc (sizeof (WmRTFontCache))))
+    {
+	pCache->fontList = fontList;
+	pCache->font = pFont;
+	pCache->height = height;
+	pCache->next = rtFontCache;
+	rtFontCache = pCache;
+    }
+
+    *ppFont = pFont;
+    *pTitleHeight = height;
+    return (True);
+}
+
+
 /*************************************<->*************************************
  *
  *  MakeAppearanceResources (pSD, pAData, makeActiveResources)
@@ -4363,51 +4506,26 @@ void
 MakeAppearanceResources (WmScreenData *pSD, AppearanceData *pAData, Boolean makeActiveResources)
 {
     Pixel foreground;
+    int height;
 
     /*
-     * Extract a font from the font list.
+     * Extract a font (for metrics and GCs) from the font list.
      */
 
-    if (! XmeRenderTableGetDefaultFont(pAData->fontList, &(pAData->font)))
+    if (!GetRenderTableFont (pAData->fontList, &(pAData->font), &height))
     {
-#if 0
-        /* This always prints garbage on failure, which seems to
-         * always happen at least 1-3 times on startup.
-         */
-	sprintf((char *)wmGD.tmpBuffer,
-                ((char *)GETMESSAGE(62, 23, "failed to load font: %.100s\0")), (char*) pAData->fontList);
-#endif
-	Warning("XmeRenderTableGetDefaultFont() failed, trying a fixed font");
-
-#if defined(CSRG_BASED) || defined(__linux__)
-	/* HACK to try get _some_ font anyway (fontList seems to end
-	 * up as an empty list on some modern systems; investigate) */
-	pAData->font = XLoadQueryFont(wmGD.display, "fixed");
-	if (pAData->font == NULL)
-	{
-	  ExitWM(WM_ERROR_EXIT_VALUE);
-	}
-	/* try to get right title hight using XExtentsOfFontSet: on UTF-8
-	 * locales XmeRenderTableGetDefaultFont does not return anything
-	 * when font is a compound fontset*/
-	if (!FallbackMakeTitleHeight(pAData))
-	{
-	  /* failed to get height from fontList - falling back to fixed */
-	  pAData->titleHeight = (pAData->font)->ascent + (pAData->font)->descent
-	    + WM_TITLE_BAR_PADDING;
-	}
-#else
-	ExitWM(WM_ERROR_EXIT_VALUE);
-#endif
-    } else {
-	/* got default font successfully, hack was not needed */
-	/*
-	 *  Calculate title bar's height (using selected font) and store it in pAData.
-	 */
-	pAData->titleHeight = (pAData->font)->ascent + (pAData->font)->descent
-	+ WM_TITLE_BAR_PADDING;
+	/* not even the "fixed" font could be loaded */
+	sprintf ((char *)wmGD.tmpBuffer,
+		 ((char *)GETMESSAGE(62, 23, "failed to load font: %.100s\0")),
+		 "fixed");
+	Warning ((char *)wmGD.tmpBuffer);
+	ExitWM (WM_ERROR_EXIT_VALUE);
     }
 
+    /*
+     *  Calculate title bar's height and store it in pAData.
+     */
+    pAData->titleHeight = height + WM_TITLE_BAR_PADDING;
 
 
     /*
