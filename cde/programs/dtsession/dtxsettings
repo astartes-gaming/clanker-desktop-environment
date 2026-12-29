@@ -94,8 +94,10 @@ browsers() {
 }
 
 # Settings other desktops read too, written by dtstyle to ~/.dt/theming
-# (Settings > Color): qt5ct's and qt6ct's (Qt applications) and the GTK 4
-# user style sheet (libadwaita applications, which ignore the GTK theme).
+# (Settings > Color): qt5ct's and qt6ct's (Qt applications, with the CDE
+# font size), the GTK 4 user style sheet (libadwaita applications, which
+# ignore the GTK theme) and GTK 3's and 4's settings.ini (the CDE font
+# size, with the user's own other GTK settings added).
 # They take the place of the user's own while CDE sessions run; the
 # user's are kept and put back by "leave" (or when the CDE colors are
 # turned off), so other desktops keep their look.  Changed in a CDE
@@ -106,6 +108,42 @@ swapped() {
     echo "qt5ct.conf qt5ct/qt5ct.conf"
     echo "qt6ct.conf qt6ct/qt6ct.conf"
     echo "gtk4-user.css gtk-4.0/gtk.css"
+    echo "gtk3-settings.ini gtk-3.0/settings.ini"
+    echo "gtk4-settings.ini gtk-4.0/settings.ini"
+}
+# settings.ini: the user's own (the one kept aside, if any) with dtstyle's
+# keys in place of theirs in [Settings]; dtstyle's marker comes first.
+merge_ini() {
+    awk '
+        function flush(  i) {
+            for (i = 1; i <= n; i++) print ours[order[i]]
+            done = 1
+        }
+        function blanks() { for (; held > 0; held--) print "" }
+        FNR == NR {
+            if ($0 ~ /^[A-Za-z0-9_-]+[ \t]*=/) {
+                k = $0; sub(/[ \t]*=.*/, "", k)
+                if (!(k in ours)) order[++n] = k
+                ours[k] = $0
+            } else if (FNR <= 3 && $0 ~ /^#/) print
+            next
+        }
+        /^[ \t]*\[/ {
+            if (sect && !done) flush()
+            blanks()
+            sect = ($0 ~ /^[ \t]*\[Settings\][ \t]*$/)
+            print; next
+        }
+        sect && /^[ \t]*$/ { held++; next }
+        sect {
+            k = $0; sub(/^[ \t]*/, "", k); sub(/[ \t]*=.*/, "", k)
+            if (k in ours) next
+        }
+        { blanks(); print }
+        END {
+            if (!done) { if (!sect) print "[Settings]"; flush() }
+            blanks()
+        }' "$1" "$2"
 }
 swap_on() {
     [ -f "$dt/theming/env" ] || return 0
@@ -121,8 +159,12 @@ swap_on() {
             # moved, not copied: a link (theme tools make some) stays one
             mv "$cur" "$keep" || continue
         fi
-        mkdir -p "`dirname "$cur"`" && cp "$new" "$cur.dt$$" &&
-            mv "$cur.dt$$" "$cur"
+        mkdir -p "`dirname "$cur"`" || continue
+        case $n in
+        *.ini) if [ -f "$keep" ]; then mine=$keep; else mine=/dev/null; fi
+               merge_ini "$new" "$mine" > "$cur.dt$$" ;;
+        *)     cp "$new" "$cur.dt$$" ;;
+        esac && mv "$cur.dt$$" "$cur"
     done
 }
 swap_off() {
@@ -270,6 +312,12 @@ fi
         echo "Gtk/OverlayScrolling 0"
     fi
     [ -n "$icon" ] && echo "Net/IconThemeName \"$icon\""
+    # the CDE font size (Settings > Font), which GTK prefers to settings.ini
+    if colors; then
+        font=`sed -n 's/^gtk-font-name=//p' "$dt/theming/gtk3-settings.ini" \
+                  2>/dev/null | head -1 | tr -d '"\\\\'`
+        [ -n "$font" ] && echo "Gtk/FontName \"$font\""
+    fi
     scaled && echo "$scalelines"
 } > "$conf"
 

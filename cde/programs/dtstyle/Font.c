@@ -73,6 +73,7 @@
 #include "Resource.h"
 #include "Protocol.h"
 #include "SaveRestore.h"
+#include "ExtTheme.h"
 
 /*+++++++++++++++++++++++++++++++++++++++*/
 /* Local #defines                        */
@@ -560,6 +561,11 @@ ButtonCB(
 
             font.originalFontIndex = font.selectedFontIndex;
             style.xrdb.systemFontStr = font.selectedFontStr;
+            style.xrdb.userFontStr =
+                style.xrdb.fontChoice[font.selectedFontIndex].userStr;
+
+            /* GTK and Qt applications too (Settings > Color) */
+            ExtThemeFontsChanged();
          }
 
          else 

@@ -510,6 +510,10 @@ AccessX features) and are applied again at every login.
     from the Web Store is left alone, and a browser that is open is
     done at the next login. Unticking the box sets back what was
     there. Electron applications (VS Code, Discord…) follow GTK too.
+  - **Text size**: GTK and Qt applications also take the size chosen
+    in Settings > Font, in their own Sans and Monospace fonts (GTK's
+    `settings.ini` and qt5ct/qt6ct's `[Fonts]`; your other GTK
+    settings are kept, and your own files come back when you log out).
   - **Flatpak applications** are allowed to read the theme
     (`flatpak override --user`, read-only, done once).
   - **Other desktops are left as they were.** When you log out of

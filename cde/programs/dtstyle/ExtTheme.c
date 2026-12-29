@@ -17,6 +17,9 @@
  *   $XDG_CONFIG_HOME/qt5ct/qss/CDE.qss, qt6ct/qss/CDE.qss
  *                                         etched separators in Qt menus
  *   ~/.dt/theming/qt5ct.conf, qt6ct.conf  qt5ct/qt6ct settings selecting them
+ *                                         (and the CDE font size)
+ *   ~/.dt/theming/gtk3-settings.ini, gtk4-settings.ini
+ *                                         GTK 3/4 font in the CDE font size
  *   ~/.dt/theming/gtk4-user.css          GTK 4 user style sheet (libadwaita)
  *   ~/.dt/theming/xdg/kdeglobals          KDE applications, CDE sessions only
  *   ~/.dt/theming/env                     environment for CDE sessions
@@ -25,8 +28,9 @@
  * environment set up by ~/.dt/theming/env, which Xsession.d/0070.dtmodern
  * sources at login, so other desktops on the same account (Plasma, GNOME,
  * ...) keep their own GTK/Qt settings.  dtxsettings puts the qt5ct/qt6ct
- * settings in place of the user's own while CDE sessions run, and the
- * user's back when they end.
+ * settings, and the GTK font with the user's other GTK settings, in
+ * place of the user's own while CDE sessions run, and the user's back
+ * when they end.
  *
  * Only C89 and POSIX.1-2001 interfaces are used, so this builds on every
  * system CDE supports; GTK and Qt are runtime consumers only, never build
@@ -600,6 +604,165 @@ emit_index_theme(FILE *f, Scheme *s, const char *unused)
 }
 
 /* ------------------------------------------------------------------ */
+/* fonts (Settings > Font)                                            */
+
+/*
+ * GTK and Qt applications in the size of the CDE fonts: the pixel size
+ * of the chosen system and user fonts, as points at 96 dots per inch,
+ * for the generic sans-serif and monospace families.  At a display
+ * scale above 1 (dtscale) the CDE fonts are larger by the scale, which
+ * GTK and Qt apply themselves (GDK_SCALE and Xft/DPI, QT_SCALE_FACTOR),
+ * so it is taken out.  Sizes in half points, 0 when unknown (an Xft
+ * font, no display): the applications then keep their own font.
+ */
+static int sysHalfPts, userHalfPts;
+
+/* DT_SCALE (0065.dtscale) x 100, read without the locale's decimal
+ * point; 100 when unset or out of range. */
+static int
+scale_x100(void)
+{
+    const char *p = getenv("DT_SCALE");
+    int v = 0, frac = 0, digits = 0;
+
+    if (p == NULL || *p < '0' || *p > '9')
+	return 100;
+    for (; *p >= '0' && *p <= '9'; p++)
+	if (v < 100)
+	    v = v * 10 + (*p - '0');
+    if (*p == '.' || *p == ',')
+	for (p++; *p >= '0' && *p <= '9'; p++)
+	    if (digits < 2) {
+		frac = frac * 10 + (*p - '0');
+		digits++;
+	    }
+    if (digits == 1)
+	frac *= 10;
+    v = v * 100 + frac;
+    return (v < 100 || v > 400) ? 100 : v;
+}
+
+/* Pixel size field of an XLFD name, 0 if none. */
+static int
+xlfd_pixels(const char *name)
+{
+    int i;
+
+    if (name == NULL || *name != '-')
+	return 0;
+    for (i = 0; i < 7 && name; i++)
+	name = strchr(i ? name + 1 : name, '-');
+    return name ? atoi(name + 1) : 0;
+}
+
+/*
+ * The pixel size of the font a font list resource names: its first
+ * font or font set, as the X server resolves it (the Latin-1 font of
+ * a -dt-interface font set).
+ */
+static int
+font_pixels(const char *spec)
+{
+    char         pat[512];
+    char       **names;
+    size_t       len;
+    int          n, i, pick = 0, px = 0;
+    XFontStruct *fs;
+    Atom         pixelSize;
+    unsigned long val;
+
+    if (spec == NULL || style.display == NULL)
+	return 0;
+    len = strcspn(spec, ":;,=");
+    if (len == 0 || len >= sizeof(pat))
+	return 0;
+    memcpy(pat, spec, len);
+    pat[len] = '\0';
+    if ((names = XListFonts(style.display, pat, 256, &n)) == NULL)
+	return 0;
+    for (i = 0; i < n; i++) {
+	len = strlen(names[i]);
+	if (len > 10 && strcmp(names[i] + len - 10, "-iso8859-1") == 0) {
+	    pick = i;
+	    break;
+	}
+    }
+    px = xlfd_pixels(names[pick]);
+    if (px <= 0 && (fs = XLoadQueryFont(style.display, names[pick]))) {
+	pixelSize = XInternAtom(style.display, "PIXEL_SIZE", False);
+	if (XGetFontProperty(fs, pixelSize, &val))
+	    px = (int) val;
+	XFreeFont(style.display, fs);
+    }
+    XFreeFontNames(names);
+    return px > 0 && px < 200 ? px : 0;
+}
+
+static int
+half_points(const char *spec)
+{
+    int px = font_pixels(spec), sc = scale_x100(), h;
+
+    if (px <= 0)
+	return 0;
+    /* px * 72 / 96 / scale, in half points, rounded */
+    h = (px * 300 + sc) / (2 * sc);
+    return h < 12 ? 12 : h;
+}
+
+static void
+read_fonts(void)
+{
+    sysHalfPts = half_points(style.xrdb.systemFontStr);
+    userHalfPts = half_points(style.xrdb.userFontStr);
+    if (userHalfPts == 0)
+	userHalfPts = sysHalfPts;
+}
+
+/* "Family<sep>10" or "Family<sep>10.5" */
+static void
+font_name(char *buf, size_t len, const char *family, char sep, int half)
+{
+    snprintf(buf, len, "%s%c%d%s", family, sep, half / 2,
+	     (half % 2) ? ".5" : "");
+}
+
+/*
+ * GTK 3/4: settings.ini keys, to ~/.dt/theming; dtxsettings adds the
+ * user's own other settings and puts the result in place of the user's
+ * settings.ini during CDE sessions (and also gives the font through
+ * XSETTINGS, which GTK prefers, when xsettingsd runs).
+ */
+static void
+emit_gtk_ini(FILE *f, Scheme *unused, const char *fontName)
+{
+    fputs("# Generated by dtstyle: GTK applications in the CDE font size\n"
+	  "# (Settings > Font) during CDE sessions; dtxsettings adds the\n"
+	  "# user's own other settings.  " GEN_MARKER "\n"
+	  "[Settings]\n", f);
+    fprintf(f, "gtk-font-name=%s\n", fontName);
+}
+
+static void
+write_gtk_fonts(void)
+{
+    char dir[MAXPATHLEN], path[MAXPATHLEN], name[80];
+    const char *const files[] = { "gtk3-settings.ini", "gtk4-settings.ini" };
+    int i;
+
+    snprintf(dir, sizeof(dir), "%s/.dt/theming", home_dir());
+    font_name(name, sizeof(name), "Sans", ' ', sysHalfPts);
+    for (i = 0; i < 2; i++) {
+	if (sysHalfPts > 0)
+	    write_file(dir, files[i], emit_gtk_ini, NULL, name);
+	else {
+	    snprintf(path, sizeof(path), "%s/%s", dir, files[i]);
+	    (void) unlink(path);
+	}
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* Qt 5 / Qt 6 (qt5ct / qt6ct color scheme)                           */
 
 /*
@@ -660,7 +823,16 @@ emit_qtct_conf(FILE *f, Scheme *s, const char *arg)
     fputs("\ncustom_palette=true\nstyle=Fusion\n\n[Interface]\nstylesheets=", f);
     if (nl)
 	fputs(nl + 1, f);
-    fputs("\n\n[Clanker]\n" GEN_MARKER "\n", f);
+    fputs("\n", f);
+    if (sysHalfPts > 0) {
+	char name[80];
+
+	font_name(name, sizeof(name), "Sans Serif", ',', sysHalfPts);
+	fprintf(f, "\n[Fonts]\ngeneral=\"%s\"\n", name);
+	font_name(name, sizeof(name), "Monospace", ',', userHalfPts);
+	fprintf(f, "fixed=\"%s\"\n", name);
+    }
+    fputs("\n[Clanker]\n" GEN_MARKER "\n", f);
 }
 
 /*
@@ -670,25 +842,30 @@ emit_qtct_conf(FILE *f, Scheme *s, const char *arg)
  * for CDE sessions only and puts the user's back when they end.
  */
 static void
-write_qt(Scheme *s, const char *tool)
+write_qt_conf(const char *tool)
 {
     char cfg[MAXPATHLEN], dir[MAXPATHLEN], arg[2 * MAXPATHLEN + 2];
     char name[32];
-    int  n;
+
+    config_home(cfg, sizeof(cfg));
+    snprintf(arg, sizeof(arg), "%s/%s/colors/" THEME_NAME ".conf\n"
+	     "%s/%s/qss/" THEME_NAME ".qss", cfg, tool, cfg, tool);
+    snprintf(dir, sizeof(dir), "%s/.dt/theming", home_dir());
+    snprintf(name, sizeof(name), "%s.conf", tool);
+    write_file(dir, name, emit_qtct_conf, NULL, arg);
+}
+
+static void
+write_qt(Scheme *s, const char *tool)
+{
+    char cfg[MAXPATHLEN], dir[MAXPATHLEN];
 
     config_home(cfg, sizeof(cfg));
     snprintf(dir, sizeof(dir), "%s/%s/colors", cfg, tool);
     write_file(dir, THEME_NAME ".conf", emit_qt_colors, s, NULL);
-    n = snprintf(arg, sizeof(arg), "%s/" THEME_NAME ".conf\n", dir);
-
     snprintf(dir, sizeof(dir), "%s/%s/qss", cfg, tool);
     write_file(dir, THEME_NAME ".qss", emit_qss, s, NULL);
-    if (n > 0 && (size_t)n < sizeof(arg))
-	snprintf(arg + n, sizeof(arg) - n, "%s/" THEME_NAME ".qss", dir);
-
-    snprintf(dir, sizeof(dir), "%s/.dt/theming", home_dir());
-    snprintf(name, sizeof(name), "%s.conf", tool);
-    write_file(dir, name, emit_qtct_conf, s, arg);
+    write_qt_conf(tool);
 }
 
 /* ------------------------------------------------------------------ */
@@ -901,6 +1078,7 @@ generate(palette *p)
     if (p == NULL || p->num_of_colors <= 0)
 	return;
     make_scheme(p, &s);
+    read_fonts();
 
     snprintf(dir, sizeof(dir), "%s/.themes/" THEME_NAME, home_dir());
     write_file(dir, "index.theme", emit_index_theme, &s, NULL);
@@ -915,6 +1093,7 @@ generate(palette *p)
 
     write_qt(&s, "qt5ct");
     write_qt(&s, "qt6ct");
+    write_gtk_fonts();
     write_kde(&s);
 }
 
@@ -957,6 +1136,22 @@ ExtThemeApply(palette *p)
 	}
 	ExtThemeLive();
     }
+}
+
+/*
+ * Settings > Font: GTK and Qt applications follow the new size (the
+ * palette files stay as they are).
+ */
+void
+ExtThemeFontsChanged(void)
+{
+    if (!ExtThemeEnabled() && !ModernAppsOn())
+	return;
+    read_fonts();
+    write_qt_conf("qt5ct");
+    write_qt_conf("qt6ct");
+    write_gtk_fonts();
+    ExtThemeLive();
 }
 
 void
