@@ -2663,6 +2663,12 @@ void HandleClientMessage (ClientData *pCD, XClientMessageEvent *clientEvent)
 	ProcessNetWmState (pCD, clientEvent->data.l[0], clientEvent->data.l[1],
 	    clientEvent->data.l[2]);
     }
+    else if (clientEvent->message_type == wmGD.xa__NET_CLOSE_WINDOW)
+    {
+	/* a taskbar, pager or wmctrl -c: the same as the window menu's
+	 * Close (WM_DELETE_WINDOW, or the client is killed) */
+	F_Kill (NULL, pCD, NULL);
+    }
 } /* END OF FUNCTION HandleClientMessage */
 
 
