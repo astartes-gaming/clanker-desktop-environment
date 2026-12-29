@@ -50,6 +50,7 @@
  */
 
 #include <stdio.h>
+#include <limits.h>
 #include <math.h>
 #include "calctool.h"
 #include <Dt/Dt.h>
@@ -3753,6 +3754,9 @@ mpset(int *idecpl, int *itmax2, int *maxdr)
  *  IF WORDLENGTH .LT. 48 BITS
  */
 
+      /* Stop before w + w + 1 overflows: signed overflow is undefined
+       * and an optimizing compiler may drop the tests below. */
+      if (w > (INT_MAX - 1) / 2) goto L40 ;
       w2 = w + w ;
       wn = w2 + 1 ;
 
