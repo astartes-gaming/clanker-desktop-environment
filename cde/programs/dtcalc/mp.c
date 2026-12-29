@@ -544,7 +544,7 @@ mpasin(int *x, int *y)
 /* X = +-1 SO RETURN +-PI/2 */
 
   mppi(&y[1]) ;
-  i__1 = MP.r[i3 - 1] << 1 ;
+  i__1 = MP.r[i3 - 1] * 2 ;
   mpdivi(&y[1], &i__1, &y[1]) ;
   return ;
 
@@ -1105,6 +1105,9 @@ mpcmi(int *x, int *iz)
   for (i = 1; i <= i__1; ++i)
     {
       izs = *iz ;
+      /* Signed overflow is undefined: test before it can happen
+       * (a digit is at most MP.b - 1). */
+      if (*iz > (INT_MAX - (MP.b - 1)) / MP.b) goto L30 ;
       *iz = MP.b * *iz ;
       if (i <= MP.t) *iz += x[i + 2] ;
 
@@ -2098,7 +2101,7 @@ L90:
       ie = y[2] ;
       y[2] = 0 ;
       mpmul(&y[1], &y[1], &y[1]) ;
-      y[2] += ie << 1 ;
+      y[2] += ie * 2 ;
 
 /* CHECK FOR UNDERFLOW AND OVERFLOW */
 
@@ -2542,7 +2545,7 @@ L50:
 /* CHECK THAT NEWTON ITERATION WAS CONVERGING AS EXPECTED */
 
 L60:
-  if (MP.r[i4 - 1] == 0 || MP.r[i4] << 1 <= it0 - MP.t)
+  if (MP.r[i4 - 1] == 0 || MP.r[i4] * 2 <= it0 - MP.t)
     goto L80 ;
 
   if (v->MPerrors)
