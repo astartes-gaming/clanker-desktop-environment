@@ -296,6 +296,17 @@ char        linebuf[1024],**wordPairs,**execstr;
 
 }
 
+/*
+ * Each datatype gets its own copy of the action's command: the copies
+ * are freed and replaced on their own (GetWidgetTextString on Save or
+ * Edit), so a shared pointer was left dangling in the others.
+ */
+static char *
+OwnCopy(const char *str)
+{
+        return str ? XtNewString(str) : NULL;
+}
+
 /*****************************************************************
 **                                                              **
 ** GetFiletypeData(FILE *fp, char *pszOpenCmd)                  **
@@ -406,7 +417,7 @@ FiletypeData  **ppFiletypeData,**ppnewFiletypeData;
                           }
                      }
 
-                     ppFiletypeData[nfiletypes]->pszOpenCmd = pszOpenCmd;
+                     ppFiletypeData[nfiletypes]->pszOpenCmd = OwnCopy(pszOpenCmd);
                      previous = DATA_ATTRIBUTES;
                      manflds=0;
                 }
@@ -446,7 +457,7 @@ FiletypeData  **ppFiletypeData,**ppnewFiletypeData;
                               printf("\n Cannot allocate memory\n");
                               return NULL;
                           }
-                          ppFiletypeData[nfiletypes]->pszOpenCmd = pszOpenCmd;
+                          ppFiletypeData[nfiletypes]->pszOpenCmd = OwnCopy(pszOpenCmd);
                           previous = DATA_ATTRIBUTES;
                           manflds=0;
                      }
