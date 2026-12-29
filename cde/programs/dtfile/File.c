@@ -5747,14 +5747,16 @@ UpdateOneFileIcon(
 
    /* check if this is an instance icon */
    is_instance_icon = False;
-   if (pixmapData != NULL)
+   if (pixmapData != NULL && pixmapData->iconFileName != NULL)
    {
-     char tmp[1024];
+     /* is the icon file "directory/file_name"?  (compared in place:
+      * the directory path can be longer than any fixed buffer) */
+     size_t dlen = strlen(directory_set->name);
 
-     strcpy(tmp, directory_set->name);
-     strcat(tmp, "/");
-     strcat(tmp, file_view_data->file_data->file_name);
-     if (strcmp(pixmapData->iconFileName, tmp) == 0)
+     if (strncmp(pixmapData->iconFileName, directory_set->name, dlen) == 0 &&
+         pixmapData->iconFileName[dlen] == '/' &&
+         strcmp(pixmapData->iconFileName + dlen + 1,
+                file_view_data->file_data->file_name) == 0)
         is_instance_icon = True;
    }
 
