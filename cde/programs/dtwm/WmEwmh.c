@@ -276,6 +276,7 @@ void SetupWmEwmh (void)
 	XA__NET_SUPPORTED,
 	XA__NET_SUPPORTING_WM_CHECK,
 	XA__NET_ACTIVE_WINDOW,
+	XA__NET_CLOSE_WINDOW,
 	XA__NET_WM_NAME,
 	XA__NET_WM_ICON_NAME,
 	XA__NET_WM_VISIBLE_NAME,
@@ -288,7 +289,8 @@ void SetupWmEwmh (void)
 	XA__NET_WM_STATE_ABOVE,
 	XA__NET_WM_STATE_BELOW,
 	XA__NET_CLIENT_LIST,
-	XA__NET_CLIENT_LIST_STACKING
+	XA__NET_CLIENT_LIST_STACKING,
+	XA__NET_WM_ICON
     };
 
     static char *atom_names[] = {
@@ -296,6 +298,7 @@ void SetupWmEwmh (void)
 	_XA__NET_SUPPORTED,
 	_XA__NET_SUPPORTING_WM_CHECK,
 	_XA__NET_ACTIVE_WINDOW,
+	"_NET_CLOSE_WINDOW",
 	_XA__NET_WM_NAME,
 	_XA__NET_WM_ICON_NAME,
 	_XA__NET_WM_VISIBLE_NAME,
@@ -308,7 +311,8 @@ void SetupWmEwmh (void)
 	_XA__NET_WM_STATE_ABOVE,
 	_XA__NET_WM_STATE_BELOW,
 	"_NET_CLIENT_LIST",
-	"_NET_CLIENT_LIST_STACKING"
+	"_NET_CLIENT_LIST_STACKING",
+	"_NET_WM_ICON"
     };
 
     Atom atoms[XtNumber(atom_names)];
@@ -316,6 +320,7 @@ void SetupWmEwmh (void)
     XInternAtoms(DISPLAY, atom_names, XtNumber(atom_names), False, atoms);
 
     wmGD.xa__NET_ACTIVE_WINDOW = atoms[XA__NET_ACTIVE_WINDOW];
+    wmGD.xa__NET_CLOSE_WINDOW = atoms[XA__NET_CLOSE_WINDOW];
     wmGD.xa_UTF8_STRING = atoms[XA_UTF8_STRING];
     wmGD.xa__NET_WM_NAME = atoms[XA__NET_WM_NAME];
     wmGD.xa__NET_WM_ICON_NAME = atoms[XA__NET_WM_ICON_NAME];
@@ -332,6 +337,7 @@ void SetupWmEwmh (void)
     wmGD.xa__NET_WM_STATE_BELOW = atoms[XA__NET_WM_STATE_BELOW];
     wmGD.xa__NET_CLIENT_LIST = atoms[XA__NET_CLIENT_LIST];
     wmGD.xa__NET_CLIENT_LIST_STACKING = atoms[XA__NET_CLIENT_LIST_STACKING];
+    wmGD.xa__NET_WM_ICON = atoms[XA__NET_WM_ICON];
 
     for (scr = 0; scr < wmGD.numScreens; ++scr)
     {

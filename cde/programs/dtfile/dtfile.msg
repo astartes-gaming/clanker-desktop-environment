@@ -144,8 +144,10 @@ $ Message 2-9 are obsolete
 10 %d Item(s)
 11 %d Item(s)...
 12 %d Item(s) %d Hidden
+$quote "
 40 ", %d selected (%s)"
 41 ", %s free"
+$quote
 
 
 
@@ -990,7 +992,11 @@ and remove all File Manager objects from the workspaces.
 
 $ 
 $ "-NEW"
-40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote "
+40 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\nExiting ..."
+$quote
+$ Title of the dialog that says a File Manager session is already open
+41 Session Error
 
 
 $set 19
@@ -1202,6 +1208,10 @@ $ Messages 160-164 are the Details view column titles
 173 m
 174 Details
 175 D
+176 Back
+177 B
+178 Forward
+179 r
 
 
 

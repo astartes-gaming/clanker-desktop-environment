@@ -38,6 +38,8 @@
 
 #include <stdlib.h>
 #include <wchar.h>
+#include <ctype.h>
+#include <wctype.h>
 #include <Xm/Xm.h>
 #include "TermHeader.h"       /* for MIN/MAX */
 #include "TermPrim.h"
@@ -1762,11 +1764,14 @@ _DtTermPrimBufferInsertLine
 	     */
 	    *destPtr++ = *srcPtr++;
 	}
-	/* copy the lines above the insertion point up... */
-	destPtr = &(LINE_OF_TBUF(tb, src));
-	srcPtr = &(LINE_OF_TBUF(tb, src + length));
-	for (i = src; i < dest - length + 1; i++) {
-	    *destPtr++ = *srcPtr++;
+	/* copy the lines above the insertion point up.  This runs for
+	 * every line scrolled off the bottom and covers the whole
+	 * scroll-back, so use memmove rather than a pointer loop...
+	 */
+	if (dest - length + 1 > src) {
+	    (void) memmove(&(LINE_OF_TBUF(tb, src)),
+		    &(LINE_OF_TBUF(tb, src + length)),
+		    (dest - length + 1 - src) * sizeof(TermLine));
 	}
 	/* restore the saved lines above the insertion point... */
 	destPtr = &(LINE_OF_TBUF(tb, dest - length + 1));
@@ -1795,10 +1800,10 @@ _DtTermPrimBufferInsertLine
 	    *destPtr++ = *srcPtr++;
 	}
 	/* copy the lines below the insertion point down... */
-	destPtr = &(LINE_OF_TBUF(tb, src + length - 1));
-	srcPtr = &(LINE_OF_TBUF(tb, src - 1));
-	for (i = 0; i < src - dest; i++) {
-	    *destPtr-- = *srcPtr--;
+	if (src > dest) {
+	    (void) memmove(&(LINE_OF_TBUF(tb, dest + length)),
+		    &(LINE_OF_TBUF(tb, dest)),
+		    (src - dest) * sizeof(TermLine));
 	}
 	/* restore the saved lines below the insertion point... */
 	destPtr = &(LINE_OF_TBUF(tb, dest));
@@ -2382,4 +2387,92 @@ termBufMain()
     _DtTermPrimBufferFreeBuffer(myTB);
 }
 #endif /* TEST */
+
+
+
+/*
+ * Clanker: search support for Edit > Find... (see _DtTermPrimSelectFind).
+ * A row is compared as characters (wide characters in a multibyte
+ * locale), so a match never splits a character.
+ */
+static wchar_t
+findCharAt(TermLine line, int bpc, int i, Boolean ignoreCase)
+{
+    wchar_t c;
+
+    if (bpc == 1)
+    {
+        c = (wchar_t) ((unsigned char *) BUFFER(line))[i];
+        return ignoreCase ? (wchar_t) tolower((int) c) : c;
+    }
+    c = ((wchar_t *) BUFFER(line))[i];
+    return ignoreCase ? (wchar_t) towlower((wint_t) c) : c;
+}
+
+static int
+findCharWidth(int bpc, wchar_t c)
+{
+    int cw;
+
+    if (bpc == 1)
+        return 1;
+    cw = wcwidth(c);
+    return cw < 1 ? 1 : cw;
+}
+
+/*
+ * Look for pat in one row.  Forward: the first match starting at column
+ * >= limit.  Backward: the last match starting at column < limit.
+ * Returns True and the match's first column and the column after it.
+ */
+Boolean
+_DtTermPrimBufferFindText
+(
+    TermBuffer tb,
+    short row,
+    const wchar_t *pat,
+    int plen,
+    Boolean ignoreCase,
+    Boolean backward,
+    int limit,
+    short *matchCol,
+    short *matchEnd
+)
+{
+    TermLine line;
+    int bpc, n, i, k, col, endCol;
+    Boolean found = False;
+
+    if (!VALID_ROW(tb, row))
+        return False;
+    line = LINE_OF_TBUF(tb, row);
+    bpc = BYTES_PER_CHAR(tb);
+    n = LENGTH(line);
+    col = 0;
+    for (i = 0; i + plen <= n; i++)
+    {
+        if (backward && col >= limit)
+            break;
+        if (backward || col >= limit)
+        {
+            for (k = 0; k < plen; k++)
+                if (findCharAt(line, bpc, i + k, ignoreCase) != pat[k])
+                    break;
+            if (k == plen)
+            {
+                endCol = col;
+                for (k = 0; k < plen; k++)
+                    endCol += findCharWidth(bpc,
+                                  findCharAt(line, bpc, i + k, False));
+                *matchCol = (short) col;
+                *matchEnd = (short) endCol;
+                found = True;
+                if (!backward)
+                    return True;
+            }
+        }
+        col += findCharWidth(bpc, findCharAt(line, bpc, i, False));
+    }
+    return found;
+}
 

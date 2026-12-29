@@ -51,13 +51,17 @@ $ These are the messages for the ToolTalk error dialog
 $ "-NEW"
 1 Dtwm - Προειδοποίηση
 $ "-NEW"
+$quote "
 2 "Δεν ήταν εφικτή η σύνδεση με το ToolTalk:\n%s\n"
+$quote
 $ "-NEW"
 3 OK
 $ "-NEW"
+$quote "
 4 "Δεν βρέθηκε η προεπιλεγμένη συνεδρία ToolTalk:\n%s\n"
 $ "-NEW"
 5 "Σφάλμα στην κατασκευή ToolTalk pattern:\n%s\n"
+$quote
 
 $set 6
 $    THIS COMMENT FOR DTWM TEAM ONLY -- WmBackdrop.c --

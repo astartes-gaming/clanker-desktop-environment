@@ -387,6 +387,8 @@ $ These are the messages for the ToolTalk error dialog
 $ "-NEW"
 1 Create Action - Error
 $ "-NEW"
-2 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote "
+2 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\nExiting ..."
+$quote
 $ "-NEW"
 3 OK

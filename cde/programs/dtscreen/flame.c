@@ -49,6 +49,7 @@
 #define MAXTOTAL	10000
 #define MAXBATCH	10
 #define MAXLEV		4
+#define MAXDEPTH	1000
 
 typedef struct {
     double      f[2][3][MAXLEV];/* three non-homogeneous transforms */
@@ -98,6 +99,8 @@ initflame(perwindow *pwin)
     fs->height = xwa.height;
 
     fs->max_levels = batchcount;
+    if (fs->max_levels > MAXDEPTH)	/* recurse() goes this deep */
+	fs->max_levels = MAXDEPTH;
     fs->pwin = pwin;
 
     XSetForeground(dsp, pwin->gc, BlackPixelOfScreen(pwin->perscreen->screen));
@@ -126,7 +129,7 @@ recurse(flamestruct *fs, double x, double y, int l)
 	    fs->pts[fs->num_points].x = (int) ((fs->width / 2) * (x + 1.0));
 	    fs->pts[fs->num_points].y = (int) ((fs->height / 2) * (y + 1.0));
 	    fs->num_points++;
-	    if (fs->num_points > MAXBATCH) {	/* point buffer size */
+	    if (fs->num_points >= MAXBATCH) {	/* point buffer size */
 		XDrawPoints(dsp, fs->pwin->w, fs->pwin->gc, fs->pts,
 			    fs->num_points, CoordModeOrigin);
 		fs->num_points = 0;

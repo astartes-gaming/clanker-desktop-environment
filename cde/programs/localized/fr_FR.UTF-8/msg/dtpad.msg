@@ -220,12 +220,14 @@ $quote
 $ 
 $ "-NEW"
 $ 
+$quote "
 47 "Operation failed due to insufficient memory.\nTry increasing swap space."
 
 $ 
 $ "-NEW"
 $ 
 48 "Format operation failed."
+$quote
 
 
 $set 6        Redefine set#
@@ -371,11 +373,13 @@ Voir la page dtpad de l'aide pour plus de détails sur ces options.\n\n
 $ 
 
 $ "NEW-"
+$quote "
 11 "Exiting text editor ..."
 $ "NEW-"
 12 "Running in standalone mode ..."
 $ "NEW-"
 13 "Could not connect to ToolTalk service:\n%s\n%s\n"
+$quote
 
 $set 10        Redefine set#
 

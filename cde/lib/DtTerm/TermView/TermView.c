@@ -858,6 +858,10 @@ Initialize(Widget rw, Widget w, Arg *args, Cardinal *num_args)
 
     /* Widget terminalOptionsDialog */
     tw->termview.terminalOptionsDialog = (Widget) 0;
+    tw->termview.findDialog = (Widget) 0;
+    tw->termview.findText = (Widget) 0;
+    tw->termview.findCase = (Widget) 0;
+    tw->termview.findStatus = (Widget) 0;
 
     /* char emulationId			set via setvalues		*/
     /* unsigned char charCursorStyle	set via setvalues		*/

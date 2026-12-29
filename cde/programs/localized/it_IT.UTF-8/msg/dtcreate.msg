@@ -386,6 +386,8 @@ $ These are the messages for the ToolTalk error dialog
 $ "-NEW"
 1 Create Action - Error
 $ "-NEW"
+$quote "
 2 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 $ "-NEW"
 3 OK

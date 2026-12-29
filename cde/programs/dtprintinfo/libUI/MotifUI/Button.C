@@ -34,6 +34,7 @@
 #include <Xm/ToggleB.h>
 #include <Xm/ArrowB.h>
 #include "WorkArea.h"
+#include <stdlib.h>
 
 Button::Button(MotifUI *parent, char *name, ButtonType button_type,
 	       ButtonCallback callback, void * callback_data,
@@ -57,12 +58,12 @@ Button::Button(char *category, MotifUI *parent, char *name,
 
 Button::~Button()
 {
-   delete _iconFile;
+   free(_iconFile);	// STRDUP'd
 }
 
 void Button::IconFile(char *iconFile)
 {
-   delete _iconFile;
+   free(_iconFile);
    _iconFile = STRDUP(iconFile);
    if (_iconFile)
     {

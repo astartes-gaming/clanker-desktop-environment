@@ -86,7 +86,9 @@ $ "-NEW"
 6 OK
 $ 
 $ "-NEW"
-8 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote "
+8 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\nExiting ..."
+$quote
 
 $set 10
 $ *****************************************************************************
@@ -120,7 +122,7 @@ $ ** DO NOT LOCALIZE messages 2-48, they appear in the errorlog only
 
 50 Cannot initialize application icon storage
 52 Invalid use of the '-f' parameter
-54 Invalid use of the '-i' parameter
+54 Invalid use of the '-x' parameter
 56 Invalid use of the '-session' parameter
 58 Invalid size format
 60 Screen image capture failed

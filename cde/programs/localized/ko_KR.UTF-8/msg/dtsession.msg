@@ -205,7 +205,9 @@ keyboard grabbed.
 $ The next message is added to the error log if a required temporary   
 $ file can not be created by the session manager.   
 $ The insert is the name of the temporary file.   
+$quote "
 11 "Unable to create the temporary file: %s. Make sure write permissions exist for this file. Exiting from Session Manager."
+$quote
 
 $set 6
 $    THIS COMMENT FOR DTSESSION TEAM ONLY -- SmMsgSrv.c --

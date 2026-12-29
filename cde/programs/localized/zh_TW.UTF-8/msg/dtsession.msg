@@ -198,7 +198,9 @@ keyboard grabbed.
 $ The next message is added to the error log if a required temporary     
 $ file can not be created by the session manager.     
 $ The insert is the name of the temporary file.     
+$quote "
 11 "無法建立暫存檔: %s. 請確定對此檔案有寫入權。自階段作業管理者結束。"
+$quote
 
 $set 6
 $    THIS COMMENT FOR DTSESSION TEAM ONLY -- SmMsgSrv.c --

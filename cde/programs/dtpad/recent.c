@@ -5,6 +5,8 @@
  * kept one per line in ~/.dt/dtpad-recent, shared by every dtpad of the
  * user.  The file is replaced atomically (written to a temporary file in
  * the same folder, then renamed) and is readable only by its owner.
+ * Each name appears once: reading skips repeats and adding moves the name
+ * to the top, so the file is rewritten without them on the next open.
  * Names with a newline and files in temporary folders are not recorded.
  */
 
@@ -35,14 +37,19 @@ RecentPath(void)
     return path;
 }
 
-/* Read the list into names[] (each XtMalloc'd); returns the count. */
+/*
+ * Read the list into names[] (each XtMalloc'd); returns the count.
+ * A name already read is skipped, so a file with repeated lines (written
+ * by an older dtpad, or by hand) still gives max different names, newest
+ * first.
+ */
 int
 RecentRead(char **names, int max)
 {
     char *path = RecentPath();
     char line[RECENT_LINE];
     FILE *fp;
-    int n = 0;
+    int n = 0, i;
 
     if (!path || (fp = fopen(path, "r")) == NULL)
         return 0;
@@ -59,6 +66,11 @@ RecentRead(char **names, int max)
             continue;
         }
         if (line[0] != '/')
+            continue;
+        for (i = 0; i < n; i++)
+            if (strcmp(names[i], line) == 0)
+                break;
+        if (i < n)			/* already listed: keep the newer */
             continue;
         names[n++] = XtNewString(line);
     }

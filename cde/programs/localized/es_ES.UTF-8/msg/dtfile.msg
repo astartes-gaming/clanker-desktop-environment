@@ -1285,7 +1285,9 @@ y quitar todos los objetos del Administrador de archivos de las áreas de trabaj
 
 $ 
 $ "-NEW"
+$quote "
 40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 
 $set 19        Redefine set#

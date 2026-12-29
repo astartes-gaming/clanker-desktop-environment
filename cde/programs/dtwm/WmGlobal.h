@@ -1644,6 +1644,8 @@ struct _ClientData
     int		matteWidth;			/* resource */
     WHSize	maximumClientSize;		/* resource */
     String	smClientID;			/* SM_CLIENT_ID */
+    String	smClientKey;			/* its entry in dtwm.db: SM_CLIENT_ID
+						 * plus WM_WINDOW_ROLE (XtMalloc) */
     String	systemMenu;			/* resource */
     MenuItem    *mwmMenuItems;			/* custom menu items or NULL */
     MenuSpec	*systemMenuSpec;
@@ -1827,6 +1829,7 @@ typedef struct _ClientData *PtrClientData;
 #define ICON_HINTS_POSITION		(1L << 0)
 #define ICON_HINTS_TITLE		(1L << 1)
 #define ICON_HINTS_PIXMAP		(1L << 2)
+#define ICON_NET_WM_ICON		(1L << 3)  /* iconPixmap is from _NET_WM_ICON */
 
 /* client protocol flags and sizes: */
 #define PROTOCOL_WM_SAVE_YOURSELF	(1L << 0)
@@ -2007,6 +2010,7 @@ typedef struct _WmGlobalData
     Atom	xa_WMSAVE_HINT;
 
     Atom	xa__NET_ACTIVE_WINDOW;
+    Atom	xa__NET_CLOSE_WINDOW;
     Atom	xa__NET_CLIENT_LIST;
     Atom	xa__NET_CLIENT_LIST_STACKING;
     Atom	xa_UTF8_STRING;
@@ -2021,6 +2025,7 @@ typedef struct _WmGlobalData
     Atom	xa__NET_WM_STATE_FULLSCREEN;
     Atom	xa__NET_WM_STATE_ABOVE;
     Atom	xa__NET_WM_STATE_BELOW;
+    Atom	xa__NET_WM_ICON;
 
     /* atoms used for workspace management: */
 
@@ -2091,6 +2096,9 @@ typedef struct _WmGlobalData
     Boolean     raiseKeyFocus;                  /* resource */
     Boolean     multiScreen;                  	/* resource */
     Boolean     panelOnly;	/* -panelonly: another window manager runs */
+    String	systemTrayMode;			/* resource: panel or tiles */
+    String	systemTrayTilePosition;		/* resource: tile corner */
+    int		systemTrayTileSize;		/* resource: tile pixels */
     String	screenList;			/* resource */
     int		showFeedback;			/* resource */
     Boolean	refreshByClearing;		/* resource */

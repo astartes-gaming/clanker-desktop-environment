@@ -135,6 +135,8 @@ initimage(perwindow *pwin)
 	ip->xb = (ip->width - xlogo_width * ip->ncols) / 2;
 	ip->yb = (ip->height - xlogo_height * ip->nrows) / 2;
 	ip->iconcount = batchcount;
+	if (ip->iconcount > MAXICONS)	/* icons[] holds MAXICONS */
+	    ip->iconcount = MAXICONS;
     }
     XSetForeground(dsp, pwin->gc, BlackPixelOfScreen(pwin->perscreen->screen));
     XFillRectangle(dsp, pwin->w, pwin->gc, 0, 0, ip->width, ip->height);

@@ -200,12 +200,14 @@ $
 $ 
 $ "-NEW"
 $ 
+$quote "
 47 "Operation failed due to insufficient memory.\nTry increasing swap space."
 
 $ 
 $ "-NEW"
 $ 
 48 "Format operation failed."
+$quote
 
 $set 6
 $ ************************************************************************
@@ -332,11 +334,13 @@ $
 $ 
 
 $ "NEW-"
+$quote "
 11 "Exiting text editor ..."
 $ "NEW-"
 12 "Running in standalone mode ..."
 $ "NEW-"
 13 "Could not connect to ToolTalk service:\n%s\n%s\n"
+$quote
 
 $set 10
 $ ************************************************************************

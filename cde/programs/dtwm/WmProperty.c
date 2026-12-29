@@ -153,10 +153,11 @@ GetNormalHints(
 	sizeHints.max_aspect.y = (int)property->maxAspectY;
 
 
-	if (nitems == (PROP_SIZE_HINTS_ELEMENTS - 3))
+	if (nitems < PROP_SIZE_HINTS_ELEMENTS)
 	{
 	    /*
-	     *  This is ICCC_R2.
+	     *  This is ICCC_R2 (or a short property: the base size and
+	     *  gravity fields are missing, so don't read past the data).
 	     */
 
 	    sizeHints.icccVersion = ICCC_R2;
@@ -836,8 +837,10 @@ void ProcessWmColormapWindows (ClientData *pCD)
 	 * WM_COLORMAP_WINDOWS exists and is a valid type.
 	 */
 
-        if (!(pWindows = (Window *)XtMalloc ((nitems * sizeof (Window)) + 1)) ||
-            !(pColormaps = (Colormap *)XtMalloc ((nitems*sizeof(Colormap)) + 1)))
+        /* One extra element (not byte): the client window is added in
+         * front when the property doesn't list it. */
+        if (!(pWindows = (Window *)XtMalloc ((nitems + 1) * sizeof (Window))) ||
+            !(pColormaps = (Colormap *)XtMalloc ((nitems + 1) * sizeof (Colormap))))
         {
 	    /* unable to allocate space */
 	    Warning (((char *)GETMESSAGE(54, 3, "Insufficient memory for window management data")));
@@ -846,8 +849,6 @@ void ProcessWmColormapWindows (ClientData *pCD)
 		XtFree ((char *)pWindows);
 	    }
         }
-	/* Is the above OSF code a bug -- allocates one extra byte, rather */
-	/* than one extra element, for the top window if needed? */
 	else if ( ! (pCmapFlags = (int *)XtCalloc(nitems+1,sizeof(int)))) {
 			/* unable to allocate space */
 			Warning (((char *)GETMESSAGE(54, 4, "Insufficient memory for window manager flags")));
@@ -1068,11 +1069,14 @@ GetMwmMenuItems(
     else
     /* parse the property string */
     {
-	char **textList;
-	int nItems;
+	char **textList = NULL;
+	int nItems = 0;
 
-	if (XmbTextPropertyToTextList(DISPLAY, &textProperty,
-				      &textList, &nItems) != Success)
+	/* An empty property converts to no strings at all (nItems 0,
+	 * textList NULL): treat it like a missing one. */
+	if ((XmbTextPropertyToTextList(DISPLAY, &textProperty,
+				       &textList, &nItems) != Success) ||
+	    (nItems < 1) || (textList == NULL) || (textList[0] == NULL))
 	{
 	    menuItems = NULL;
 	}
@@ -1080,6 +1084,9 @@ GetMwmMenuItems(
 	{
 	    menuItems = ParseMwmMenuStr (PSD_FOR_CLIENT(pCD), 
 					 (unsigned char *)textList[0]);
+	}
+	if (textList)
+	{
 	    XFreeStringList(textList);
 	}
 

@@ -154,3 +154,61 @@ not tested.
 | Flatpak programs see the CDE theme | ✅ (read-only override) |
 
 ![Geany following the Golden palette without restarting](../images/live-theming.png)
+
+## Wayland and Xwayland
+
+CDE is an X11 desktop. On Wayland it runs in a rootful Xwayland, a
+whole X screen in one window: the "CLDE (Xwayland)" session
+(`dtwayland`) starts cage, labwc or sway with Xwayland filling the
+screen. Started from inside a Wayland desktop, it opens Xwayland there
+as a window instead.
+
+Tested on Debian 13 with Xwayland 24.1 in a headless sway 1.10,
+without a GPU (software rendering):
+
+| Check | Result |
+|---|---|
+| Session in a rootful Xwayland: dtsession, dtwm, Front Panel, File Manager, Help Viewer | ✅ same as on Xorg |
+| `dtwayland` with sway, when neither cage nor labwc is installed | ✅ Xwayland fills the output; sway ends with the session |
+| Older Xwayland (22.1: no `-decorate`, no `-nokeymap`) | ✅ those options are left out. Before, `dtwayland` stopped with "Xwayland exited" |
+| Xwayland older than 22.1 | ❌ can't show an X screen in a window; `dtwayland` says so |
+| Lock screen, then the Xwayland window (the X screen) is resized | ✅ the cover follows the new size (#225). Before, the desktop showed around it |
+| Keyboard layout from Settings > Input | ✅ passed to the compositor (`XKB_DEFAULT_*`), and Xwayland keeps it (`-nokeymap`, Xwayland 23.1 or newer) |
+| Copy and paste between CDE programs | ✅ |
+| RandR | ⚠️ one output, `XWAYLAND0`, with made-up modes up to 5120x2880. Window size and monitors are up to the compositor |
+| XTEST, XINERAMA, MIT-SHM, RENDER, MIT-SCREEN-SAVER, XKEYBOARD | ✅ present |
+| DPMS | ⚠️ not in Xwayland; the compositor powers the monitors down |
+
+Limitations of a rootful Xwayland, which CDE can't change:
+
+- **Copy and paste with Wayland programs outside the CDE window does
+  not work.** The compositor connects the two clipboards only for
+  rootless Xwayland. Inside a cage, labwc or sway session started by
+  `dtwayland`, everything runs in CDE, so this doesn't come up.
+- **Locking protects only the X screen.** In a window on another
+  Wayland desktop, the rest of that desktop stays usable. Lock it with
+  that desktop's own locker.
+- **Idle time is counted only inside the X screen.** In a window, work
+  in Wayland programs outside it counts as idle, so CDE's screen saver
+  can start while you are busy elsewhere.
+- **HiDPI:** the compositor scales the X screen, so it is the right
+  size but less sharp. `Xwayland -hidpi` gives sharp but small text,
+  and `dtscale` can't tell the monitor's real size there.
+- **Shortcuts of the outer desktop come first** when CDE is in a
+  window. In cage and in `dtwayland`'s sway there are none.
+
+### CDE programs on another Wayland desktop
+
+On GNOME, KDE Plasma or Sway, CDE programs run through that desktop's
+own rootless Xwayland and its window manager. Tested with `dtcalc`,
+`dtpad` and `dtterm` on a rootless Xwayland: they start and map their
+windows. Without the CDE session:
+
+- CDE's fonts (`-dt-interface ...`) aren't on that Xwayland's font
+  path, so programs print "Cannot convert string" warnings and use
+  `fixed`. To use them, run `xset +fp /usr/dt/etc/cde/fontaliases`
+  (or the `fontaliases` folder under your CDE prefix). Do it again
+  whenever the desktop restarts Xwayland.
+- There are no CDE palettes or ToolTalk, so programs run in their plain
+  Motif colors, standalone.
+- The RandR output can report a size of 0 mm, so `dtscale -auto` gives 1.

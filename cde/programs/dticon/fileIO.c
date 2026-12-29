@@ -1045,7 +1045,6 @@ SetFileIODialogInfo( void )
     }
      ln=0;
      /* set the Highlighted string */
-     newName[strlen(newName)+1] ='\0';
      tmp1 = strchr(newName, '.');
      if (tmp1 && tmp1[0]!='\0') ln = (int)strlen(tmp1);
      endSelect = strlen(newName)- ln;

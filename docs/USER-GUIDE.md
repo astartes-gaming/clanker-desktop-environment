@@ -52,7 +52,9 @@ see the [README](../README.md).
   on its own from opening the menu.
 - **Application Manager**: type in its **Search** box at the bottom to
   show only the applications (and the groups holding them) whose
-  names contain the text.
+  names contain the text. Applications dropped on its top level go into
+  **My_Applications** (the group with a person in front of a window,
+  kept in `~/.dt/appmanager/My_Applications`).
 - **Adding an application to a drawer**: click **Install Icon** at the
   top of an open drawer and choose the application (Enter or a
   double-click), or drag one from the application menu or the
@@ -96,12 +98,18 @@ see the [README](../README.md).
 - **Web addresses in the Terminal**: hold Ctrl and click an address
   (`https://`, `http://`, `ftp://`, `file://`, `mailto:` or `www.`) to
   open it in your browser (through `xdg-open`).
+- **Find in the Terminal**: *Edit > Find...* (Ctrl+Shift+F) searches the
+  scrollback and the screen. *Find Previous* (or Return) looks upwards,
+  *Find Next* downwards; the match is scrolled into view and selected.
+  How far back it can look is set by the saved lines (`dtterm -sl 5000`).
 - **File Manager keys**: Ctrl+L puts the cursor in the path bar with the
   path selected (type a folder and press Return; File > Go To... still
   opens the Go To dialog), Ctrl+A selects all files (click a file first,
   so the file area has the focus), Backspace or Alt+Up goes to the
   parent folder, Home and End go to the first and last item, and typing
-  a name's first letters jumps to it. Ctrl+1, Ctrl+2 and Ctrl+3 (also
+  a name's first letters jumps to it. Alt+Left and Alt+Right (also
+  File > Back and Forward, and the mouse's side buttons) go back and
+  forward through the folders that window has shown. Ctrl+1, Ctrl+2 and Ctrl+3 (also
   View > Icons, Small Icons, Details) switch how the folder is shown.
   The status line shows the selection's size and the free disk space.
 - **Warnings**: a notification tells you when your home folder's disk
@@ -111,6 +119,8 @@ see the [README](../README.md).
 - **Open Recent**: the Text Editor's File menu lists the last ten files
   you opened (kept in `~/.dt/dtpad-recent`, readable only by you; files
   in temporary folders are left out).
+- **Save As**: the Text Editor proposes the current file's name and
+  folder, so you only change what differs (UNTITLED for a new file).
 - **Auto Indent**: in the Text Editor, Return starts the new line at
   the indent of the one above. Turn it off in the Options menu (for
   prose, or when pasting); `Dtpad*autoIndent: False` makes off the
@@ -196,7 +206,7 @@ Xephyr (`sudo apt install xserver-xephyr` on Debian and Ubuntu,
 | Clock, calendar, Home Folder, Text Editor, Mail | Start those applications. Click the small arrow above a button to open its drawer; it closes when you start something from it, click the arrow again, or click the desktop. |
 | Lock (padlock) | Locks the screen. |
 | Search (below the lock) | Search applications, settings, windows, files and the web; calculate; run a command (see [Search](#search)). Accessibility is in the Settings drawer. |
-| Workspace buttons | Switch workspaces. Double-click a name to rename it. |
+| Workspace buttons | Switch workspaces. Double-click a name to rename it (Ctrl+A selects the whole name, Escape cancels). |
 | Light above Exit | Blinks while an application starts. Click it to open the **Task Manager**. |
 | Exit | Logs out. |
 | Printer, Settings, Applications, Help, Trash | Start those. |
@@ -238,6 +248,16 @@ monitor, or qps. Without one, it shows `htop` or `top` in a terminal.
 **System tray**: works with any application that uses the standard X11
 tray (XEMBED). If another tray program is already running, it keeps the
 icons. `DT_NO_SYSTRAY=1` turns the tray off.
+To have the tray icons outside the Front Panel, each in a tile of its
+own on the desktop as in GNUstep and Window Maker, put
+`Dtwm*systemTrayMode: tiles` in `~/.Xdefaults` and restart the
+Workspace Manager (Workspace menu → Restart Workspace Manager); `panel`
+puts them back. The tiles stand in a column at the top right corner
+(`Dtwm*systemTrayTilePosition: topLeft`, `bottomLeft` or `bottomRight`
+for another corner; `Dtwm*systemTrayTileSize: 48` for bigger tiles),
+show on every workspace and stay above windows. Drag a tile by its
+edge, or anywhere with Alt held, to move it: each application's tile
+goes back there next time (kept in `~/.dt/dtwm-traytiles`).
 
 **Mouse wheel**: scrolls whatever is under the pointer in CDE
 applications: Help windows, File Manager, and dialogs and panels with a
@@ -324,11 +344,18 @@ settings are in `~/.dt/search`.
 - **Window positions**: an application's window opens where you last
   closed it (unless it chooses its own place, or another of its windows
   is open). Kept in `~/.dt/dtwm-positions`; `Dtwm*rememberPositions:
-  False` in `~/.Xdefaults` turns it off.
+  False` in `~/.Xdefaults` turns it off. At logout the session also
+  keeps each window's place, size and minimized state, also for KDE and
+  Xfce programs that restart with the session (Konsole, Kate, Thunar...).
 - **Switching windows**: hold **Alt** and press **Tab** to see the open
   windows; each Tab moves down (Shift+Tab up), releasing Alt switches,
   Escape cancels. A quick Alt+Tab goes back to the previous window.
   (With xfwm4, xfwm4's own switcher does this.)
+- **Minimized windows** become icons that show the application's own
+  picture, also for GTK and Qt applications (Kate, Dolphin, Thunar,
+  Mousepad...). To use another picture, put e.g.
+  `Dtwm*kate*useClientIcon: False` and `Dtwm*kate*iconImage:
+  /path/to/icon.pm` in `~/.Xdefaults`.
 - **Window menu**: the button at the left of each title bar (or
   **Alt+Space**): maximize, minimize, move, resize, always on top, move
   to another workspace, close.
@@ -456,9 +483,13 @@ AccessX features) and are applied again at every login.
     CDE sessions run and put back when you log out or untick the box.
     Without qt5ct/qt6ct, Qt applications get Qt's GTK platform theme,
     which takes only some of the colors. A `QT_QPA_PLATFORMTHEME` of
-    your own in `~/.dtprofile` wins. A "CDE" color scheme is also
-    written for KDE, so Plasma's Colors settings can use the palette
-    too if you want it there.
+    your own in `~/.dtprofile` wins. KDE applications also get the
+    palette, and Qt's Fusion style, from a `kdeglobals` CDE keeps in
+    `~/.dt/theming/xdg` and reads before yours during CDE sessions only,
+    so your Plasma colors or Kvantum style (Breeze Dark, say) no longer
+    show through there; your own `~/.config/kdeglobals` is not changed.
+    A "CDE" color scheme is also written for KDE, so Plasma's Colors
+    settings can use the palette too if you want it there.
   - **GNOME (libadwaita) applications** (Calculator, Text Editor,
     Settings panels…) ignore GTK themes, so CDE puts the palette and
     Motif-style buttons in your GTK 4 style sheet
@@ -497,6 +528,9 @@ AccessX features) and are applied again at every login.
 - GTK applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.
+  A `GTK_THEME` set for all desktops (for example in
+  `/etc/environment`) no longer hides the palette: CDE sessions empty
+  it while `xsettingsd` runs.
 - **CDE's icons everywhere**: Settings > Session > **Icons** switches GTK
   applications (and Qt ones that follow GTK, see above) and the
   application menu to CDE's own icons: folders, the home folder,
@@ -542,6 +576,9 @@ made from the palette.
 - **Copy and paste in dtterm:** select text and press **Ctrl+Shift+C**;
   **Ctrl+Shift+V** pastes (the same clipboard as other programs).
   Ctrl+C still interrupts the running program.
+- **Scroll-back in dtterm:** 2000 lines (classic CDE kept only 96).
+  Change it with `Dtterm*saveLines: 5000` in `~/.Xdefaults` or
+  `dtterm -sl 5000` (`10s` means ten screens; at most 32767 lines).
 - Old actions that use dtterm-only options (`-C`, `-xrm`, `-sb` …)
   still open dtterm. If kitty or Ghostty cannot start (no OpenGL, as
   on very old graphics), dtterm opens instead.
@@ -573,6 +610,8 @@ CDE's own Calculator has three modes: **Scientific**, **Financial**
 **Developer** (hexadecimal, octal and binary; And, Or, Xor, Not and bit
 shifts). Switch with the Mode list above the keys, or right-click the
 keys and choose the mode. `dtcalc -mode developer` starts in it.
+In Scientific mode the `^` key (also a dead `^` key) is y^x, so
+`2^10=` gives 1024; in Developer mode `^` is Xor.
 Two more modes open in a window of their own, from the same Mode list
 or right-click menu:
 
@@ -581,6 +620,12 @@ or right-click menu:
   value and choose the From and To units; **Swap** reverses them.
 - **Everyday**: percent of a number, percent change, a discount, a tip
   split between people, and adding or removing tax.
+
+**Options > History...** (also in the right-click menu) lists the last
+50 results of the session, newest first, as `12 + 30 = 42`. Select one
+and press **Copy** to put the result on the clipboard, or **Use** (or
+double-click it) to put it back in the display. The history is not
+saved when the Calculator closes.
 
 The Xfce applications use your CDE palette and follow palette changes
 live; Konsole gets the CDE color scheme. When the chosen application is
@@ -646,6 +691,10 @@ The Print Manager (the printer on the Front Panel) and the desktop's
   `cupsenable` and `cupsdisable`, or the old `accept`/`enable` names on
   older systems. CUPS may ask for an administrator password or require
   the `lpadmin` group.
+- **Add Printer...** in the Print Manager's *Printers* menu opens
+  `system-config-printer` if it is installed, otherwise the CUPS web
+  page (`http://localhost:631/admin`) in your browser; if neither is
+  available it explains how to add a printer.
 
 On systems without CUPS 2.2 only printers you set up are listed.
 
@@ -711,6 +760,11 @@ Deleting one of these returns that part of the desktop to its defaults
 ## Troubleshooting
 
 - **Something doesn't start or look right**: read `~/.dt/errorlog`.
+- **"The desktop messaging service (ToolTalk) is not running"**: the
+  programs can't talk to each other (the Text Editor then runs on its
+  own; the Icon Editor and File Manager quit). `~/.dt/errorlog` has the
+  full ToolTalk error and, from the Session Manager, the likely cause:
+  usually `rpcbind` is not running or `ttsession` is not installed.
 - **The Front Panel is broken after changes**: delete
   `~/.dt/types/clanker-panel.fp` and `.dt`, then log in again (or use
   Workspace menu > Restart Workspace Manager).
@@ -732,6 +786,14 @@ Deleting one of these returns that part of the desktop to its defaults
   `--password-store=kwallet6` (or `gnome-libsecret`): copy its entry
   from `/usr/share/applications` to `~/.local/share/applications` and
   add the option after the program on its `Exec=` lines.
+- **"The desktop messaging system could not be started" at login**:
+  ToolTalk (`ttsession`) could not start. The message now says what
+  it found wrong, also written to `~/.dt/errorlog`: rpcbind not
+  installed or not running (install the `rpcbind` package; as root
+  `service rpcbind start` or `systemctl enable --now rpcbind`), the
+  loopback network down, this computer's name missing from
+  `/etc/hosts` (add a line like `127.0.1.1  yourhostname`),
+  `ttsession` not in `PATH`, or the home folder not writable.
 - **Calendar says "rpc.cmsd is not responding"**: the calendar server
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:

@@ -90,6 +90,17 @@ extern char * _DtTermPrimGetMessage( char *filename, int set, int n, char *s );
 #include <X11/CoreP.h>
 #include <Xm/ManagerP.h>
 #include <signal.h>
+#include <limits.h>
+
+/* Scroll-back kept by default (DtNsaveLines).  CDE shipped "4s", only
+ * 96 lines in a 24-row window; 2000 lines costs a couple of MB.
+ */
+#define DEFAULT_SAVE_LINES	"2000"
+
+/* Row counts are kept in shorts: never let a huge saveLines value or a
+ * tiny window overflow them.
+ */
+#define MAX_BUFFER_ROWS		SHRT_MAX
 #include <ctype.h>
 #include <Dt/MsgCatP.h>
 #include <wchar.h>
@@ -253,7 +264,7 @@ static XtResource resources[] =
     {
 	DtNsaveLines, DtCSaveLines, XmRString, sizeof(char *),
 	XtOffsetOf(struct _DtTermPrimitiveRec, term.saveLines),
-	XmRImmediate, (XtPointer) "4s"
+	XmRImmediate, (XtPointer) DEFAULT_SAVE_LINES
     },
     {
 	DtNrows, DtCRows, XmRShort, sizeof(short),
@@ -1499,6 +1510,7 @@ InitOrResizeTermBuffer(Widget w)
     DtTermPrimitiveClassPart	 *termClassPart = &(((DtTermPrimitiveClassRec *)
 	    (tw->core.widget_class))->term_primitive_class);
     long		          lines;
+    long		          total;
     char       			 *c;
     short			  newColumns;
     short			  newRows;
@@ -1536,7 +1548,11 @@ InitOrResizeTermBuffer(Widget w)
 	if (tpd->useHistoryBuffer) {
 	    if ((100 * (tpd->bufferRows + tpd->historyBufferRows) /
 		    newRows) < ((75 * tpd->bufferRowRatio) / 100)) {
-		newBufferRows = (tpd->bufferRowRatio * newRows) / 100;
+		total = ((long) tpd->bufferRowRatio * newRows) / 100;
+		if (total > MAX_BUFFER_ROWS) {
+		    total = MAX_BUFFER_ROWS;
+		}
+		newBufferRows = (short) total;
 		newHistoryBufferRows = newBufferRows - newRows;
 		newBufferRows = newRows;
 	    } else {
@@ -1546,7 +1562,11 @@ InitOrResizeTermBuffer(Widget w)
 	} else {
 	    if ((100 * tpd->bufferRows / newRows) <
 		    ((75 * tpd->bufferRowRatio) / 100)) {
-		newBufferRows = (tpd->bufferRowRatio * newRows) / 100;
+		total = ((long) tpd->bufferRowRatio * newRows) / 100;
+		if (total > MAX_BUFFER_ROWS) {
+		    total = MAX_BUFFER_ROWS;
+		}
+		newBufferRows = (short) total;
 	    }
 	}
 
@@ -1763,18 +1783,31 @@ InitOrResizeTermBuffer(Widget w)
 	 */
 	if (tw->term.saveLines && *tw->term.saveLines) {
 	    lines = strtol(tw->term.saveLines, &c, 0);
+	    if (lines < 0) {
+		lines = 0;
+	    } else if (lines > MAX_BUFFER_ROWS) {
+		lines = MAX_BUFFER_ROWS;
+	    }
 	    if (c && (*c == 's')) {
 		/* in terms of screens... */
-		tpd->bufferRows = (lines + 1) * tw->term.rows;
+		total = (lines + 1) * (long) tw->term.rows;
 	    } else {
-		tpd->bufferRows = (lines + tw->term.rows);
+		total = lines + (long) tw->term.rows;
 	    }
 	} else {
-	    tpd->bufferRows = 2 * tw->term.rows;
+	    total = 2 * (long) tw->term.rows;
 	}
+	if (total > MAX_BUFFER_ROWS) {
+	    total = MAX_BUFFER_ROWS;
+	}
+	if (total < tw->term.rows) {
+	    total = tw->term.rows;
+	}
+	tpd->bufferRows = (short) total;
 
 	/* calculate the buffer ratio from bufferRows and rows... */
-	tpd->bufferRowRatio = (100 * tpd->bufferRows) / tw->term.rows;
+	total = (100L * tpd->bufferRows) / tw->term.rows;
+	tpd->bufferRowRatio = (short) ((total > SHRT_MAX) ? SHRT_MAX : total);
 	    
 	if (tpd->useHistoryBuffer) {
 	    /* split up the buffer between the active and history buffers...

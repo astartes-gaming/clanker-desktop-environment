@@ -690,9 +690,11 @@ $ Messages 9, 14, 16, 28, and 30-36 are file manipulation error messages
 옮기기가 실패했습니다. 내부 오류는\n\
 다음과 같습니다:"
 
+$quote "
 55 "시스템 관리자에게 문의하십시오."
 
 56 "(알 수 없음): "
+$quote
 
 58 Process Create Error
 59 Cannot create a child process to delete the dropped files.
@@ -1160,7 +1162,9 @@ $ do not localize "fsDialog"
 %s/%s\n\n\
 이는 이 오브젝트가 시스템에서 없어졌기 때문입니다."
 
+$quote "
 36 "사용권한 바꾸기 경고"
+$quote
 
 37 "더이상 이 폴더의 열람이 허용되지 않을 방식으로\n\
 현재 폴더에 대한 사용권한을 바꾸려 하고\n\

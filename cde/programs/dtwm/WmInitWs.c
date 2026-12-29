@@ -40,6 +40,7 @@
 
 #include "WmGlobal.h"
 #include "WmPanelOnly.h"
+#include "WmSysTray.h"
 #include "WmResNames.h"
 #include "WmHelp.h"
 #include "WmICCC.h"
@@ -1141,6 +1142,9 @@ XFlush (DISPLAY);
 		}
 		
 		RestoreHelpDialogs(pSD);
+
+		/* Clanker: Dtwm*systemTrayMode: tiles */
+		SysTrayStartTiles (pSD);
             }
         }
         firstTime = 0;

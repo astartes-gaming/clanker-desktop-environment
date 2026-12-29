@@ -94,6 +94,9 @@
 /*+++++++++++++++++++++++++++++++++++++++*/
 #include "MainWin.h"
 
+/* the icon of a page whose own icon is not installed */
+#define FALLBACK_ICON "Dtstyle.m"
+
 /*+++++++++++++++++++++++++++++++++++++++*/
 /* Local #defines                        */
 /*+++++++++++++++++++++++++++++++++++++++*/
@@ -442,6 +445,42 @@ build_mainWindow(
         for (k = 0; k < nkids; k++)
             if (XtIsManaged(kids[k]))
                 shown++;
+        /* The icons are not all one height (37, 32 or 48 pixels) and
+         * each cell centers its icon and label together, so the labels
+         * of a row sat at different heights.  Pad the gap under each
+         * shorter icon so every label lines up with its neighbours. */
+        {
+            Dimension tallest = 0, ph, sp;
+            Pixmap    pm;
+            Window    root;
+            int       gx, gy;
+            unsigned int gw, gh, gb, gd;
+
+            for (k = 0; k < nkids; k++)
+            {
+                pm = None;
+                XtVaGetValues(kids[k], XmNpixmap, &pm, NULL);
+                if (pm != None && pm != XmUNSPECIFIED_PIXMAP &&
+                    XGetGeometry(XtDisplay(kids[k]), pm, &root, &gx, &gy,
+                                 &gw, &gh, &gb, &gd) && gh > tallest)
+                    tallest = (Dimension) gh;
+            }
+            for (k = 0; k < nkids; k++)
+            {
+                pm = None;
+                sp = 0;
+                XtVaGetValues(kids[k], XmNpixmap, &pm, XmNspacing, &sp,
+                              NULL);
+                if (pm == None || pm == XmUNSPECIFIED_PIXMAP ||
+                    !XGetGeometry(XtDisplay(kids[k]), pm, &root, &gx, &gy,
+                                  &gw, &gh, &gb, &gd))
+                    continue;
+                ph = (Dimension) gh;
+                if (ph < tallest)
+                    XtVaSetValues(kids[k], XmNspacing,
+                                  (Dimension) (sp + tallest - ph), NULL);
+            }
+        }
         rows = (short) ((shown + 8) / 9);
         if (rows > 1)
             XtVaSetValues(mainRC, XmNorientation, XmHORIZONTAL,
@@ -687,7 +726,13 @@ ProcessComponentList(
 	      string = strtok(resString+s, " ");
           continue;
       }
-      XtSetArg(args[n], XmNimageName, dtIcon); n++;  
+      /* A page newer than the installed icon set (for example an
+       * updated dtstyle over an older /usr/dt) would show a bare
+       * label: give it the general Settings icon instead. */
+      if (dtIcon == NULL)
+          dtIcon = _DtGetIconFileName(style.screen, FALLBACK_ICON,
+                                      NULL, NULL, 0);
+      XtSetArg(args[n], XmNimageName, dtIcon); n++;
       XtSetArg(args[n], XmNstring, cmp_string); n++;
       componentWidget = _DtCreateControl(mainRC, string, args, n); 
       XtManageChild (componentWidget);

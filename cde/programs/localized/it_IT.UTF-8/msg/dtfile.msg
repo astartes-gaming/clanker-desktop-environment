@@ -1181,7 +1181,9 @@ and remove all File Manager objects from the workspaces.
 
 $ 
 $ "-NEW"
+$quote "
 40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 
 $set 19

@@ -246,7 +246,9 @@ $ Window title for overwrite dialogs
 92 停止連結
 93 停止移動
 
+$quote "
 94 "錯誤"
+$quote
 
 95 "取消移動 - 不再移動檔案夾。\n\n\
 因為檔案夾內的物件無法刪除\n\
@@ -528,6 +530,7 @@ $ Window title for overwrite dialogs
 更改寫入權或手動更名\n\
 要更改的檔案。"
 
+$quote "
 127 "已移動 1 個物件。"
 
 128 "已移動 %d 個物件。"
@@ -549,6 +552,7 @@ $ Window title for overwrite dialogs
 136 "無法將物件 %s 複製到它本身。  "
 
 137 "無法將物件 %s 連結到它本身。  "
+$quote
 
 138 "下列物件更名失敗\n\n\
 %s\n\n\
@@ -643,6 +647,7 @@ $   when the user has specified a title for dtfile windows
 
 41 正確的資料類別圖像已顯示.
 
+$quote "
 42 "移動物件"
 
 43 "檔案管理者 - 移動物件"
@@ -656,6 +661,7 @@ $   when the user has specified a title for dtfile windows
 47 "檔案管理者 - 連結物件"
 
 48 "新物件名稱:"
+$quote
 
 
 $set 11
@@ -759,9 +765,11 @@ $
 移動檔案或檔案夾失敗。\n\
 內部錯誤是:"
 
+$quote "
 55 "請參考系統管理者"
 
 56 "(未知的):"
+$quote
 
 58 Process Create Error
 59 Cannot create a child process to delete the dropped files.
@@ -823,7 +831,9 @@ $ Message 25 is a label for the Modify Filter List dialog
 
 30 選取要隱藏的資料類別:
 
+$quote "
 31 "選取資料纇型是:"
+$quote
 
 
 $set 14
@@ -1030,7 +1040,9 @@ $ 或連結檔案或檔案夾。
 請將該物件自檔案垃圾檔中移出，並將其放入"檔案管理者"。\n\
 您可以在那兒複製或連結該物件。
 
+$quote "
 38 "指定檔案夾不合法, %s"
+$quote
 
 $set 19
 
@@ -1229,7 +1241,9 @@ $ do not localize "fsDialog"
 關閉，因為該物件已自系統\n\
 刪除。"
 
+$quote "
 36 "更改許可權警告"
+$quote
 
 37 "更改現行檔案夾的許可權，\n\
 不再允許察看檔案夾。\n\
@@ -1493,7 +1507,9 @@ $ message 99 is not used
 可能因為沒有刪除該物件 \n\
 的權限。"
 
+$quote "
 109 "Put Back 警告"
+$quote
 
 110 "有個物件稱為\n\n\
     %s\n\n\
@@ -1503,7 +1519,9 @@ $ message 99 is not used
 如果要更改物件名稱，將可以\n\
 重複 Put Back 及保有兩個物件。"
 
+$quote "
 111 "Put Back 錯誤"
+$quote
 
 112 "無法刪除下列物件。\n\
 可能因為這些物件\n\
@@ -1591,7 +1609,9 @@ $ Messages 5-6 are help error messages
 
 9 檔案垃圾檔輔助說明
 
+$quote "
 10 "多重選取物件沒有輔助說明。"
+$quote
 
 $set 30
 $ ****** Module: SharedMsgs.c ****(developer comment only)********

@@ -28,6 +28,7 @@
 /*****************************************************************************/
 
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <fcntl.h>
 #include <sys/types.h>
@@ -689,7 +690,7 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
 {
     Arg		 args[10];
     Widget	 dialog, dialogShell;
-    char	*errmsg, *statmsg, *title;
+    char	*errmsg, *statmsg, *code, *logmsg;
     XmString	 xms_errmsg, xms_ok, xms_title;
     int		 n;
 
@@ -699,8 +700,18 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
     /* Solaris dtcreate ignores this so we should too */
     if(status == TT_ERR_PTYPE)
             return;
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
-    sprintf(errmsg, errfmt, statmsg);
+    /*
+     * tt_status_message() is "TT_ERR_xxx<tab>long explanation".  The
+     * dialog shows only the TT_ERR_xxx code; the whole text goes to the
+     * error log.
+     */
+    if (statmsg == NULL) statmsg = "";
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+    sprintf(errmsg, errfmt, code);
+    logmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+    sprintf(logmsg, errfmt, statmsg);
 
     xms_ok = GETXMSTRING(13, 3, "OK");
     xms_errmsg = XmStringCreateLocalized(errmsg);
@@ -729,9 +740,11 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
     XtManageChild(dialog);
     XtRealizeWidget(dialogShell);
 
-    _DtSimpleError(CLASS_NAME, DtFatalError, NULL, errmsg);
+    _DtSimpleError(CLASS_NAME, DtFatalError, NULL, "%s", logmsg);
 
     XtFree(errmsg);
+    XtFree(logmsg);
+    XtFree(code);
     XmStringFree(xms_ok);
     XmStringFree(xms_errmsg);
     XmStringFree(xms_title);
@@ -1463,7 +1476,10 @@ main(int argc, char *argv[])
         procId = tt_open( );
 	ttRc = tt_ptr_error(procId);
         errfmt =
-          GETMESSAGE(13, 2, "Could not connect to ToolTalk:\n%s\nExiting ...");
+          GETMESSAGE(13, 2, "The desktop messaging service (ToolTalk) is not running.\n"
+          "The reason (for example, rpcbind or ttsession not running)\n"
+          "is written to ~/.dt/errorlog.\n\n"
+          "ToolTalk error: %s\nExiting ...");
         DieFromToolTalkError( UxTopLevel, errfmt, ttRc );
 
         ttFd = tt_fd( );
@@ -1526,7 +1542,10 @@ main(int argc, char *argv[])
         procId = ttdt_open( &ttFd, "dtcreate", "CDE", "1.0", 1 );
 	ttRc = tt_ptr_error(procId);
         errfmt =
-          GETMESSAGE(13, 2, "Could not connect to ToolTalk:\n%s\nExiting ...");
+          GETMESSAGE(13, 2, "The desktop messaging service (ToolTalk) is not running.\n"
+          "The reason (for example, rpcbind or ttsession not running)\n"
+          "is written to ~/.dt/errorlog.\n\n"
+          "ToolTalk error: %s\nExiting ...");
         DieFromToolTalkError( UxTopLevel, errfmt, ttRc );
 
         ttFd = tt_fd( );

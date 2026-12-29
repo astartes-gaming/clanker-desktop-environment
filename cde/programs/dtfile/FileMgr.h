@@ -89,6 +89,7 @@
 #define DESKTOP             1
 #define NOT_DESKTOP_DIR     2
 #define FM_POPUP            3
+#define FM_HISTORY_MAX      50
 #define TRASH_DIRECTORY     4
 
 /* the number of columns standard in the fast change to text widget */
@@ -298,6 +299,13 @@ typedef struct
    GC            cd_normal_gc;
    GC            cd_select_gc;
    char          *cd_select;
+
+   /* Back/Forward: the folders visited in this window, oldest first;
+      history[history_pos] is the one shown (FM_HISTORY_MAX at most) */
+   char        **history;
+   int           history_count;
+   int           history_pos;
+   Boolean       history_moving;
 
    GC            tree_solid_thin_gc;
    GC            tree_solid_thick_gc;

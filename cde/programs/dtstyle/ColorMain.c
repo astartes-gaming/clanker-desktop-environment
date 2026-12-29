@@ -2631,16 +2631,14 @@ GetDefaultPal(
                                      &str_type_return, &value_return))
     {
         /* copy string to defaultName */
-        defaultName = (char *) XtMalloc( value_return.size );
-        strcpy (defaultName, value_return.addr);
+        defaultName = XtNewString(value_return.addr);
         p = strstr (defaultName, PALETTE_SUFFIX);
         if (p) *p = '\0';
     }
     else
     {
         /* set defaultName to default palette */
-        defaultName = (char *) XtMalloc( strlen(DEFAULT_PALETTE));
-        strcpy (defaultName, DEFAULT_PALETTE);
+        defaultName = XtNewString(DEFAULT_PALETTE);
     }
 }
 

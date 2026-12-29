@@ -65,11 +65,13 @@ $ ****** Module: errordialog.c ******
 3 Fel vid kopiering av mapp
 4 Fel vid flyttning av mapp
 
+$quote "
 5 "Objektflytt - fel"
 
 6 "Objektkopiering - fel"
 
 7 "Objektet Papperskorg - fel"
+$quote
 
 8 "Du har inte behörighet att lägga objektet \n\n\
     %s\n\n\

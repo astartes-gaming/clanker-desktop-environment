@@ -2443,6 +2443,10 @@ HandleDrop( Widget w, XmDropProcCallbackStruct *cb )
     XmTextPosition insert_pos, left, right;
     XtCallbackRec *dropDestroyCB, *dd_cb;
     dropDestroyCBClientData *clientData;
+    /* args[] points at this until XmDropTransferStart(), so it must not
+     * live in the inner block below.
+     */
+    XmDropTransferEntryRec transferEntries[2];
 
     clientData = (dropDestroyCBClientData *) XtMalloc(sizeof(dropDestroyCBClientData));
     dropDestroyCB = dd_cb = (XtCallbackRec *) XtMalloc(2 * sizeof (XtCallbackRec));
@@ -2463,7 +2467,6 @@ HandleDrop( Widget w, XmDropProcCallbackStruct *cb )
     XtGetValues((Widget) drag_cont, args, n);
 
      {
-       XmDropTransferEntryRec transferEntries[2];
        XmDropTransferEntryRec *transferList = NULL;
        Atom TEXT = XmInternAtom(XtDisplay(w), "TEXT", False);
        Atom COMPOUND_TEXT = XmInternAtom(XtDisplay(w), "COMPOUND_TEXT", False);
@@ -3236,4 +3239,152 @@ _DtTermPrimSelectOpenUrl
     }
     if (pid > 0)
         (void) waitpid(pid, NULL, 0);
+}
+
+
+/*
+ * Clanker: Edit > Find... searches the history buffer and the screen.
+ * Lines are searched one buffer row at a time, as characters (wide
+ * characters in a multibyte locale), so a match never splits a
+ * character.  The match is scrolled into view and selected.
+ */
+Boolean
+_DtTermPrimSelectFind
+(
+    Widget w,
+    const char *text,
+    Boolean backward,
+    Boolean ignoreCase
+)
+{
+    DtTermPrimitiveWidget tw = (DtTermPrimitiveWidget) w;
+    DtTermPrimData tpd = tw->term.tpd;
+    TermSelectInfo selectInfo = tpd->selectInfo;
+    TermBuffer pb;
+    wchar_t *pat;
+    int plen, hist, total, n, line, limit, startLine, startCol, bpc, i;
+    short row, col, matchCol, matchEnd, newTop;
+    Boolean found = False;
+    XmTextPosition begin, end;
+
+    if (text == NULL || *text == '\0' || selectInfo == NULL ||
+        tpd->termBuffer == NULL)
+        return False;
+
+    /* the pattern, as characters of the terminal buffer */
+    bpc = BYTES_PER_CHAR(tpd->termBuffer);
+    plen = (int) strlen(text);
+    pat = (wchar_t *) XtMalloc((plen + 1) * sizeof(wchar_t));
+    if (bpc == 1)
+    {
+        for (i = 0; i < plen; i++)
+            pat[i] = (wchar_t) (unsigned char) text[i];
+    }
+    else
+    {
+        size_t r = mbstowcs(pat, text, plen + 1);
+
+        if (r == (size_t) -1 || r == 0)
+        {
+            XtFree((char *) pat);
+            return False;
+        }
+        plen = (int) r;
+    }
+    if (ignoreCase)
+        for (i = 0; i < plen; i++)
+            pat[i] = bpc == 1 ? (wchar_t) tolower((int) pat[i])
+                              : (wchar_t) towlower((wint_t) pat[i]);
+
+    hist = (tpd->useHistoryBuffer && tpd->historyBuffer) ?
+           tpd->lastUsedHistoryRow : 0;
+    total = hist + tpd->lastUsedRow;
+    if (total <= 0)
+    {
+        XtFree((char *) pat);
+        return False;
+    }
+
+    /* start next to the current selection, else from the visible page */
+    if (selectInfo->ownPrimary && selectInfo->begin >= 0 &&
+        selectInfo->begin < selectInfo->end)
+    {
+        posToBufferRowCol(tw, selectInfo->begin, &pb, &row, &col);
+        startLine = (pb == tpd->termBuffer) ? hist + row : row;
+        startCol = backward ? col : col + 1;
+    }
+    else if (backward)
+    {
+        startLine = hist + tpd->topRow + tw->term.rows - 1;
+        startCol = 0x7fff;
+    }
+    else
+    {
+        startLine = hist + tpd->topRow;
+        startCol = 0;
+    }
+    if (startLine < 0)
+        startLine = 0;
+    if (startLine >= total)
+        startLine = total - 1;
+
+    /* every line once, wrapping around, then the start line again */
+    line = startLine;
+    limit = startCol;
+    for (n = 0; n <= total && !found; n++)
+    {
+        if (line < hist)
+        {
+            pb = tpd->historyBuffer;
+            row = (short) line;
+        }
+        else
+        {
+            pb = tpd->termBuffer;
+            row = (short) (line - hist);
+        }
+        found = _DtTermPrimBufferFindText(pb, row, pat, plen, ignoreCase, backward, limit,
+                          &matchCol, &matchEnd);
+        if (found)
+            break;
+        if (backward)
+        {
+            line = (line + total - 1) % total;
+            limit = 0x7fff;
+        }
+        else
+        {
+            line = (line + 1) % total;
+            limit = 0;
+        }
+    }
+    XtFree((char *) pat);
+    if (!found)
+        return False;
+
+    _DtTermPrimCursorOff(w);
+
+    /* scroll the match into view unless scroll margins are set */
+    row = (short) (line - hist);
+    if ((row < tpd->topRow || row >= tpd->topRow + tw->term.rows) &&
+        tpd->scrollLockTopRow == 0 &&
+        tpd->scrollLockBottomRow == tw->term.rows - 1)
+    {
+        newTop = row - tw->term.rows / 2;
+        if (newTop > 0)
+            newTop = 0;
+        if (newTop < -hist)
+            newTop = -hist;
+        _DtTermPrimScrollTextTo(w, newTop);
+        _DtTermPrimScrollComplete(w, True);
+    }
+
+    begin = bufferRowColToPos(tw, pb, (short) (line < hist ? line : line - hist),
+                              matchCol);
+    end = bufferRowColToPos(tw, pb, (short) (line < hist ? line : line - hist),
+                            matchEnd);
+    setSelection(tw, begin, end, XtLastTimestampProcessed(XtDisplay(w)),
+                 False);
+    _DtTermPrimCursorOn(w);
+    return True;
 }

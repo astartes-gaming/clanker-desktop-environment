@@ -86,6 +86,7 @@
 
 #include <stdlib.h>
 
+#include <ctype.h>
 #include <string.h>
 
 #include <Xm/XmP.h>
@@ -263,6 +264,10 @@ static void StopCallback(
                         XtPointer client_data,
                         XtPointer call_data) ;
 static String AppendQuoted(
+        String buf,
+        int *size,
+        const char *str) ;
+static String AppendGlob(
         String buf,
         int *size,
         const char *str) ;
@@ -1693,6 +1698,45 @@ AppendQuoted(
 }
 
 
+/*
+ * Append a file name pattern, then a space, so the shell still expands
+ * its wildcards (* ? [ ] !) but takes every other character literally:
+ * anything outside a small safe set is written with a backslash in
+ * front (a newline, which a backslash can't quote, in single quotes).
+ */
+static String
+AppendGlob(
+        String buf,
+        int *size,
+        const char *str)
+{
+   const char *p;
+   char *d;
+
+   buf = GrowBuffer (buf, size, (int) (3 * strlen (str) + 2));
+   d = buf + strlen (buf);
+   for (p = str; *p; p++)
+   {
+      if (*p == '\n')
+      {
+         memcpy (d, "'\n'", 3);
+         d += 3;
+      }
+      else
+      {
+         if (!isalnum ((unsigned char) *p) &&
+             (unsigned char) *p < 0x80 &&      /* bytes of UTF-8 etc. */
+             strchr ("*?[]!-_.,+=:@%/", *p) == NULL)
+            *d++ = '\\';
+         *d++ = *p;
+      }
+   }
+   *d++ = ' ';
+   *d = '\0';
+   return buf;
+}
+
+
 
 
 /************************************************************************
@@ -1999,6 +2043,7 @@ ExecuteGrep( FindRec * find_rec)
    Arg args[1];
    char *contents;
    char *ptr2;
+   char *slash;
    int item_count;
    char * title;
    char * msg;
@@ -2070,9 +2115,20 @@ ExecuteGrep( FindRec * find_rec)
       *ptr2 = '\0';
       command = GrowBuffer (command, &commandLen, (int) strlen (ptr) + 3);
 
-      /* Add buffer to the command string */
+      /* Add "folder/pattern" to the command string: the folder quoted,
+       * the pattern left for the shell to expand into the files to grep */
 
-      command = AppendQuoted (command, &commandLen, ptr);
+      slash = strrchr (ptr, '/');
+      if (slash != NULL)
+      {
+         *slash = '\0';
+         command = AppendQuoted (command, &commandLen, ptr);
+         *slash = '/';
+         command[strlen (command) - 1] = '/';   /* the space after it */
+         command = AppendGlob (command, &commandLen, slash + 1);
+      }
+      else
+         command = AppendGlob (command, &commandLen, ptr);
       *ptr2 = ',';
       *ptr2++;
       ptr = ptr2;
@@ -2182,9 +2238,10 @@ AlternateInputHandler(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
@@ -2334,9 +2391,10 @@ AlternateInputHandler2(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
@@ -2453,9 +2511,10 @@ AlternateInputHandler3(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
