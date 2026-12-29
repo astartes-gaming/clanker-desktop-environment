@@ -23,6 +23,8 @@
  * Floor, Boston, MA 02110-1301 USA
  */
 
+#include <string.h>
+
 #include <Xm/DialogS.h>
 #include <Xm/Form.h>
 #include <Xm/Text.h>
@@ -44,6 +46,42 @@
 extern XtPointer _XmStringUngenerate(XmString, XmStringTag,
 				     XmTextType, XmTextType);
 
+/* Ctrl+A selects the whole title, so typing replaces it.  Without this,
+ * XmTextField inserted a literal ^A (\001) into the title. */
+static char instantTitleTranslations[] = "Ctrl<Key>a:select-all()";
+
+/* Drops control characters (Ctrl+key combinations, pasted newlines and
+ * tabs).  Control bytes never occur inside the multibyte characters of
+ * the locale encodings X supports, so this is safe byte by byte. */
+static int InstantTitleStripControls(char *str, int length) {
+    char *src = str, *dst = str;
+    int i;
+
+    for (i = 0; i < length; ++i, ++src)
+	if ((unsigned char) *src >= 0x20 && *src != 0x7f)
+	    *dst++ = *src;
+
+    return (int) (dst - str);
+}
+
+static void InstantTitleVerifyCB(Widget w, XtPointer client_data,
+				 XtPointer call_data)
+{
+    XmTextVerifyCallbackStruct *cbs = call_data;
+    int length;
+
+    if (!cbs || !cbs->text || !cbs->text->ptr || cbs->text->length <= 0)
+	return;
+
+    length = InstantTitleStripControls(cbs->text->ptr, cbs->text->length);
+
+    /* only control characters: ignore the key (or paste) entirely,
+     * instead of deleting the selection it would have replaced */
+    if (length == 0) cbs->doit = False;
+
+    cbs->text->length = length;
+}
+
 static void InstantTitleGetTitle(PtrInstantTitleData pITD) {
     String value;
     Widget textFieldW = pITD->textFieldW;
@@ -56,6 +94,9 @@ static void InstantTitleGetTitle(PtrInstantTitleData pITD) {
     value = _XmStringUngenerate(title, NULL, XmCHARSET_TEXT, XmCHARSET_TEXT);
 
     if (!value) return;
+
+    /* a title set with control characters by an older dtwm */
+    value[InstantTitleStripControls(value, strlen(value))] = '\0';
 
     XtVaSetValues(textFieldW, XmNvalue, value, NULL);
 
@@ -76,6 +117,7 @@ static void InstantTitleSetTitle(PtrInstantTitleData pITD) {
 
     if (*title) XmStringFree(*title);
 
+    str[InstantTitleStripControls(str, strlen(str))] = '\0';
     _DtStripSpaces(str);
 
     if (str[0]) {
@@ -219,6 +261,11 @@ static Boolean InstantTitleMakeDialog(PtrInstantTitleData pITD) {
 				    "instantTitleTextField", args, n);
 
     if (!textFieldW) goto err;
+
+    XtOverrideTranslations(textFieldW,
+			   XtParseTranslationTable(instantTitleTranslations));
+    XtAddCallback(textFieldW, XmNmodifyVerifyCallback, InstantTitleVerifyCB,
+		  NULL);
 
     XtManageChild(dialogShellW);
     XtManageChild(dialogBoxW);
