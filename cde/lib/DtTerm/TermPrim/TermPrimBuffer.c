@@ -1764,11 +1764,14 @@ _DtTermPrimBufferInsertLine
 	     */
 	    *destPtr++ = *srcPtr++;
 	}
-	/* copy the lines above the insertion point up... */
-	destPtr = &(LINE_OF_TBUF(tb, src));
-	srcPtr = &(LINE_OF_TBUF(tb, src + length));
-	for (i = src; i < dest - length + 1; i++) {
-	    *destPtr++ = *srcPtr++;
+	/* copy the lines above the insertion point up.  This runs for
+	 * every line scrolled off the bottom and covers the whole
+	 * scroll-back, so use memmove rather than a pointer loop...
+	 */
+	if (dest - length + 1 > src) {
+	    (void) memmove(&(LINE_OF_TBUF(tb, src)),
+		    &(LINE_OF_TBUF(tb, src + length)),
+		    (dest - length + 1 - src) * sizeof(TermLine));
 	}
 	/* restore the saved lines above the insertion point... */
 	destPtr = &(LINE_OF_TBUF(tb, dest - length + 1));
@@ -1797,10 +1800,10 @@ _DtTermPrimBufferInsertLine
 	    *destPtr++ = *srcPtr++;
 	}
 	/* copy the lines below the insertion point down... */
-	destPtr = &(LINE_OF_TBUF(tb, src + length - 1));
-	srcPtr = &(LINE_OF_TBUF(tb, src - 1));
-	for (i = 0; i < src - dest; i++) {
-	    *destPtr-- = *srcPtr--;
+	if (src > dest) {
+	    (void) memmove(&(LINE_OF_TBUF(tb, dest + length)),
+		    &(LINE_OF_TBUF(tb, dest)),
+		    (src - dest) * sizeof(TermLine));
 	}
 	/* restore the saved lines below the insertion point... */
 	destPtr = &(LINE_OF_TBUF(tb, dest));
