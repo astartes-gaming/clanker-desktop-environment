@@ -2238,9 +2238,10 @@ AlternateInputHandler(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
@@ -2390,9 +2391,10 @@ AlternateInputHandler2(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
@@ -2509,9 +2511,10 @@ AlternateInputHandler3(
       }
 
 
-      /* See if we broke out because the buffer needs to grow */
+      /* See if we broke out because the buffer needs to grow (the loop
+       * above stops one byte short, leaving room for the NUL) */
 
-      if (offset >= bufSize)
+      if (offset >= bufSize - 1)
       {
          bufSize += 512;
          buf = XtRealloc (buf, bufSize);
