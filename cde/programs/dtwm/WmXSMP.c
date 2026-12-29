@@ -906,7 +906,8 @@ dbRemoveProxyClientEntry(char *proxyClientID)
 
     /* Remove entry from DB.  Since Xrm does not provide a means */
     /* of removing something from the DB, we blank out key info. */
-    sprintf(resourceBuf, wmCommandStr, proxyClientID);
+    snprintf(resourceBuf, sizeof(resourceBuf) - 1, wmCommandStr,
+	     proxyClientID);
     strcat(resourceBuf, ":");
     XrmPutLineResource(&wmGD.clientResourceDB, resourceBuf);
 }
@@ -1078,6 +1079,34 @@ SortClientListByWorkspace(ClientData **clients, int nClients)
     }
 }
 
+/*
+ * Build the format string for an icon position resource of workspace
+ * "wsName".  The result is later used as a printf format (the client
+ * ID fills its "%s"), so every '%' in the workspace name is doubled:
+ * a name such as "%n%s" must not be read as conversions.  The result
+ * is cut to fit "len" bytes.
+ */
+static void
+makeIconPosFmt(char *buf, size_t len, char *posStr, char *wsName)
+{
+    size_t n;
+    char *src;
+
+    n = (size_t)snprintf(buf, len, posStr, "%s", "");
+    if (n >= len)
+    {
+	buf[len - 1] = '\0';
+	return;
+    }
+    for (src = wsName; src && *src && n + 2 < len; src++)
+    {
+	if (*src == '%')
+	    buf[n++] = '%';
+	buf[n++] = *src;
+    }
+    buf[n] = '\0';
+}
+
 void
 LoadClientIconPositions(ClientData *pCD)
 {
@@ -1097,7 +1126,8 @@ LoadClientIconPositions(ClientData *pCD)
 	    if ((pWS = GetWorkspaceData(pSD, pCD->pWsList[i].wsID))
 		!= (WmWorkspaceData *)NULL)
 	    {
-		sprintf(resourceBuf, iconXPosStr, "%s", pWS->name);
+		makeIconPosFmt(resourceBuf, sizeof(resourceBuf), iconXPosStr,
+			       pWS->name);
 		if ((resourcePtr =
 		     getXSMPResource(pCD, WMSAVE_ICON_X, resourceBuf))
 		    != (char *)NULL)
@@ -1106,7 +1136,8 @@ LoadClientIconPositions(ClientData *pCD)
 		    pCD->clientFlags |= SM_ICON_X;
 		}
 
-		sprintf(resourceBuf, iconYPosStr, "%s", pWS->name);
+		makeIconPosFmt(resourceBuf, sizeof(resourceBuf), iconYPosStr,
+			       pWS->name);
 		if ((resourcePtr =
 		     getXSMPResource(pCD, WMSAVE_ICON_Y, resourceBuf))
 		    != (char *)NULL)
@@ -1131,7 +1162,8 @@ LoadClientIconPositions(ClientData *pCD)
 		if ((pWS = GetWorkspaceData(pSD, pCD->pWsList[i].wsID))
 		    != (WmWorkspaceData *)NULL)
 		{
-		    sprintf(resourceBuf, iconXPosStr, "%s", pWS->name);
+		    makeIconPosFmt(resourceBuf, sizeof(resourceBuf), iconXPosStr,
+			       pWS->name);
 		    if ((resourcePtr =
 			 getClientResource(proxyClientID, resourceBuf))
 			!= (char *)NULL)
@@ -1140,7 +1172,8 @@ LoadClientIconPositions(ClientData *pCD)
 			pCD->clientFlags |= SM_ICON_X;
 		    }
 
-		    sprintf(resourceBuf, iconYPosStr, "%s", pWS->name);
+		    makeIconPosFmt(resourceBuf, sizeof(resourceBuf), iconYPosStr,
+			       pWS->name);
 		    if ((resourcePtr =
 			 getClientResource(proxyClientID, resourceBuf))
 			!= (char *)NULL)
