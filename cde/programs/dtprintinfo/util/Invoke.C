@@ -218,7 +218,6 @@ Invoke::Invoke(const char *command,   // Command to Run
          return;
        }
 
-      *err_ptr = (char *) malloc(BUFFER_SIZE);
       err_tmp = *err_ptr;
       err_end = *err_ptr + BUFFER_SIZE - 1;
       err_count = 1;

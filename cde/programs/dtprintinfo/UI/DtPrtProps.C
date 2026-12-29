@@ -175,7 +175,7 @@ DtPrtProps::DtPrtProps(DtMainW *parent, char *name, DtPrinterIcon *_printer)
 
 DtPrtProps::~DtPrtProps()
 {
-   delete _iconFile;
+   free(_iconFile);	// STRDUP'd
 }
 
 boolean DtPrtProps::SetVisiblity(boolean flag)
@@ -255,7 +255,8 @@ void DtPrtProps::Apply()
                   NULL, 0, NULL, NULL, NULL, True, NULL, NULL);
    delete [] buf;
    mainw->WorkingCursor(false);
-   mainw->status_line->Name(save_msg);
+   mainw->status_line->Name(save_msg);	// Name() keeps its own copy
+   free(save_msg);
 }
 
 void DtPrtProps::CloseCB()
@@ -307,7 +308,7 @@ boolean DtPrtProps::HandleHelpRequest()
 
 void DtPrtProps::SetActionIcons(const char *icon)
 {
-   delete _iconFile;
+   free(_iconFile);
    _iconFile = STRDUP(icon);
    largeIcon->IconFile((char*)icon);
    mediumIcon->IconFile((char*)icon);
@@ -317,7 +318,7 @@ void DtPrtProps::SetActionIcons(const char *icon)
 void DtPrtProps::CallerCB(BaseUI *caller, char *iconFile)
 {
    DtPrtProps *obj = (DtPrtProps *)caller;
-   delete obj->_iconFile;
+   free(obj->_iconFile);
    obj->_iconFile = STRDUP(iconFile);
    obj->smallIcon->IconFile(iconFile);
    obj->mediumIcon->IconFile(iconFile);

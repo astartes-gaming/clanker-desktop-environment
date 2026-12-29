@@ -204,10 +204,11 @@ Application::~Application()
 {
    if (userFont)
       XmFontListFree(userFont);
-   delete session_info;
-   delete attributes;
-   delete values;
-   delete new_display;
+   delete [] session_info;
+   delete [] attributes;
+   delete [] values;
+   // new_display was given to putenv() and is part of the environment
+   // now, so it must not be freed.
 }
 
 boolean Application::SetName(char *name)
@@ -261,7 +262,7 @@ void Application::SaveMe(boolean save_as_session)
     {
       name = SessionFile();
       char *path1 = SessionPath();
-      path = new char[strlen(path1) + strlen(name) + 2];
+      path = XtMalloc(strlen(path1) + strlen(name) + 2); // XtFree'd below
       sprintf(path, "%s/%s", path1, name);
       name = NULL;
     }
@@ -365,7 +366,7 @@ char *Application::Restore(char *attribute)
             values = new char*[n_attrs];
 	    s = strtok(session_info, "\n");
 	    int i = 0;
-            while (s && *s)
+            while (s && *s && i < n_attrs)	// odd line count: stop
 	     {
 	       attributes[i] = s;
 	       values[i] = strtok(NULL, "\n");
@@ -375,7 +376,10 @@ char *Application::Restore(char *attribute)
 	  }
        }
       if (!session_info)
-	 session_info = strdup("");
+       {
+	 session_info = new char[1];	// new[], as above
+	 session_info[0] = '\0';
+       }
     }
    int i;
    for (i = 0; i < n_attrs; i++)

@@ -43,6 +43,7 @@
 #include "dtprintinfomsg.h"
 
 #include <unistd.h> // This is for the getuid function
+#include <stdlib.h> // free
 
 DtJobList::DtJobList(AnyUI *parent)
 	: Container(parent, "found_container", SCROLLED_VERTICAL_ROW_COLUMN,
@@ -402,10 +403,10 @@ void DtFindD::Stop()
                 fields->fields[1] = number;
              _JobIcon *icon = new _JobIcon(found_container, job, fields);
 	   }
-          delete []matches;
-	  delete fields->fields;
-	  delete fields->fields_widths;
-	  delete fields->alignments;
+          free(matches);	// malloc'd by BaseUI::_Find
+	  delete [] fields->fields;
+	  delete [] fields->fields_widths;
+	  delete [] fields->alignments;
 	  delete fields;
 	}
        else

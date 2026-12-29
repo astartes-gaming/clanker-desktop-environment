@@ -143,7 +143,7 @@ BaseUI::~BaseUI()
    if (p && IsContainer(p))
       p->NotifyDelete(this);
 
-   delete(_update_message);
+   free(_update_message);	// STRDUP'd
    delete []_children;
    delete []_allChildren;
 
@@ -573,8 +573,8 @@ void BaseUI::Selection(int *n_items,
 	    int tmp;
 	    BaseUI **tmp1;
 	    _allChildren[i]->Selection(&tmp, &tmp1);
-	    int j, k = *n_items + tmp;
-	    for (j = *n_items; j < k; j++)
+	    int j;
+	    for (j = 0; j < tmp; j++)	// was tmp1[*n_items + j]: past its end
 	       list[(*n_items)++] = tmp1[j];
 	    delete []tmp1;
           }
@@ -729,7 +729,7 @@ BaseUI *BaseUI::_FindBy(char *pattern, int depth, int *n_matches,
           }
          new_pattern[i] = '\0';
          reg_expr = regcmp(new_pattern, (char *)NULL);
-	 delete new_pattern;
+	 delete [] new_pattern;
        }
       else
 	 reg_expr = regcmp(pattern, (char *)NULL);
