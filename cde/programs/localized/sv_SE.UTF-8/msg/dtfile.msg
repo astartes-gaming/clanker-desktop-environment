@@ -520,6 +520,7 @@ Den troligaste orsaken är att du inte har skrivbehörighet till\n\
 filen. Ändra skrivbehörigheten eller döp manuellt om den fil\n\
 ska ändras."
 
+$quote "
 127 "1 objekt har flyttats."
 
 128 "%d objekt har flyttats."
@@ -541,6 +542,7 @@ ska ändras."
 136 "Det går inte att kopiera objektet %s till sig själv.  "
 
 137 "Det går inte att länka objektet %s till sig själv.  "
+$quote
 
 138 "Det gick inte att döpa om följande objekt:\n\n\
 %s\n\n\
@@ -634,6 +636,7 @@ släppa filen på arbetsytan.
    Funktionsikonens namn kan inte ändras här.
 41 Rätt ikon för den här datatypen visas redan.
 
+$quote "
 42 "Flytta objekt"
 
 43 "Filhanteraren - Flytta objekt"
@@ -647,6 +650,7 @@ släppa filen på arbetsytan.
 47 "Filhanteraren - Länka objekt"
 
 48 "Nytt objektnamn:"
+$quote
 
 
 
@@ -751,9 +755,11 @@ felet är:"
 beroende på ett internt fel. Det interna\n\
 felet är:"
 
+$quote "
 55 "Kontakta systemadministratören"
 
 56 "(Okänd):"
+$quote
 
 58 Process Create Error
 59 Cannot create a child process to delete the dropped files.
@@ -814,7 +820,9 @@ $ Message 25 is a label for the Modify Filter List dialog
 
 30 Markera datatyper som ska döljas:
 
+$quote "
 31 "Välj datatyper som ska:"
+$quote
 
 
 
@@ -1017,7 +1025,9 @@ Sedan kan du kopiera eller länka det.
 Flytta objektet från papperskorgen och lägg det i filhanteraren.\n\
 Sedan kan du kopiera eller länka det.
 
+$quote "
 38 "Ogiltig mappspecifikation, %s"
+$quote
 
 
 
@@ -1218,7 +1228,9 @@ en användargrupp med detta namn.
 stängdes eftersom objektet redan har tagits bort\n\
 från systemet."
 
+$quote "
 36 "Ändra behörigheter - Varning"
+$quote
 
 37 "Du ändrar behörigheterna för den aktuella mappen\n\
 på ett sådant sätt att du inte kommer att kunna\n\
@@ -1484,7 +1496,9 @@ ta bort objektet."
 Den troligaste orsaken är att du inte har behörighet att\n\
 ta bort filen."
 
+$quote "
 109 "Återställ - Varning"
+$quote
 
 110 "Det finns redan ett objekt med namnet\n\n\
     %s\n\n\
@@ -1494,7 +1508,9 @@ Välj Avbryt om du vill behålla objektet.\n\
 Om du sedan döper om objektet kan du göra om\n\
 Återställ och på så sätt behålla båda objekten."
 
+$quote "
 111 "Återställ - Fel"
+$quote
 
 112 "Följande objekt kan inte tas bort.\n\
 Den troligaste orsaken är att objektet/objekten\n\
@@ -1587,7 +1603,9 @@ det aktuella filhanterarfönstret.
 
 9 Papperskorg - Hjälp
 
+$quote "
 10 "Ingen Hjälp är tillgänglig för flera markerade objekt."
+$quote
 
 $set 30
 $ ****** Module: SharedMsgs.c ****(developer comment only)********

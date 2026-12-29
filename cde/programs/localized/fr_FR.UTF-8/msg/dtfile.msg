@@ -1252,7 +1252,9 @@ et retirez tous ses objets de leurs espaces de travail.
 
 $ 
 $ "-NEW"
+$quote "
 40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 
 $set 19        Redefine set#

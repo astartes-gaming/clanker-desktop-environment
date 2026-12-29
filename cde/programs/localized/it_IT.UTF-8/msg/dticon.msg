@@ -85,7 +85,9 @@ $ "-NEW"
 6 OK
 $ 
 $ "-NEW"
+$quote "
 8 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 $set 10
 $ *****************************************************************************

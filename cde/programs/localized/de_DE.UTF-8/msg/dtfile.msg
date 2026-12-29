@@ -1259,7 +1259,9 @@ und alle Dateimanager-Objekte aus den Arbeitsbereichen entfernen.
 
 $ 
 $ "-NEW"
+$quote "
 40 "Could not connect to ToolTalk:\n%s\nExiting ..."
+$quote
 
 
 

@@ -199,12 +199,14 @@ $
 $ 
 $ "-NEW"
 $ 
+$quote "
 47 "Operation failed due to insufficient memory.\nTry increasing swap space."
 
 $ 
 $ "-NEW"
 $ 
 48 "Format operation failed."
+$quote
 
 $set 6
 $ ************************************************************************
@@ -330,11 +332,13 @@ Usage: %s...\n\
 See the dtpad man page for more details on any of these options.\n\n
 
 $ "NEW-"
+$quote "
 11 "Exiting text editor ..."
 $ "NEW-"
 12 "Running in standalone mode ..."
 $ "NEW-"
-13 "Could not connect to ToolTalk service:\n%s\n%s\n"
+13 "The desktop messaging service (ToolTalk) is not running.\nThe reason (for example, rpcbind or ttsession not running)\nis written to ~/.dt/errorlog.\n\nToolTalk error: %s\n%s\n"
+$quote
 
 
 $ 

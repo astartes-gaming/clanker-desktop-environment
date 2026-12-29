@@ -34,6 +34,7 @@
 /* at the appropriate places.                                */
 /*-----------------------------------------------------------*/
 #include <stdio.h>
+#include <string.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -319,7 +320,10 @@ main(
 
     procId = ttdt_open( &ttFd, "dticon", "CDE", "1.0", 1 );
     ttRc = tt_ptr_error(procId);
-    tmpPtr = GETSTR(8, 8, "Could not connect to ToolTalk:\n%s\nExiting ...");
+    tmpPtr = GETSTR(8, 8, "The desktop messaging service (ToolTalk) is not running.\n"
+          "The reason (for example, rpcbind or ttsession not running)\n"
+          "is written to ~/.dt/errorlog.\n\n"
+          "ToolTalk error: %s\nExiting ...");
     DieFromToolTalkError( dticonShell, tmpPtr, ttRc );
 
     ttRc = ttmedia_ptype_declare( dticon_ptype, 0,
@@ -388,15 +392,25 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
 {
     Arg		 args[10];
     Widget	 dialog, dialogShell;
-    char	*errmsg, *statmsg, *title;
+    char	*errmsg, *statmsg, *code, *logmsg;
     XmString	 xms_errmsg, xms_ok, xms_title;
     int		 n;
 
     if (! tt_is_err(status)) return;
 
     statmsg = tt_status_message(status);
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
-    sprintf(errmsg, errfmt, statmsg);
+    /*
+     * tt_status_message() is "TT_ERR_xxx<tab>long explanation".  The
+     * dialog shows only the TT_ERR_xxx code; the whole text goes to the
+     * error log.
+     */
+    if (statmsg == NULL) statmsg = "";
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+    sprintf(errmsg, errfmt, code);
+    logmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+    sprintf(logmsg, errfmt, statmsg);
 
     xms_ok = GETXMSTR(8,6, "OK");
     xms_errmsg = XmStringCreateLocalized(errmsg);
@@ -425,9 +439,11 @@ DieFromToolTalkError(Widget parent, char *errfmt, Tt_status status)
     XtManageChild(dialog);
     XtRealizeWidget(dialogShell);
 
-    _DtSimpleError(CLASS_NAME, DtFatalError, NULL, errmsg);
+    _DtSimpleError(CLASS_NAME, DtFatalError, NULL, "%s", logmsg);
 
     XtFree(errmsg);
+    XtFree(logmsg);
+    XtFree(code);
     XmStringFree(xms_ok);
     XmStringFree(xms_errmsg);
     XmStringFree(xms_title);
