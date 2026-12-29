@@ -460,8 +460,10 @@ void Queue::ProcessJobs(char *jobs)
 void Queue::ParseOutput(char *job_list, int n_jobs)
 {
    int i;
+   if (!job_list || n_jobs <= 0)
+      return;
    char *printer = DtStrtok(job_list, "|");
-   for (i = 0; i < n_jobs; i++)
+   for (i = 0; printer && i < n_jobs; i++)
     {
       char *JobName = DtStrtok(NULL, "|");
       char *JobNumber = DtStrtok(NULL, "|");
@@ -469,6 +471,8 @@ void Queue::ParseOutput(char *job_list, int n_jobs)
       char *Date = DtStrtok(NULL, "|");
       char *Time = DtStrtok(NULL, "|");
       char *tmp = DtStrtok(NULL, "\n");
+      if (!JobName || !JobNumber || !Owner || !Date || !Time || !tmp)
+	 break;
       char *Size = new char [strlen(tmp) + strlen(MESSAGE(BytesL)) + 2];
       sprintf(Size, "%s %s", tmp, MESSAGE(BytesL));
 
