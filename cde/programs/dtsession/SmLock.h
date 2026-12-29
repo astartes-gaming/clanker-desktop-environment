@@ -78,6 +78,8 @@
 
 extern void LockDisplay( Boolean locknow ) ;
 extern void CreateLockCursor( void ) ;
+extern void LockWatchScreenSize( void ) ;
+extern void LockScreenResized( XEvent *event ) ;
 
 
 

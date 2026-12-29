@@ -76,6 +76,7 @@
 #include "SmCommun.h"
 #include "SmRestore.h"
 #include "SmUI.h"
+#include "SmLock.h"
 #include "SrvPalette.h"
 #include "SmProtocol.h"
 #include "SmXSMP.h"
@@ -493,6 +494,12 @@ main (int argc, char **argv)
 		 windAtt.your_event_mask | PropertyChangeMask);
 
     /*
+     * Hear about the screen changing size, so a locked screen stays
+     * covered (SmLock.c)
+     */
+    LockWatchScreenSize();
+
+    /*
      * Desktop services on the D-Bus session bus (screen saver inhibit)
      */
     SmDbusInit();
@@ -515,6 +522,8 @@ main (int argc, char **argv)
       XtAppNextEvent(smGD.appCon, &next);
       if (next.type != 0)
       {
+        if (next.type == ConfigureNotify)
+          LockScreenResized(&next);
 #if defined (USE_X11SSEXT)
         if (next.type == smGD.ssEventType)
         {
