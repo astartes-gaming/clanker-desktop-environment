@@ -188,6 +188,53 @@ ACTION Print
 }
 
 XCOMM ############################################################
+XCOMM My_Applications: the personal group dtappadd puts applications in
+XCOMM (~/.dt/appmanager/My_Applications, gathered like any other group).
+
+DATA_ATTRIBUTES OPEN_MYAPPS_APPGROUP
+{
+        ACTIONS         OpenInPlace,OpenNewView,Print
+        ICON		Dtamyap
+	LABEL		%|nls-13016-#My_Applications#|
+        MEDIA           FILE_NAME
+        MOVE_TO_ACTION  FILESYSTEM_MOVE
+        COPY_TO_ACTION  FILESYSTEM_COPY
+        LINK_TO_ACTION  FILESYSTEM_LINK
+}
+DATA_ATTRIBUTES MYAPPS_APPGROUP
+{
+        ACTIONS         OpenInPlace,OpenNewView,Print
+        ICON		Dtamyap
+	LABEL		%|nls-13016-#My_Applications#|
+        MEDIA           FILE_NAME
+        MOVE_TO_ACTION  FILESYSTEM_MOVE
+        COPY_TO_ACTION  FILESYSTEM_COPY
+        LINK_TO_ACTION  FILESYSTEM_LINK
+	DESCRIPTION	%|nls-13017-#Double#|
+        TYPE_LABEL      %|nls-31109-#MYAPPS_APPGROUP#|
+}
+DATA_CRITERIA MYAPPS_APPGROUP1
+{
+	DATA_ATTRIBUTES_NAME MYAPPS_APPGROUP
+	MODE		d
+	PATH_PATTERN	STAR/appmanager/STAR/My_Applications
+}
+ACTION Open
+{
+        LABEL           %|nls-1-Open|
+        ARG_TYPE        MYAPPS_APPGROUP
+        TYPE            MAP
+        MAP_ACTION      OpenAppGroup
+}
+ACTION Print
+{
+        LABEL           %|nls-2-Print|
+        ARG_TYPE        MYAPPS_APPGROUP
+        TYPE            MAP
+        MAP_ACTION      PrintAppGroup
+}
+
+XCOMM ############################################################
 
 DATA_ATTRIBUTES OPEN_INFORMATION_APPGROUP
 {

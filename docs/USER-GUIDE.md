@@ -52,7 +52,9 @@ see the [README](../README.md).
   on its own from opening the menu.
 - **Application Manager**: type in its **Search** box at the bottom to
   show only the applications (and the groups holding them) whose
-  names contain the text.
+  names contain the text. Applications dropped on its top level go into
+  **My_Applications** (the group with a person in front of a window,
+  kept in `~/.dt/appmanager/My_Applications`).
 - **Adding an application to a drawer**: click **Install Icon** at the
   top of an open drawer and choose the application (Enter or a
   double-click), or drag one from the application menu or the
