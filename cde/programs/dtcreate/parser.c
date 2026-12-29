@@ -426,7 +426,7 @@ FiletypeData  **ppFiletypeData,**ppnewFiletypeData;
                      /* New filetypedata started so allocate a new filetypedata ptr */
                      if( (ppnewFiletypeData =
                         (FiletypeData **)realloc((FiletypeData *)ppFiletypeData,
-                        nfiletypes+2 * sizeof(FiletypeData *)))
+                        (nfiletypes + 2) * sizeof(FiletypeData *)))
                                               == NULL )
                      {
                           printf("\n Cannot allocate memory\n");
