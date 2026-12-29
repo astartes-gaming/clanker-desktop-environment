@@ -755,6 +755,14 @@ Deleting one of these returns that part of the desktop to its defaults
   `--password-store=kwallet6` (or `gnome-libsecret`): copy its entry
   from `/usr/share/applications` to `~/.local/share/applications` and
   add the option after the program on its `Exec=` lines.
+- **"The desktop messaging system could not be started" at login**:
+  ToolTalk (`ttsession`) could not start. The message now says what
+  it found wrong, also written to `~/.dt/errorlog`: rpcbind not
+  installed or not running (install the `rpcbind` package; as root
+  `service rpcbind start` or `systemctl enable --now rpcbind`), the
+  loopback network down, this computer's name missing from
+  `/etc/hosts` (add a line like `127.0.1.1  yourhostname`),
+  `ttsession` not in `PATH`, or the home folder not writable.
 - **Calendar says "rpc.cmsd is not responding"**: the calendar server
   isn't running. Systems without inetd (most current Linux) start it
   with systemd; once, as root:

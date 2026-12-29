@@ -49,8 +49,19 @@
  */
 
 #include <stdio.h>
-#ifdef _SUN_OS /* for the strtok calls */
 #include <string.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/time.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <netdb.h>
+#ifndef MAXHOSTNAMELEN
+#include <sys/param.h>
 #endif
 #include <X11/Intrinsic.h>
 #include <X11/StringDefs.h>
@@ -112,6 +123,17 @@ static const char *FALSE_STR		= "False";
  */
 
 static void DtwmStarted(void);
+static char *DiagnoseToolTalk(void);
+static void AddDiagnosis(char **, const char *);
+
+/*
+ * Port of the RPC port mapper (rpcbind/portmap) that ttsession must
+ * register with.  A test build can point it at an unused port to see
+ * the "rpcbind is not running" diagnosis without stopping rpcbind.
+ */
+#ifndef SM_PORTMAP_PORT
+#define SM_PORTMAP_PORT 111
+#endif
 
 static void
 ProcessSaveSessionMessage (
@@ -444,7 +466,7 @@ StartMsgServer(void)
     }
 
     if (smGD.bmsDead) {
-        char	*errfmt, *errmsg, *statmsg;
+        char	*errfmt, *errmsg, *statmsg, *diag;
 
 	errfmt = SmNewString((char *) GETMESSAGE (6, 1, 
 	  "Could not connect to ToolTalk message server:\n%sExiting ...\n"));
@@ -455,9 +477,241 @@ StartMsgServer(void)
 	PrintError(DtError, errmsg);
 	SM_FREE(errfmt);
 	XtFree(errmsg);
+
+	diag = DiagnoseToolTalk();
+	if (diag != NULL)
+	    PrintError(DtError, diag);
+
 	WarnNoStartup();
+
+	/*
+	 * Put what was found wrong above the generic advice, so the
+	 * user knows what to fix (rpcbind, /etc/hosts, PATH ...).
+	 */
+	if (diag != NULL && smDD.noStart != NULL) {
+	    XmString	oldStr = NULL, diagStr, sepStr, newStr, tmpStr;
+
+	    XtVaGetValues(smDD.noStart, XmNmessageString, &oldStr, NULL);
+	    diagStr = XmStringCreateLocalized(diag);
+	    sepStr = XmStringCreateLocalized("\n\n");
+	    tmpStr = XmStringConcat(diagStr, sepStr);
+	    newStr = oldStr ? XmStringConcat(tmpStr, oldStr) :
+			      XmStringCopy(tmpStr);
+	    XtVaSetValues(smDD.noStart, XmNmessageString, newStr, NULL);
+	    XmStringFree(diagStr);
+	    XmStringFree(sepStr);
+	    XmStringFree(tmpStr);
+	    XmStringFree(newStr);
+	    if (oldStr) XmStringFree(oldStr);
+	}
+	XtFree(diag);
     }
 } /* END OF FUNCTION StartMsgServer  */
+
+
+/*************************************<->*************************************
+ *
+ *  AddDiagnosis (diag, text)
+ *
+ *  Description:
+ *  -----------
+ *  Appends one paragraph to the XtMalloc'd string *diag (creating it
+ *  with a heading if it is still NULL).
+ *
+ *************************************<->***********************************/
+static void
+AddDiagnosis(char **diag, const char *text)
+{
+    const char	*head;
+    size_t	len;
+    char	*buf;
+
+    if (*diag == NULL) {
+	head = GETMESSAGE(30, 1, "Found the following problem(s):");
+	len = strlen(head) + strlen(text) + 3;
+	buf = XtMalloc(len);
+	snprintf(buf, len, "%s\n\n%s", head, text);
+    } else {
+	len = strlen(*diag) + strlen(text) + 3;
+	buf = XtMalloc(len);
+	snprintf(buf, len, "%s\n\n%s", *diag, text);
+	XtFree(*diag);
+    }
+    *diag = buf;
+}
+
+
+/*************************************<->*************************************
+ *
+ *  DiagnoseToolTalk ()
+ *
+ *  Description:
+ *  -----------
+ *  Called when the ToolTalk session could not be opened.  Checks the
+ *  usual causes cheaply (ttsession not in PATH, rpcbind not installed
+ *  or not running, loopback network down, host name not resolvable,
+ *  home folder not writable) and describes each one found and what to
+ *  do about it.
+ *
+ *  Outputs:
+ *  -------
+ *  An XtMalloc'd, localized string, or NULL if nothing was found.
+ *
+ *************************************<->***********************************/
+static char *
+DiagnoseToolTalk(void)
+{
+    char		*diag = NULL;
+    char		*path, *dir, *end, *home;
+    char		file[1024];
+    char		host[256];
+    char		buf[1024];
+    int			found, s, err, flags;
+    struct sockaddr_in	sin;
+    static const char	*pmapDirs[] = {
+	"/usr/sbin", "/sbin", "/usr/bin", "/bin",
+	"/usr/local/sbin", "/usr/local/bin", "/usr/pkg/sbin", NULL };
+    int			i;
+
+    /*
+     * 1. ttsession must be in PATH (libtt starts it with execlp),
+     *    unless TTSESSION_CMD says how to start it.
+     */
+    if (getenv("TTSESSION_CMD") == NULL &&
+	getenv("SUN_TTSESSION_CMD") == NULL) {
+	found = 0;
+	path = getenv("PATH");
+	for (dir = path; dir != NULL && *dir != '\0' && !found;
+	     dir = (*end == ':') ? end + 1 : end) {
+	    size_t n;
+
+	    end = strchr(dir, ':');
+	    if (end == NULL)
+		end = dir + strlen(dir);
+	    n = (size_t)(end - dir);
+	    if (n == 0) {
+		snprintf(file, sizeof(file), "./ttsession");
+	    } else if (n < sizeof(file) - 11) {
+		snprintf(file, sizeof(file), "%.*s/ttsession", (int)n, dir);
+	    } else {
+		continue;
+	    }
+	    if (access(file, X_OK) == 0)
+		found = 1;
+	}
+	if (!found)
+	    AddDiagnosis(&diag, GETMESSAGE(30, 2,
+"The ToolTalk server program \"ttsession\" is not in your PATH.\n\
+Check that the desktop is installed and that its bin folder\n\
+(for example /usr/dt/bin) is in PATH."));
+    }
+
+    /*
+     * 2. ttsession registers with the RPC port mapper (rpcbind) on
+     *    this machine.  Try to connect to it on 127.0.0.1.
+     */
+    s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s >= 0) {
+	memset(&sin, 0, sizeof(sin));
+	sin.sin_family = AF_INET;
+	sin.sin_port = htons(SM_PORTMAP_PORT);
+	sin.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+	flags = fcntl(s, F_GETFL, 0);
+	if (flags != -1)
+	    (void) fcntl(s, F_SETFL, flags | O_NONBLOCK);
+
+	err = 0;
+	if (connect(s, (struct sockaddr *)&sin, sizeof(sin)) != 0) {
+	    err = errno;
+	    if (err == EINPROGRESS) {
+		fd_set		wfds;
+		struct timeval	tv;
+		int		r;
+		int		soerr = 0;
+		socklen_t	slen = sizeof(soerr);
+
+		FD_ZERO(&wfds);
+		FD_SET(s, &wfds);
+		tv.tv_sec = 2;
+		tv.tv_usec = 0;
+		do {
+		    r = select(s + 1, NULL, &wfds, NULL, &tv);
+		} while (r < 0 && errno == EINTR);
+		if (r == 0) {
+		    err = ETIMEDOUT;
+		} else if (r > 0 &&
+			   getsockopt(s, SOL_SOCKET, SO_ERROR,
+				      (char *)&soerr, &slen) == 0) {
+		    err = soerr;
+		} else {
+		    err = 0;	/* cannot tell: say nothing */
+		}
+	    }
+	}
+	close(s);
+
+	if (err == ECONNREFUSED) {
+	    found = 0;
+	    for (i = 0; pmapDirs[i] != NULL && !found; i++) {
+		snprintf(file, sizeof(file), "%s/rpcbind", pmapDirs[i]);
+		if (access(file, X_OK) == 0)
+		    found = 1;
+		snprintf(file, sizeof(file), "%s/portmap", pmapDirs[i]);
+		if (access(file, X_OK) == 0)
+		    found = 1;
+	    }
+	    if (found)
+		AddDiagnosis(&diag, GETMESSAGE(30, 3,
+"rpcbind (the RPC port mapper) is installed but not running.\n\
+Start it as root and make it start at boot, for example:\n\
+    service rpcbind start   or   systemctl enable --now rpcbind"));
+	    else
+		AddDiagnosis(&diag, GETMESSAGE(30, 4,
+"rpcbind (the RPC port mapper) is not installed. ToolTalk needs it:\n\
+install the rpcbind package (called portmap on some older\n\
+systems), start it, and make it start at boot."));
+	} else if (err == ENETUNREACH || err == EHOSTUNREACH ||
+		   err == EADDRNOTAVAIL || err == ENETDOWN) {
+	    AddDiagnosis(&diag, GETMESSAGE(30, 5,
+"The loopback network (127.0.0.1) is not working.\n\
+Bring up the loopback interface as root, for example:\n\
+    ip link set lo up   or   ifconfig lo0 127.0.0.1 up"));
+	} else if (err == ETIMEDOUT) {
+	    snprintf(buf, sizeof(buf), GETMESSAGE(30, 6,
+"rpcbind on 127.0.0.1 port %d does not answer.\n\
+A firewall may be blocking the loopback network."),
+		     SM_PORTMAP_PORT);
+	    AddDiagnosis(&diag, buf);
+	}
+    }
+
+    /*
+     * 3. ToolTalk looks up this computer by its name; on many fresh
+     *    installs that name is missing from /etc/hosts.
+     */
+    memset(host, 0, sizeof(host));
+    if (gethostname(host, sizeof(host) - 1) == 0 && host[0] != '\0' &&
+	gethostbyname(host) == NULL) {
+	snprintf(buf, sizeof(buf), GETMESSAGE(30, 7,
+"This computer's name \"%s\" cannot be resolved.\n\
+Add it to /etc/hosts as root, for example with this line:\n\
+    127.0.1.1   %s"), host, host);
+	AddDiagnosis(&diag, buf);
+    }
+
+    /*
+     * 4. The home folder must be writable.
+     */
+    home = getenv("HOME");
+    if (home != NULL && *home != '\0' && access(home, W_OK) != 0) {
+	snprintf(buf, sizeof(buf), GETMESSAGE(30, 8,
+"Your home folder %.900s is missing or not writable."), home);
+	AddDiagnosis(&diag, buf);
+    }
+
+    return diag;
+}
 
 
 /*************************************<->*************************************
