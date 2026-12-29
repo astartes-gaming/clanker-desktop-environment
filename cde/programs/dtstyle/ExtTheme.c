@@ -106,13 +106,44 @@ valid_index(palette *p, int i)
     return i >= 0 && i < XmCO_MAX_NUM_COLORS && i < p->num_of_colors;
 }
 
+/*
+ * Which color sets are the windows' (primary) and the selection's
+ * (active title, Motif's select color).  They are the color server's
+ * (dtsession's) choice, the same for every palette; a palette picked
+ * in the Color dialog's list does not carry them on displays without
+ * dynamic colors (every TrueColor one), so ask the color server, as the
+ * dialog does for the palette it starts with (AllocatePaletteCells).
+ */
+static void
+color_roles(palette *p, int *pri, int *act)
+{
+    int        colorUse;
+    short      active, inactive, primary, secondary;
+    XmPixelSet pixels[XmCO_MAX_NUM_COLORS];
+
+    *pri = p->primary;
+    *act = p->active;
+    if (style.display != NULL &&
+	XmeGetPixelData(style.screenNum, &colorUse, pixels,
+			&active, &inactive, &primary, &secondary)) {
+	*pri = primary;
+	*act = active;
+    }
+}
+
 static void
 make_scheme(palette *p, Scheme *s)
 {
-    int pri = valid_index(p, p->primary)   ? p->primary   : 0;
-    int act = valid_index(p, p->active)    ? p->active    : pri;
-    ColorSet *P = &p->color[pri];
-    ColorSet *A = &p->color[act];
+    int pri, act;
+    ColorSet *P, *A;
+
+    color_roles(p, &pri, &act);
+    if (!valid_index(p, pri))
+	pri = 0;
+    if (!valid_index(p, act))
+	act = pri;
+    P = &p->color[pri];
+    A = &p->color[act];
 
     s->bg   = rgb_of(&P->bg);
     s->fg   = rgb_of(&P->fg);
