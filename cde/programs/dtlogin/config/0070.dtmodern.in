@@ -280,7 +280,9 @@ then
 # Written at the first login (0070.dtmodern); dtstyle rewrites it.
 # To turn this off, untick "Apply colors to GTK and Qt applications"
 # in Settings > Color.
-if ! "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null; then
+if "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" start 2>/dev/null; then
+  if [ -n "$GTK_THEME" ]; then GTK_THEME=; export GTK_THEME; fi
+else
   GTK_THEME=CDE; export GTK_THEME
 fi
 GTK2_RC_FILES="$HOME/.themes/CDE/gtk-2.0/gtkrc"
@@ -304,6 +306,12 @@ if [ -r "$HOME/.dt/theming/env" ]; then
   # qt5ct/qt6ct takes the CDE colors from it
   if [ -z "$QT_QPA_PLATFORMTHEME" ]; then
     QT_QPA_PLATFORMTHEME=gtk3; export QT_QPA_PLATFORMTHEME
+  fi
+  # and before a GTK_THEME from elsewhere (/etc/environment...) was
+  # emptied: it hides the theme the settings daemon gives
+  if [ -n "$GTK_THEME" ] &&
+     "${DT_BINPATH:-/usr/dt/bin}/dtxsettings" status 2>/dev/null; then
+    GTK_THEME=; export GTK_THEME
   fi
 elif { [ -f "$HOME/.dt/modern-apps" ] || [ -f "$HOME/.dt/icon-theme" ] ||
        [ -n "$DT_SCALE" ]; } &&
