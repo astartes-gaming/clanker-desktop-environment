@@ -489,14 +489,14 @@ int _DtHelpCeStrHashToKey(
 {
     char c;
     const char * tstr;
-    int key = 0;
+    unsigned int key = 0;	/* unsigned: the shift wraps instead of overflowing */
 
     if (!str) return 0;                  /* RETURN */
 
     for (tstr = str; (c = *tstr++); )
-        key = (key << 1) + c;
+        key = (key << 1) + (unsigned int) c;
 
-    return key;
+    return (int) key;
 }
 
 
