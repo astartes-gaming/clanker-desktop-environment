@@ -2736,7 +2736,10 @@ init_calendar(int argc, char **argv)
 	if (TT_OK != status) {
 	    char *errfmt;
 	    errfmt = CATGETS(calendar->DT_catd, 2, 2,
-			"Could not connect to ToolTalk:\n%s\n");
+			"The desktop messaging service (ToolTalk) is not running.\n"
+			"The reason (for example, rpcbind or ttsession not running)\n"
+			"is written to ~/.dt/errorlog.\n\n"
+			"ToolTalk error: %s\n");
             DieFromToolTalkError( calendar, errfmt, status );
 	}
 

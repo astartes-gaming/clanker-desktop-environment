@@ -101,15 +101,25 @@ DieFromToolTalkError(Calendar *c, char *errfmt, Tt_status status)
 {
     Arg		 args[10];
     Widget	 dialog, dialogShell;
-    char	*errmsg, *statmsg, *title;
+    char	*errmsg, *statmsg, *code, *logmsg;
     XmString	 xms_errmsg, xms_ok, xms_title;
     int		 n;
 
     if (! tt_is_err(status)) return;
 
     statmsg = tt_status_message(status);
-    errmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
-    sprintf(errmsg, errfmt, statmsg);
+    /*
+     * tt_status_message() is "TT_ERR_xxx<tab>long explanation".  The
+     * dialog shows only the TT_ERR_xxx code; the whole text goes to the
+     * error log.
+     */
+    if (statmsg == NULL) statmsg = "";
+    code = XtNewString(statmsg);
+    code[strcspn(code, " \t\n")] = '\0';
+    errmsg = XtMalloc(strlen(errfmt) + strlen(code) + 2);
+    sprintf(errmsg, errfmt, code);
+    logmsg = XtMalloc(strlen(errfmt) + strlen(statmsg) + 2);
+    sprintf(logmsg, errfmt, statmsg);
 
     xms_ok = XmStringCreateLocalized(CATGETS(c->DT_catd, 2, 3, "OK"));
     xms_errmsg = XmStringCreateLocalized(errmsg);
@@ -139,9 +149,11 @@ DieFromToolTalkError(Calendar *c, char *errfmt, Tt_status status)
     XtManageChild(dialog);
     XtRealizeWidget(dialogShell);
 
-    _DtSimpleError("Dtcm", DtWarning, NULL, errmsg);
+    _DtSimpleError("Dtcm", DtWarning, NULL, "%s", logmsg);
 
     XtFree(errmsg);
+    XtFree(logmsg);
+    XtFree(code);
     XmStringFree(xms_ok);
     XmStringFree(xms_errmsg);
     XmStringFree(xms_title);

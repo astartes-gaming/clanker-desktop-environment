@@ -762,8 +762,8 @@ Deleting one of these returns that part of the desktop to its defaults
 - **Something doesn't start or look right**: read `~/.dt/errorlog`.
 - **"The desktop messaging service (ToolTalk) is not running"**: the
   programs can't talk to each other (the Text Editor then runs on its
-  own; the Icon Editor and File Manager quit). `~/.dt/errorlog` has the
-  full ToolTalk error and, from the Session Manager, the likely cause:
+  own and the Calendar keeps working; the Icon Editor and File Manager
+  quit). `~/.dt/errorlog` has the full ToolTalk error and, from the Session Manager, the likely cause:
   usually `rpcbind` is not running or `ttsession` is not installed.
 - **The Front Panel is broken after changes**: delete
   `~/.dt/types/clanker-panel.fp` and `.dt`, then log in again (or use
