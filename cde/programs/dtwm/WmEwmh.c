@@ -146,6 +146,10 @@ static void ProcessNetWmStateFullscreen (ClientData *pCD, long action)
     if (fullscreen) {
 	pCD->fullscreen = True;
 	SetClientState (pCD, MAXIMIZED_STATE, GetTimestamp ());
+	/* a full-screen window covers the others (EWMH): a player or
+	 * slide show going full screen from behind another window must
+	 * not stay hidden under it */
+	Do_Raise (pCD, NULL, STACK_NORMAL);
     }
 }
 
@@ -373,18 +377,61 @@ void SetupWmEwmh (void)
 	    UpdateNetClientList (&wmGD.Screens[scr]);
 }
 
+/* Appends a client window to the list unless it is there already. */
+static void AppendClientWindow (Window **pWins, int *pN, int *pCap,
+    Window client)
+{
+    Window *w;
+    int i;
+
+    for (i = 0; i < *pN && (*pWins)[i] != client; i++)
+	;
+    if (i < *pN)
+	return;
+    if (*pN == *pCap)
+    {
+	if (!(w = (Window *) realloc (*pWins, 2 * *pCap * sizeof (Window))))
+	    return;
+	*pWins = w;
+	*pCap *= 2;
+    }
+    (*pWins)[(*pN)++] = client;
+}
+
+static void AppendTransientTree (Window **pWins, int *pN, int *pCap,
+    ClientData *pcd);
+
+/* Appends a chain of transient siblings, kept top first, bottom first. */
+static void AppendTransientSiblings (Window **pWins, int *pN, int *pCap,
+    ClientData *pcd)
+{
+    if (!pcd)
+	return;
+    AppendTransientSiblings (pWins, pN, pCap, pcd->transientSiblings);
+    AppendTransientTree (pWins, pN, pCap, pcd);
+}
+
+/* Appends a window, then its transients (dialogs), which are above it. */
+static void AppendTransientTree (Window **pWins, int *pN, int *pCap,
+    ClientData *pcd)
+{
+    AppendClientWindow (pWins, pN, pCap, pcd->client);
+    AppendTransientSiblings (pWins, pN, pCap, pcd->transientChildren);
+}
+
 /*
- * _NET_CLIENT_LIST (oldest first) and _NET_CLIENT_LIST_STACKING (bottom
- * to top) on the root window: the managed client windows, for pagers,
- * window switchers, wmctrl, xdotool...  Called when the stacking list
- * changes (WmWinList.c).
+ * _NET_CLIENT_LIST and _NET_CLIENT_LIST_STACKING (bottom to top) on the
+ * root window: the managed client windows, transient dialogs included,
+ * for pagers, window switchers, wmctrl, xdotool...  Called when the
+ * stacking list changes (WmWinList.c).  The stacking list only holds
+ * transient tree leaders, so each leader's dialogs follow it.
  */
 void UpdateNetClientList (WmScreenData *pSD)
 {
     ClientListEntry *e;
     ClientData *pCD;
     Window *wins;
-    int n = 0, cap = 64, i;
+    int n = 0, cap = 64;
 
     if (!pSD || !pSD->managed || wmGD.xa__NET_CLIENT_LIST == None ||
         wmGD.panelOnly)
@@ -399,20 +446,7 @@ void UpdateNetClientList (WmScreenData *pSD)
 	 * ones leave the list) */
 	if (!pCD || e->type != NORMAL_STATE)
 	    continue;
-	for (i = 0; i < n && wins[i] != pCD->client; i++)
-	    ;
-	if (i < n)
-	    continue;
-	if (n == cap)
-	{
-	    Window *w = (Window *) realloc (wins, 2 * cap * sizeof (Window));
-
-	    if (!w)
-		break;
-	    wins = w;
-	    cap *= 2;
-	}
-	wins[n++] = pCD->client;
+	AppendTransientTree (&wins, &n, &cap, pCD);
     }
     XChangeProperty (DISPLAY, pSD->rootWindow,
 	wmGD.xa__NET_CLIENT_LIST_STACKING, XA_WINDOW, 32, PropModeReplace,

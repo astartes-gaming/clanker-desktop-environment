@@ -617,6 +617,8 @@ void AddTransient (WmWorkspaceData *pWS, ClientData *pCD)
 	StackTransientWindow (pCD);
     }
 
+    /* the new dialog joins _NET_CLIENT_LIST */
+    UpdateNetClientList (pSD);
 
 } /* END OF FUNCTION AddTransient */
 
@@ -798,6 +800,9 @@ void DeleteTransient (ClientData *pCD)
 	      pcdPrev->transientSiblings = pCD->transientSiblings;
 	}
     }
+
+    /* a closed dialog leaves _NET_CLIENT_LIST */
+    UpdateNetClientList (pCD->pSD);
 
 } /* END OF FUNCTION DeleteTransient */
 
