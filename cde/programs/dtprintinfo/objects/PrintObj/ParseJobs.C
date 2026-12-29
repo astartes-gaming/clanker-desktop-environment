@@ -445,10 +445,13 @@ JobOutputType DetermineOutput(char *output)
 #ifdef aix
 void LocalPrintJobs(char *printer, char **job_list, int *n_jobs)
 {
-   char *output;
-   char *cmd = new char[60];
+   char *output = NULL;
+   // The name is quoted and can be any length: size the buffer for it.
+   char *qp = ShellQuote(printer);
+   char *cmd = new char[strlen(qp) + 20];
 
-   sprintf(cmd, "LANG=C enq -LP%s", printer);
+   sprintf(cmd, "LANG=C enq -LP%s", qp);
+   delete [] qp;
    Invoke *_thread = new Invoke(cmd, &output);
 
    // run as user's UID, but with privileges from root
@@ -459,7 +462,7 @@ void LocalPrintJobs(char *printer, char **job_list, int *n_jobs)
    SETEUID(getuid());
 
    delete [] cmd;
-   delete output;
+   free(output);	// malloc'd by Invoke
    delete _thread;
 }
 #endif

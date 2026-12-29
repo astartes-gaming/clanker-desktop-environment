@@ -142,11 +142,11 @@ Queue::~Queue()
 #ifdef aix
    int i;
    for (i = 0; i < n_devices; i++)
-      delete local_devices[i];
-   delete local_devices;
+      delete [] local_devices[i];
+   delete [] local_devices;
 #endif
-   delete remote_server;
-   delete remote_printer;
+   free(remote_server);	// strdup'd in LoadAttributes
+   free(remote_printer);
    free(_preloaded);
 }
 
