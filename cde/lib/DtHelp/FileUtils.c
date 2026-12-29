@@ -424,7 +424,8 @@ char * _DtHelpFileLocate (
        /* _DtHelpFileTraceToFile() needs a malloc'd string */
        /* 10: leaves room for add'l suffixes */
        pathName = MyMalloc(sizeof(char) * (strlen(filespec)+10)); 
-       pathName = strcpy(pathName,filespec);
+       if (NULL == pathName) return NULL;		/* RETURN: error */
+       strcpy(pathName,filespec);
        _DtHelpCeCompressPathname(pathName); /* compress out relative paths */
        if ( _DtHelpFileTraceToFile(&pathName,accessMode,&foundPath) )
           return foundPath;                         /* RETURN */

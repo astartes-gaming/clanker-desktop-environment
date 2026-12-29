@@ -8163,7 +8163,12 @@ ResolveSpcInfo(
 							ElCharSet(my_struct);
 
 		if (-1 == _DtHelpDupFontHints(&(spcInfo->spc_fonts)))
+		  {
+		    /* the name is still the element's: only free ours */
+		    free(spcInfo);
+		    free(pReg);
 		    return -1;
+		  }
 	      }
 
 	    /*

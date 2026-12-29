@@ -1168,6 +1168,10 @@ _DtHelpCeCompressPathname ( char	*basePath )
 	return -1;
       }
 
+    /*
+     * The path is shortened in place, so the copies overlap: use
+     * memmove, not strcpy.
+     */
     do
       {
 	/*
@@ -1191,13 +1195,13 @@ _DtHelpCeCompressPathname ( char	*basePath )
 	 * check for //
 	 */
 	if (char1 == True && ptr[1] == '/')
-	    strcpy (ptr, (ptr + 1));
+	    memmove (ptr, ptr + 1, strlen (ptr + 1) + 1);
 
 	/*
 	 * check for /./
 	 */
 	else if (char2 == True && ptr[1] == '.' && ptr[2] == '/')
-	    strcpy (ptr, (ptr + 2));
+	    memmove (ptr, ptr + 2, strlen (ptr + 2) + 1);
 
 	/*
 	 * check for /../
@@ -1209,13 +1213,13 @@ _DtHelpCeCompressPathname ( char	*basePath )
 	     * directory change.
 	     */
 	    if (prevPtr == NULL)
-	        strcpy (ptr, (ptr + 3));
+	        memmove (ptr, ptr + 3, strlen (ptr + 3) + 1);
 	    else
 	      {
 		/*
 		 * compress the /../
 		 */
-		strcpy (prevPtr, (ptr + 3));
+		memmove (prevPtr, ptr + 3, strlen (ptr + 3) + 1);
 
 		/*
 		 * reset the current pointer
