@@ -352,7 +352,11 @@ static DialogClass findClassRec =
 };
 
 DialogClass * findClass = (DialogClass *) &findClassRec;
-char *buffer;
+/* Folders still to grep for "Find by contents": each entry is
+ * "folder/pattern" followed by a NUL (a folder name may hold a ','
+ * or anything else but a NUL), bufferLen bytes in all. */
+static char *buffer;
+static int bufferLen;
 static char *ptr;
 
 
@@ -388,6 +392,7 @@ Create(
 
    /* Initialize some global varibles */
    buffer = NULL;
+   bufferLen = 0;
    ptr = NULL;
 
    /*  Allocate the find file dialog instance record.  */
@@ -1479,6 +1484,7 @@ StopSearch(
    XmUpdateDisplay (w);
    XtFree(buffer);
    buffer = NULL;
+   bufferLen = 0;
    ptr = NULL;
 }
 
@@ -2042,7 +2048,6 @@ ExecuteGrep( FindRec * find_rec)
    String command;
    Arg args[1];
    char *contents;
-   char *ptr2;
    char *slash;
    int item_count;
    char * title;
@@ -2059,16 +2064,17 @@ ExecuteGrep( FindRec * find_rec)
 
    (void) strcat (command, "-e ");	/* a pattern may start with '-' */
    command = AppendQuoted (command, &commandLen, contents);
+   XtFree (contents);
 
    if( ptr == NULL)
       ptr = buffer;
 
-   ptr2 = DtStrchr(ptr, ',');
-   if(ptr2 == NULL)
+   if (ptr == NULL || ptr >= buffer + bufferLen)
    {
       XtFree ((char *) command);
       XtFree(buffer);
       buffer = NULL;
+      bufferLen = 0;
       ptr = NULL;
       if(find_rec->popenId != NULL)
          (void) fclose (find_rec->popenId);
@@ -2112,7 +2118,6 @@ ExecuteGrep( FindRec * find_rec)
    }
    else
    {
-      *ptr2 = '\0';
       command = GrowBuffer (command, &commandLen, (int) strlen (ptr) + 3);
 
       /* Add "folder/pattern" to the command string: the folder quoted,
@@ -2129,9 +2134,7 @@ ExecuteGrep( FindRec * find_rec)
       }
       else
          command = AppendGlob (command, &commandLen, ptr);
-      *ptr2 = ',';
-      *ptr2++;
-      ptr = ptr2;
+      ptr += strlen (ptr) + 1;           /* the next entry */
    }
 
    /* Add the redirector for stderr, so it is disabled */
@@ -2159,12 +2162,6 @@ ExecuteGrep( FindRec * find_rec)
 
    XtFree ((char *) command);
 
-   if(ptr == NULL)
-   {
-      XtFree(buffer);
-      buffer = NULL;
-      ptr = NULL;
-   }
    return (True);
 }
 
@@ -2254,7 +2251,9 @@ AlternateInputHandler(
       if (offset > 0)
       {
          buf[offset] = '\0';
-         buf = (String) DtEliminateDots (buf);
+         /* Cleans up the path in place; leaves a path longer than
+          * MAXPATHLEN (find goes deeper than that) as it is */
+         (void) DtEliminateDots (buf);
 
          if ((stat (buf, &stat_data) == 0) ||
              (lstat (buf, &stat_data) == 0))
@@ -2268,6 +2267,7 @@ AlternateInputHandler(
                                                         NULL, NULL, NULL);
                if (_DtCheckForDataTypeProperty(file_type, "invisible"))
                   findptr = NULL;
+               DtDtsFreeDataType (file_type);
             }
 
             /*  Add string to the scrolled list of matches  */
@@ -2354,10 +2354,6 @@ AlternateInputHandler2(
    struct stat stat_data;
    char * content;
 
-   content = XmTextFieldGetString (find_rec->fileNameFilter);
-   if(strcmp(content, "") == 0)
-      content = XtNewString("*");
-
   /* Abort if the pipe has already been closed */
 
    if (find_rec->popenId == NULL) {
@@ -2368,6 +2364,13 @@ AlternateInputHandler2(
       XtSetValues (find_rec->form, args, 1);
 
       return;
+   }
+
+   content = XmTextFieldGetString (find_rec->fileNameFilter);
+   if(strcmp(content, "") == 0)
+   {
+      XtFree (content);
+      content = XtNewString("*");
    }
 
    /* Allocate some buffer, if this is the first time here */
@@ -2407,7 +2410,9 @@ AlternateInputHandler2(
       if (offset > 0)
       {
          buf[offset] = '\0';
-         buf = (String) DtEliminateDots (buf);
+         /* Cleans up the path in place; leaves a path longer than
+          * MAXPATHLEN (find goes deeper than that) as it is */
+         (void) DtEliminateDots (buf);
 
          if ((stat (buf, &stat_data) == 0) ||
              (lstat (buf, &stat_data) == 0))
@@ -2416,22 +2421,15 @@ AlternateInputHandler2(
 
             if (findptr)
             {
-               /* save it with the content, */
-               if(buffer == NULL)
-               {
-                  buffer = (char *)XtMalloc(strlen(findptr) + strlen(content) + 3);
-                  strcpy(buffer, findptr);
-               }
-               else
-               {
-                  int size;
-                  size = strlen(findptr) + strlen(buffer) + strlen(content) +4;
-                  buffer = (char *)XtRealloc(buffer, size);
-                  strcat(buffer, findptr);
-               }
-               strcat(buffer, "/");
-               strcat(buffer, content);
-               strcat(buffer, ",");
+               /* save "folder/pattern" and its NUL */
+               int len = (int) strlen (findptr);
+               int clen = (int) strlen (content);
+
+               buffer = XtRealloc (buffer, bufferLen + len + clen + 2);
+               memcpy (buffer + bufferLen, findptr, len);
+               buffer[bufferLen + len] = '/';
+               memcpy (buffer + bufferLen + len + 1, content, clen + 1);
+               bufferLen += len + clen + 2;
             }
          }
       }
@@ -2527,7 +2525,9 @@ AlternateInputHandler3(
       if (offset > 0)
       {
          buf[offset] = '\0';
-         buf = (String) DtEliminateDots (buf);
+         /* Cleans up the path in place; leaves a path longer than
+          * MAXPATHLEN (find goes deeper than that) as it is */
+         (void) DtEliminateDots (buf);
 
          if ((stat (buf, &stat_data) == 0) ||
              (lstat (buf, &stat_data) == 0))
