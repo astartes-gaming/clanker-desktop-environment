@@ -129,6 +129,85 @@ err:
 }
 
 
+/*
+ * A client may ask to start maximized or full screen by setting
+ * _NET_WM_STATE before it maps its window: GTK and Qt do this for
+ * --maximize / --fullscreen options and when they reopen a window that
+ * was maximized (Kate, Dolphin, xfce4-terminal...).  Apply the states
+ * dtwm supports, and take the ones it does not apply out of the
+ * property, so that it never says a window is maximized when it is not
+ * (the client would then show the wrong Maximize/Restore state).
+ */
+static void ApplyInitialNetWmState (ClientData *pCD)
+{
+    Atom *states = NULL;
+    Atom actualType;
+    int actualFormat;
+    unsigned long i, n = 0, leftover;
+    Boolean vert = False, horz = False, full = False;
+    Boolean above = False, below = False;
+    Atom handled[5];
+
+    if (wmGD.xa__NET_WM_STATE == None ||
+	!HasProperty (pCD, wmGD.xa__NET_WM_STATE))
+	return;
+    /* a state dtwm restored itself (session, restart) wins */
+    if (pCD->maxConfig || pCD->fullscreen)
+	return;
+
+    if (XGetWindowProperty (DISPLAY, pCD->client, wmGD.xa__NET_WM_STATE,
+			    0L, 64L, False, XA_ATOM, &actualType,
+			    &actualFormat, &n, &leftover,
+			    (unsigned char **) &states) != Success)
+	return;
+    if (states && actualType == XA_ATOM && actualFormat == 32)
+    {
+	for (i = 0; i < n; i++)
+	{
+	    if (states[i] == wmGD.xa__NET_WM_STATE_MAXIMIZED_VERT)
+		vert = True;
+	    else if (states[i] == wmGD.xa__NET_WM_STATE_MAXIMIZED_HORZ)
+		horz = True;
+	    else if (states[i] == wmGD.xa__NET_WM_STATE_FULLSCREEN)
+		full = True;
+	    else if (states[i] == wmGD.xa__NET_WM_STATE_ABOVE)
+		above = True;
+	    else if (states[i] == wmGD.xa__NET_WM_STATE_BELOW)
+		below = True;
+	}
+    }
+    if (states)
+	XFree ((char *) states);
+    if (!(vert || horz || full || above || below))
+	return;
+
+    handled[0] = wmGD.xa__NET_WM_STATE_MAXIMIZED_VERT;
+    handled[1] = wmGD.xa__NET_WM_STATE_MAXIMIZED_HORZ;
+    handled[2] = wmGD.xa__NET_WM_STATE_FULLSCREEN;
+    handled[3] = wmGD.xa__NET_WM_STATE_ABOVE;
+    handled[4] = wmGD.xa__NET_WM_STATE_BELOW;
+    UpdateNetWmState (pCD->client, handled, 5, _NET_WM_STATE_REMOVE);
+
+    /* minimized, or on another workspace: it starts in the normal state */
+    if (pCD->clientState != NORMAL_STATE)
+	return;
+
+    if (full && (pCD->clientFunctions & MWM_FUNC_MAXIMIZE))
+	ProcessNetWmState (pCD, _NET_WM_STATE_ADD,
+			   wmGD.xa__NET_WM_STATE_FULLSCREEN, None);
+    else if (vert && horz && (pCD->clientFunctions & MWM_FUNC_MAXIMIZE))
+	ProcessNetWmState (pCD, _NET_WM_STATE_ADD,
+			   wmGD.xa__NET_WM_STATE_MAXIMIZED_VERT,
+			   wmGD.xa__NET_WM_STATE_MAXIMIZED_HORZ);
+    if (above)
+	ProcessNetWmState (pCD, _NET_WM_STATE_ADD,
+			   wmGD.xa__NET_WM_STATE_ABOVE, None);
+    else if (below)
+	ProcessNetWmState (pCD, _NET_WM_STATE_ADD,
+			   wmGD.xa__NET_WM_STATE_BELOW, None);
+}
+
+
 
 /*************************************<->*************************************
  *
@@ -744,6 +823,7 @@ ManageWindow (WmScreenData *pSD, Window clientWindow, long manageFlags)
     }
 
     ApplyPrematureClientMessages (pCD);
+    ApplyInitialNetWmState (pCD);
 
     if (!HasProperty (pCD, wmGD.xa__NET_WM_STATE))
 	UpdateNetWmState (pCD->client, NULL, 0, _NET_WM_STATE_REMOVE);
