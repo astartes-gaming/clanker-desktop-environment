@@ -822,7 +822,11 @@ _DtTermPrimFillScreenGap(Widget w)
 			    short eCount;
 			    enhValue *eValues = (enhValue *)NULL;
 
-			    overflowChars = (termChar *) XtMalloc(BUFSIZ * sizeof (termChar));
+			    /* overflow is at most "length" characters,
+			     * each up to sizeof(wchar_t) bytes wide...
+			     */
+			    overflowChars = (termChar *) XtMalloc(
+				    (length + 1) * sizeof (wchar_t));
 			    /* Perpetuate the enhancements. */
 			    for (eCol = 0; eCol < length; eCol += eCount)
 			    {
@@ -833,6 +837,13 @@ _DtTermPrimFillScreenGap(Widget w)
 				    if ((eValues == (enhValue *)NULL) ||
 					(eCount <= 0))
 					break;
+
+				    /* the count runs to the line's width,
+				     * which can be past "length" after the
+				     * window got narrower...
+				     */
+				    if (eCount > length - eCol)
+					eCount = length - eCol;
 
 				    for (eIndex = 0;
 					 eIndex < NUM_ENH_FIELDS(tBuffer);
@@ -957,7 +968,9 @@ DoInsert(Widget w, unsigned char *buffer, int length, Boolean *wrapped)
     }
 
     /* insert the text... */
-    returnChars = (termChar *) XtMalloc(BUFSIZ * sizeof (termChar));
+    /* the overflow is at most "length" characters... */
+    returnChars = (termChar *) XtMalloc(MAX(BUFSIZ, length + 1) *
+	    sizeof (termChar));
     newWidth = _DtTermPrimBufferInsert(tBuffer,	/* TermBuffer		*/
 	    tpd->topRow + tpd->cursorRow,		/* row			*/
 	    tpd->cursorColumn,			/* column		*/

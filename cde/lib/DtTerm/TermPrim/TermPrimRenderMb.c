@@ -614,7 +614,9 @@ DoInsertWc(Widget w, wchar_t *wcBuffer, int wcBufferLen, Boolean *wrapped)
     }
 
     /* insert the text... */
-    returnChars = (wchar_t *) XtMalloc(BUFSIZ * sizeof (wchar_t));
+    /* the overflow is at most "wcBufferLen" characters... */
+    returnChars = (wchar_t *) XtMalloc(MAX(BUFSIZ, wcBufferLen + 1) *
+	    sizeof (wchar_t));
     newWidth = _DtTermPrimBufferInsertWc(tBuffer,       /* TermBuffer	    */
 	    tpd->topRow + tpd->cursorRow,	        /* row		    */
 	    tpd->cursorColumn,			        /* column	    */

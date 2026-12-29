@@ -1669,7 +1669,13 @@ InitOrResizeTermBuffer(Widget w)
 			(void) _DtTermPrimBufferSetLineWidth(tpd->historyBuffer,
 							     tpd->lastUsedHistoryRow,
 							     0);
-			overflowChars = (termChar *) XtMalloc(BUFSIZ * sizeof (termChar));
+			/* the history buffer may already be narrower than
+			 * this line, and _DtTermPrimBufferInsert() returns
+			 * up to "length" characters of overflow, each up to
+			 * sizeof(wchar_t) bytes wide...
+			 */
+			overflowChars = (termChar *) XtMalloc(
+				(MAX(length, 1) + 1) * sizeof (wchar_t));
 			(void) _DtTermPrimBufferInsert(tpd->historyBuffer,
 						       tpd->lastUsedHistoryRow,
 						       0, c1, length, False,
@@ -1832,20 +1838,37 @@ InitOrResizeTermBuffer(Widget w)
 		    termClassPart->sizeOfBuffer,
 		    termClassPart->sizeOfLine,
 		    termClassPart->sizeOfEnh);
+	    if (!tpd->historyBuffer && (tpd->historyBufferRows > 0)) {
+		/* not enough memory for the scroll-back: run with none
+		 * (as with saveLines 0) rather than fail...
+		 */
+		tpd->historyBufferRows = 0;
+		tpd->bufferRowRatio = 100;
+		tpd->historyBuffer = (*(termClassPart->buffer_create_proc))(
+			w,
+			tpd->historyBufferRows,
+			tw->term.columns,
+			termClassPart->sizeOfBuffer,
+			termClassPart->sizeOfLine,
+			termClassPart->sizeOfEnh);
+	    }
+	}
+
+	/* check for error before the buffers are used... */
+	if (!tpd->termBuffer ||
+		(tpd->useHistoryBuffer && !tpd->historyBuffer)) {
+	    /*DKS: this needs to be cleaned up... */
+	    (void) fprintf(stderr, "unable to create termBuffer\n");
+	    (void) exit(1);
+	}
+
+	if (tpd->useHistoryBuffer) {
 	    (void) _DtTermPrimBufferSetLinks(tpd->termBuffer,
 		    tpd->historyBuffer,
 		    NULL);
 	    (void) _DtTermPrimBufferSetLinks(tpd->historyBuffer,
 		    NULL,
 		    tpd->termBuffer);
-	}
-
-	/* check for error... */
-	if (!tpd->termBuffer ||
-		(tpd->useHistoryBuffer && !tpd->historyBuffer)) {
-	    /*DKS: this needs to be cleaned up... */
-	    (void) fprintf(stderr, "unable to create termBuffer\n");
-	    (void) exit(1);
 	}
 
 	/* malloc a set of scrollRefreshRows... */
