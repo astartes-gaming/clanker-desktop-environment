@@ -635,7 +635,8 @@ Tt_status _Tt_session::
 parsed_address(_Tt_string &addr_string)
 {
 #define IPVADDRLEN	16
-	char		session_host[IPVADDRLEN];
+	// %16s stores up to 16 characters plus the terminating NUL.
+	char		session_host[IPVADDRLEN + 1];
 	char		strid[BUFSIZ];
 	int		junk_version = 1;
 	Tt_status	status;
