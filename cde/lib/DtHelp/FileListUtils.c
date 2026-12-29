@@ -273,7 +273,7 @@ static int ScanDirForFiles(
         /* and a match is found */
 	if ( NULL != matchedSuffix ) 
 	{
-           Boolean mod;
+           Boolean mod = False;
 
            /* then generate the full path and add to the list */
 	   strcpy (ptr, result->d_name);
@@ -452,6 +452,11 @@ Boolean _DtHelpFileListAddFile (
    /* init the variable */
    memset(&addFile, 0, sizeof(addFile));
 
+   /* the info proc does not set *ret_mod on every path (for example
+    * when the volume can't be opened): a stale True made the caller
+    * free the font list it still uses. */
+   if (ret_mod) *ret_mod = False;
+
    /* if no full file path, go look for it */
    if (NULL == fullFilePath || fullFilePath[0] == EOS) 
        return False;       /* RETURN : incomplete file spec */
@@ -596,6 +601,9 @@ int _DtHelpFileListScanPaths (
     /* get the locale */
     loc = _DtHelpGetLocale();
     if (NULL == loc || EOS == loc[0]) loc = strdup(LANG_C_STR);
+
+    /* no fonts added yet; ScanDirForFiles only ORs into this */
+    *ret_mod = False;
 
     /* zero found */
     if (scanProc) (*scanProc)(0,clientData);
