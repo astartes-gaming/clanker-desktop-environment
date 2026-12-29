@@ -311,6 +311,19 @@ $ Current CDE Help menu
 82 About Terminal
 83 About Terminal
 
+$ Clanker: Edit > Find... (search the scrollback)
+84 Find...
+85 F
+86 Ctrl Shift<Key>f
+87 Ctrl+Shift+F
+88 Terminal - Find
+89 Find:
+90 Find Next
+91 Find Previous
+92 Ignore case
+93 Close
+94 Not found
+
 $set 9
 $ ****** Module: TermTerminalDialog.c
 $ These are the messages for the terminal options dialog

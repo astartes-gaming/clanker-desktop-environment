@@ -145,6 +145,16 @@ _termSelectInSelection
     short  *selLength
 );
 
+/* Clanker: find text in the history and screen, scroll to it, select it */
+extern Boolean
+_DtTermPrimSelectFind
+(
+    Widget w,
+    const char *text,
+    Boolean backward,
+    Boolean ignoreCase
+);
+
 /* Clanker: Ctrl+click opens the web address under the pointer */
 extern void
 _DtTermPrimSelectOpenUrl
