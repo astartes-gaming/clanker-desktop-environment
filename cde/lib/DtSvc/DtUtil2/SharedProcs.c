@@ -113,8 +113,9 @@ _DtStripSpaces(
       i++;
    }
 
-   /* Copy over the leading spaces */
-   strcpy(string, string + i);
+   /* Copy over the leading spaces (the ranges overlap: strcpy can't) */
+   if (i > 0)
+      memmove(string, string + i, strlen(string + i) + 1);
 
    /* Drop out, if the string is now empty */
    if ((i = strlen(string) - 1) < 0)
