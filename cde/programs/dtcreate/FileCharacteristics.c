@@ -317,6 +317,7 @@ void ParseAndUpdateID(FiletypeData *pFtD)
   /* Allocate buffer and fill with ID info.                                 */
   /**************************************************************************/
   if (size > 0) {
+    size += 1;                                     /* For the NUL */
     ptr = XtMalloc(size);
     if (ptr) {
        memset(ptr, 0, size);
