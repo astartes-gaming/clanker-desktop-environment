@@ -374,8 +374,8 @@ GetResource(XrmDatabase database, char *parentname, char *parentclass,
     char        fullclass[1024];
     int         len;
 
-    sprintf(fullname, "%s.%s", parentname, name);
-    sprintf(fullclass, "%s.%s", parentclass, class);
+    snprintf(fullname, sizeof(fullname), "%s.%s", parentname, name);
+    snprintf(fullclass, sizeof(fullclass), "%s.%s", parentclass, class);
     if (XrmGetResource(database, fullname, fullclass, &type, &value)) {
 	string = value.addr;
 	len = value.size;
@@ -625,7 +625,7 @@ GetResources(int argc, char *argv[])
 	(void) XrmMergeDatabases(serverDB, &RDB);
     } else {
 	char        buf[1024];
-	sprintf(buf, "%s/.Xdefaults", homeenv);
+	snprintf(buf, sizeof(buf), "%s/.Xdefaults", homeenv);
 	homeDB = XrmGetFileDatabase(buf);
 	(void) XrmMergeDatabases(homeDB, &RDB);
     }
@@ -642,17 +642,17 @@ GetResources(int argc, char *argv[])
     if (!strcmp(mode, randomstring))
 	mode = LockProcs[random() % (NUMPROCS - 2)].cmdline_arg;
 
-    sprintf(modename, "%s.%s", ProgramName, mode);
-    sprintf(modeclass, "%s.%s", classname, mode);
+    snprintf(modename, sizeof(modename), "%s.%s", ProgramName, mode);
+    snprintf(modeclass, sizeof(modeclass), "%s.%s", classname, mode);
 
 
     /*********************************************************************/
     /** New code for AIX                                                **/
     /** We must build the specifier fields of the modeTable on the fly. **/
     /*********************************************************************/
-    sprintf(delaySpecifier,      ".%s.delay",      mode);
-    sprintf(batchcountSpecifier, ".%s.batchcount", mode);
-    sprintf(saturationSpecifier, ".%s.saturation", mode);
+    snprintf(delaySpecifier, sizeof(delaySpecifier), ".%s.delay",      mode);
+    snprintf(batchcountSpecifier, sizeof(batchcountSpecifier), ".%s.batchcount", mode);
+    snprintf(saturationSpecifier, sizeof(saturationSpecifier), ".%s.saturation", mode);
     modeTable[0].specifier = delaySpecifier;
     modeTable[1].specifier = batchcountSpecifier;
     modeTable[2].specifier = saturationSpecifier;
