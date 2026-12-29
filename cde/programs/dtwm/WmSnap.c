@@ -30,6 +30,7 @@
 #include "WmGlobal.h"
 #include "WmSnap.h"
 #include "WmPanelHide.h"
+#include "WmSysTray.h"
 #include "WmWinConf.h"
 #include "WmWinState.h"
 #include "WmWrkspace.h"
@@ -238,6 +239,27 @@ SnapZoneRect (ClientData *pcd, int zone, int ptrX, int ptrY,
 		head.h -= py + ph - head.y;
 		head.y = py + ph;
 	    }
+	}
+    }
+
+    /* Clanker: likewise clear of a column of system tray tiles
+     * (Dtwm*systemTrayMode: tiles) along the left or right edge. */
+    if (zone != SNAP_ZONE_TOP)
+    {
+	int tx, ty, tw, th;
+
+	if (SysTrayTilesRect (&tx, &ty, &tw, &th) &&
+	    tx < head.x + head.w && tx + tw > head.x &&
+	    ty < head.y + head.h && ty + th > head.y && tw < head.w / 4)
+	{
+	    if (tx + tw / 2 > head.x + head.w / 2)	/* right */
+		head.w = tx - head.x;
+	    else					/* left */
+	    {
+		head.w -= tx + tw - head.x;
+		head.x = tx + tw;
+	    }
+	    half = head.w / 2;
 	}
     }
 
