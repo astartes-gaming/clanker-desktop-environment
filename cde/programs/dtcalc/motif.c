@@ -238,6 +238,7 @@ static void create_popup(Widget parent);
 static void popupModeCB(Widget, XtPointer, XtPointer);
 static void extraModeCB(Widget, XtPointer, XtPointer);
 static void add_extra_modes(Widget menu, Boolean optionMenu);
+static void add_history_button(Widget menu);
 
 static char translations_return[] = "<Key>Return:ManagerGadgetSelect()";
 static Boolean NoDisplay=False;
@@ -3350,6 +3351,29 @@ add_extra_modes(Widget menu, Boolean optionMenu)
 }
 
 static void
+historyCB(Widget w, XtPointer client_data, XtPointer call_data)
+{
+  history_show(X->kframe);
+}
+
+/* Clanker: "History..." (history.c), in the Options and popup menus. */
+static void
+add_history_button(Widget menu)
+{
+  XmString label;
+  Widget b;
+
+  label = XmStringCreateLocalized(GETMESSAGE(8, 6, "History..."));
+  b = XtVaCreateManagedWidget("history", xmPushButtonWidgetClass, menu,
+                              XmNlabelString, label,
+                              XmNmnemonic,
+                              XStringToKeysym(GETMESSAGE(8, 7, "i")),
+                              NULL);
+  XmStringFree(label);
+  XtAddCallback(b, XmNactivateCallback, historyCB, NULL);
+}
+
+static void
 create_menu_bar(Widget parent)
 {
    int n;
@@ -3455,6 +3479,8 @@ create_menu_bar(Widget parent)
    XmStringFree(labelString);
    XtAddCallback(child, XmNactivateCallback, (XtCallbackProc)new_cf_value,
                                                       (XtPointer)(int)M_CON);
+
+   add_history_button(lastMenuPane);
 
    child = (Widget)XmCreateSeparatorGadget(lastMenuPane, "separator",args,0);
    XtManageChild(child);
@@ -3900,6 +3926,9 @@ create_popup(Widget parent)
 					  NULL);
   XtAddCallback(X->enterConst, XmNactivateCallback,(XtCallbackProc)new_cf_value,
                                                       (XtPointer)(int)M_CON);
+
+/* Clanker: the History window of results. */
+  add_history_button(X->popupMenu);
 
   XtCreateManagedWidget("separator", xmSeparatorWidgetClass,
                                                   X->popupMenu, NULL, 0) ;

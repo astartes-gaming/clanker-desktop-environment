@@ -589,6 +589,12 @@ or right-click menu:
 - **Everyday**: percent of a number, percent change, a discount, a tip
   split between people, and adding or removing tax.
 
+**Options > History...** (also in the right-click menu) lists the last
+50 results of the session, newest first, as `12 + 30 = 42`. Select one
+and press **Copy** to put the result on the clipboard, or **Use** (or
+double-click it) to put it back in the display. The history is not
+saved when the Calculator closes.
+
 The Xfce applications use your CDE palette and follow palette changes
 live; Konsole gets the CDE color scheme. When the chosen application is
 not installed, CDE's own opens instead, so nothing breaks. Install them
