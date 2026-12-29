@@ -32,6 +32,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <ctype.h>
 #include <sys/param.h>
 #include <X11/Intrinsic.h>
@@ -359,6 +360,9 @@ getClientResource(char *clientID, char *fmtStr)
     char *resourceType;
     XrmValue resourceValue;
 
+    /* (fmtStr has one %s, for clientID) */
+    if (strlen(fmtStr) + strlen(clientID) >= MAX_RESOURCE_LEN)
+	return (char *)NULL;
     sprintf(resourceBuf, fmtStr, clientID);
     if (XrmGetResource(wmGD.clientResourceDB, resourceBuf, resourceBuf,
 		       &resourceType, &resourceValue))
@@ -374,10 +378,20 @@ getClientResource(char *clientID, char *fmtStr)
 static char *
 getXSMPResource(ClientData *pCD, int resourceFlag, char *fmtStr)
 {
-    if (RESTORE_RESOURCE(pCD, resourceFlag))
-	return getClientResource(pCD->smClientID, fmtStr);
+    char *value;
 
-    return (char *)NULL;
+    if (!RESTORE_RESOURCE(pCD, resourceFlag))
+	return (char *)NULL;
+
+    /* saved under SM_CLIENT_ID + window role (see ProcessSmClientID);
+     * a dtwm.db written before that has the bare SM_CLIENT_ID */
+    if (pCD->smClientKey &&
+	(value = getClientResource(pCD->smClientKey, fmtStr)) != (char *)NULL)
+	return value;
+    if (pCD->smClientKey && strcmp(pCD->smClientKey, pCD->smClientID) != 0 &&
+	getClientResource(pCD->smClientKey, "Client.%s") != (char *)NULL)
+	return (char *)NULL;	/* this window has its own entry */
+    return getClientResource(pCD->smClientID, fmtStr);
 }
 
 /*
@@ -698,7 +712,7 @@ saveXSMPClient(FILE *fp, ClientData *pCD)
 {
     int clientX, clientY;
     unsigned int clientWd, clientHt;
-    char *clientID = pCD->smClientID;
+    char *clientID = pCD->smClientKey ? pCD->smClientKey : pCD->smClientID;
 
     fprintf(fp, dbClientFormat, XSMPClientStr, clientID, clientID);
 

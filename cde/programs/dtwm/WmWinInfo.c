@@ -35,6 +35,7 @@
  * Included Files:
  */
 
+#include <ctype.h>
 #include "WmGlobal.h"
 #include "WmICCC.h"
 #include "WmResNames.h"
@@ -217,6 +218,7 @@ GetClientInfo (WmScreenData *pSD, Window clientWindow, long manageFlags)
     pCD->clientEntry.pCD = NULL;
 
     pCD->smClientID = (String)NULL;
+    pCD->smClientKey = (String)NULL;
 
     pCD->fullscreen = False;
     pCD->fullscreenAuto = True;
@@ -848,30 +850,97 @@ ProcessWmClass (ClientData *pCD)
  * 
  *************************************<->***********************************/
 
-void 
-ProcessSmClientID (ClientData *pCD)
+/* A short 8-bit string property (SM_CLIENT_ID, WM_WINDOW_ROLE), or NULL.
+ * Longer than 255 bytes is refused: these are short ids, and dtwm.db
+ * resource names are built from them in fixed-size buffers. */
+static char *
+GetShortStringProperty (Window w, Atom property)
 {
     Atom actualType;
     int actualFormat;
     unsigned long nitems, leftover;
-    char *clientID;
+    unsigned char *value = NULL;
+
+    if (XGetWindowProperty (DISPLAY, w, property, 0L, 64L, False,
+			    AnyPropertyType, &actualType, &actualFormat,
+			    &nitems, &leftover, &value) == Success &&
+	actualType != None && actualFormat == 8 && value &&
+	nitems > 0 && nitems < 256 && !leftover && value[0])
+	return (char *) value;
+    if (value)
+	XFree ((char *) value);
+    return NULL;
+}
+
+void 
+ProcessSmClientID (ClientData *pCD)
+{
+    static Atom xa_WM_CLIENT_LEADER = None;
+    static Atom xa_WM_WINDOW_ROLE = None;
+    Atom actualType;
+    int actualFormat;
+    unsigned long nitems, leftover;
+    Window *leader = NULL;
+    char *role, *key, *p;
 
     if (pCD->smClientID != (String)NULL)
     {
 	XFree(pCD->smClientID);
 	pCD->smClientID = (String)NULL;
     }
-
-    if ((XGetWindowProperty(DISPLAY, pCD->client, wmGD.xa_SM_CLIENT_ID,
-			    0L, (long)1000000, False, AnyPropertyType,
-			    &actualType, &actualFormat, &nitems,
-			    &leftover, (unsigned char **)&clientID)
-	 == Success) &&
-	(actualType != None) && (actualFormat == 8))
+    if (pCD->smClientKey != (String)NULL)
     {
-	/* the SM_CLIENT_ID property exists for the client window */
-	pCD->smClientID = clientID;
+	XtFree(pCD->smClientKey);
+	pCD->smClientKey = (String)NULL;
     }
+    if (xa_WM_CLIENT_LEADER == None)
+    {
+	xa_WM_CLIENT_LEADER = XInternAtom (DISPLAY, "WM_CLIENT_LEADER", False);
+	xa_WM_WINDOW_ROLE = XInternAtom (DISPLAY, "WM_WINDOW_ROLE", False);
+    }
+
+    /* the SM_CLIENT_ID property on the client window (Motif programs) */
+    pCD->smClientID = GetShortStringProperty (pCD->client,
+					      wmGD.xa_SM_CLIENT_ID);
+
+    /* or, as ICCCM 5.1 says, on its client leader window (GTK, Qt...) */
+    if (!pCD->smClientID &&
+	XGetWindowProperty (DISPLAY, pCD->client, xa_WM_CLIENT_LEADER,
+			    0L, 1L, False, XA_WINDOW, &actualType,
+			    &actualFormat, &nitems, &leftover,
+			    (unsigned char **) &leader) == Success &&
+	leader && actualType == XA_WINDOW && actualFormat == 32 &&
+	nitems == 1 && leader[0] != None && leader[0] != pCD->client)
+    {
+	pCD->smClientID = GetShortStringProperty (leader[0],
+						  wmGD.xa_SM_CLIENT_ID);
+    }
+    if (leader)
+	XFree ((char *) leader);
+
+    if (!pCD->smClientID)
+	return;
+
+    /*
+     * The dtwm.db entry: one program may have several windows with the
+     * same SM_CLIENT_ID (Konsole, Kate...), which WM_WINDOW_ROLE tells
+     * apart.  Only letters, digits, '-' and '_' are kept, so the key is
+     * a valid resource name.
+     */
+    role = GetShortStringProperty (pCD->client, xa_WM_WINDOW_ROLE);
+    key = XtMalloc (strlen (pCD->smClientID) + (role ? strlen (role) + 1 : 0)
+		    + 1);
+    strcpy (key, pCD->smClientID);
+    if (role)
+    {
+	strcat (key, "-");
+	strcat (key, role);
+	XFree (role);
+    }
+    for (p = key; *p; p++)
+	if (!isalnum ((unsigned char) *p) && *p != '-' && *p != '_')
+	    *p = '_';
+    pCD->smClientKey = key;
 
 } /* END OF FUNCTION ProcessSmClientID */
 
