@@ -69,6 +69,17 @@ static SizeHints sizeHints;
 
 
 
+/* a WM_NORMAL_HINTS value, limited to the 16-bit X coordinate range */
+static int HintValue (long v)
+{
+    if (v > 32767L)
+	return 32767;
+    if (v < -32768L)
+	return -32768;
+    return (int) v;
+}
+
+
 /*************************************<->*************************************
  *
  *  SizeHints *
@@ -136,21 +147,28 @@ GetNormalHints(
 	 * Parse the hint values out of the property data:
 	 */
 
+	/*
+	 * The values come from the client: keep them in the range of
+	 * X coordinates and sizes (16 bits), so that later sums and
+	 * products of sizes, increments and aspect terms cannot overflow.
+	 * Negative sizes are kept negative (callers treat them as unset).
+	 */
+
 	sizeHints.flags = property->flags;
-	sizeHints.x = property->x;
-	sizeHints.y = property->y;
-	sizeHints.width = property->width;
-	sizeHints.height = property->height;
-	sizeHints.min_width = property->minWidth;
-	sizeHints.min_height = property->minHeight;
-	sizeHints.max_width = property->maxWidth;
-	sizeHints.max_height = property->maxHeight;
-	sizeHints.width_inc = property->widthInc;
-	sizeHints.height_inc = property->heightInc;
-	sizeHints.min_aspect.x = (int)property->minAspectX;
-	sizeHints.min_aspect.y = (int)property->minAspectY;
-	sizeHints.max_aspect.x = (int)property->maxAspectX;
-	sizeHints.max_aspect.y = (int)property->maxAspectY;
+	sizeHints.x = HintValue (property->x);
+	sizeHints.y = HintValue (property->y);
+	sizeHints.width = HintValue (property->width);
+	sizeHints.height = HintValue (property->height);
+	sizeHints.min_width = HintValue (property->minWidth);
+	sizeHints.min_height = HintValue (property->minHeight);
+	sizeHints.max_width = HintValue (property->maxWidth);
+	sizeHints.max_height = HintValue (property->maxHeight);
+	sizeHints.width_inc = HintValue (property->widthInc);
+	sizeHints.height_inc = HintValue (property->heightInc);
+	sizeHints.min_aspect.x = HintValue (property->minAspectX);
+	sizeHints.min_aspect.y = HintValue (property->minAspectY);
+	sizeHints.max_aspect.x = HintValue (property->maxAspectX);
+	sizeHints.max_aspect.y = HintValue (property->maxAspectY);
 
 
 	if (nitems < PROP_SIZE_HINTS_ELEMENTS)
@@ -169,8 +187,8 @@ GetNormalHints(
 	     */
 
 	    sizeHints.icccVersion = ICCC_CURRENT;
-	    sizeHints.base_width = property->baseWidth;
-	    sizeHints.base_height = property->baseHeight;
+	    sizeHints.base_width = HintValue (property->baseWidth);
+	    sizeHints.base_height = HintValue (property->baseHeight);
 	    sizeHints.win_gravity = property->winGravity;
 	}
     }
