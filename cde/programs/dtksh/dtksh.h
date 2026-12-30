@@ -54,6 +54,7 @@
  * Widget entry states
  */
 #define DT_PENDING_DESTROY 0x01
+#define DT_DESTROY_NOW     0x02
 
 typedef struct {
 	char *name;

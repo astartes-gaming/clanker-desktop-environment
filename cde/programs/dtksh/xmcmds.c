@@ -3736,7 +3736,7 @@ do_catopen(
    char * arg0 = argv[0];
    char * var = argv[1];
    char * catName = argv[2];
-   char buf[10];
+   char buf[32];
    char * altCatName;
    char * ptr;
    nl_catd nlmsg_fd = (nl_catd)-1;
@@ -3919,6 +3919,17 @@ do_XmTextDisableRedisplay(
         int argc,
         char *argv[] )
 {
+   wtab_t *w;
+
+   /*
+    * Motif only implements this for XmText; called on an XmTextField it
+    * dereferences text-only data and crashes.  A text field has no
+    * redisplay to suspend, so do nothing for it.
+    */
+   if (argc == 2 && (w = str_to_wtab(NULL, argv[1])) != NULL &&
+       w->wclass->class == xmTextFieldWidgetClass)
+      return(0);
+
    /* Warning, this cast works on most architectures, but potentially
     * has portability problems where return values are passed on the
     * stack not in a register */
@@ -3932,6 +3943,17 @@ do_XmTextEnableRedisplay(
         int argc,
         char *argv[] )
 {
+   wtab_t *w;
+
+   /*
+    * Motif only implements this for XmText; called on an XmTextField it
+    * dereferences text-only data and crashes.  A text field has no
+    * redisplay to suspend, so do nothing for it.
+    */
+   if (argc == 2 && (w = str_to_wtab(NULL, argv[1])) != NULL &&
+       w->wclass->class == xmTextFieldWidgetClass)
+      return(0);
+
    /* Warning, this cast works on most architectures, but potentially
     * has portability problems where return values are passed on the
     * stack not in a register */
@@ -3978,7 +4000,7 @@ Text_VarAndWidget(
    wtab_t *w;
    int result;
    char * string;
-   char buf[10];
+   char buf[32];
    char * errmsg;
 
    if (argc != 3) 
@@ -4091,7 +4113,7 @@ Text_WidgetAndBoolean(
 {
    char *arg0 = argv[0];
    wtab_t *w;
-   char buf[10];
+   char buf[32];
    Boolean boolean;
    XrmValue fval, tval;
    char * errmsg;
@@ -4152,7 +4174,7 @@ Text_WidgetAndOneParam(
    wtab_t *w;
    Boolean result;
    int string;
-   char buf[10];
+   char buf[32];
    char * p;
    int param;
    char * errmsg;
@@ -4340,7 +4362,7 @@ do_XmTextGetSelectionPosition(
 {
    char *arg0 = argv[0];
    wtab_t *w;
-   char buf[10];
+   char buf[32];
    XmTextPosition left;
    XmTextPosition right;
    Boolean result;
@@ -4430,7 +4452,7 @@ do_XmTextPosToXY(
    Position y;
    char * p;
    Boolean result;
-   char buf[10];
+   char buf[32];
    char * errmsg;
 
    if (argc != 5) 
@@ -4605,7 +4627,7 @@ do_XmTextXYToPos(
    Position y;
    XmTextPosition position;
    char * p;
-   char buf[10];
+   char buf[32];
    char * errmsg;
 
    if (argc != 5) 
@@ -4728,7 +4750,7 @@ do_XmTextFindString(
    char * p;
    XrmValue fval, tval;
    Boolean result;
-   char buf[10];
+   char buf[32];
    char * errmsg;
 
    if (argc != 6) 
@@ -4979,6 +5001,15 @@ do_XmFileSelectionDoSearch(
    w = str_to_wtab(arg0, argv[1]);
    if (w == NULL)
 	return(1);
+
+   /* Motif calls the box's search procedures without checking the class */
+   if (!XmIsFileSelectionBox(w->w)) {
+      errmsg = strdup(GETMESSAGE(
+            "The widget must be a 'file selection box' widget"));
+      printerr(arg0, errmsg, NULL);
+      free(errmsg);
+      return(1);
+   }
 
    string = XmStringCreateLocalized(argv[2]);
 

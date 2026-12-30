@@ -98,7 +98,7 @@ static void RegisterCmdStr(
                         char type,
                         long id,
                         char *cmd) ;
-static void RemoveCmdStr( 
+static Boolean RemoveCmdStr( 
                         char type,
                         long id) ;
 static int do_RootWindowCmd( 
@@ -448,6 +448,46 @@ int numActiveInputs = 0;
 
 static Boolean workProcAdded = False;
 
+/*
+ * Depth of XtDestroyWidget calls made by the XtDestroyWidget builtin.
+ * Widgets whose destroy callbacks run inside such a call have been freed
+ * by the time the outermost call returns, so their table entries are
+ * released right then (see _DTKSH_XtDestroyWidget) instead of waiting for
+ * the workproc, which a script that never enters XtMainLoop never runs.
+ */
+static int destroyDepth = 0;
+
+static void
+FreeWtabEntry(
+        wtab_t *wtab )
+{
+   if (wtab->envar) {
+      char *val = env_get(wtab->envar);
+
+      /*
+       * Blank out the environment variable holding the
+       * widget handle, but only if it still holds the
+       * handle!  This guards against the possibility that
+       * the user has re-used the same variable for another
+       * widget later.
+       */
+      if (val && wtab->widid && strcmp(val, wtab->widid) == 0) {
+         env_blank(wtab->envar);
+      }
+      XtFree(wtab->envar);
+      wtab->envar = NULL;
+   }
+   XtFree(wtab->wname);
+   wtab->wname = NULL;
+   XtFree(wtab->widid);
+   wtab->widid = NULL;
+   /* the widget is gone: later lookups of this handle must fail */
+   wtab->w = NULL;
+   wtab->mask = 0;
+   wtab->type = TAB_EMPTY;
+   Wtab_free++;
+}
+
 static void
 PendingDestroy(
         Widget w,
@@ -455,6 +495,8 @@ PendingDestroy(
         caddr_t callData )
 {
    wtab->mask |= DT_PENDING_DESTROY;
+   if (destroyDepth > 0)
+      wtab->mask |= DT_DESTROY_NOW;
    if (!workProcAdded)
    {
       workProcAdded = True;
@@ -472,27 +514,7 @@ WtabDestroy(
    for (i = 0; i < NumW; i++)
    {
       if ((W[i]->type == TAB_WIDGET) && (W[i]->mask & DT_PENDING_DESTROY))
-      {
-         XtFree(W[i]->wname);
-         XtFree(W[i]->widid);
-	 if (W[i]->envar) {
-                char *val = env_get(W[i]->envar);
-
-                /*
-                 * Blank out the environment variable holding the
-                 * widget handle, but only if it still holds the
-                 * handle!  This guards against the possibility that
-                 * the user has re-used the same variable for another
-                 * widget later.
-                 */
-                if (val && W[i]->widid && strcmp(val, W[i]->widid) == 0) {
-                        env_blank(W[i]->envar);
-                }
-                XtFree(W[i]->envar);
-         }
-         W[i]->type = TAB_EMPTY;
-         Wtab_free++;
-      }
+         FreeWtabEntry(W[i]);
    }
 
    workProcAdded = False;
@@ -769,6 +791,19 @@ _CreateWidget(
 	return(0);
 }
 
+/* True if wc is shellWidgetClass or one of its subclasses */
+static Boolean
+ClassIsShell(
+        WidgetClass wc )
+{
+   for (; wc != NULL; wc = wc->core_class.superclass)
+   {
+      if (wc == shellWidgetClass)
+         return(True);
+   }
+   return(False);
+}
+
 int
 do_XtCreateApplicationShell(
         int argc,
@@ -800,6 +835,18 @@ do_XtCreateApplicationShell(
 	argc -= 4;
 	if ((class = str_to_class(arg0, wclass)) == NULL) {
 		return(1);
+	}
+	/*
+	 * Xt builds a shell of whatever class it is given; a non-shell
+	 * class (XmPushButton, or a handle of such a widget) crashes in
+	 * the resource defaults, so refuse it here.
+	 */
+	if (!ClassIsShell(class->class)) {
+           errmsg=strdup(GETMESSAGE(
+                    "Usage: XtCreateApplicationShell variable name class [arg:val ...]"));
+ 	   printerr(str_nill, errmsg, NULL);
+           free(errmsg);
+	   return(1);
 	}
 	pargc = 0;
 	if (argc > 0) {
@@ -908,7 +955,26 @@ static int
 _DTKSH_XtDestroyWidget(
         Widget w )
 {
+   int i;
+
+   destroyDepth++;
    XtDestroyWidget(w);
+   destroyDepth--;
+
+   /*
+    * Outside event dispatch Xt destroys the widget (and its children)
+    * before returning, so any entry whose destroy callbacks ran during
+    * this call now refers to freed memory.  Release it now so the old
+    * handle is rejected instead of being used after free.
+    */
+   if (destroyDepth == 0)
+   {
+      for (i = 0; i < NumW; i++)
+      {
+         if ((W[i]->type == TAB_WIDGET) && (W[i]->mask & DT_DESTROY_NOW))
+            FreeWtabEntry(W[i]);
+      }
+   }
    return(1);
 }
 
@@ -1811,6 +1877,32 @@ do_XtSetValues(
  * a memory leak from occurring.
  */
 
+/*
+ * Parse an id printed as "0x%lx" by XtAddTimeOut, XtAddWorkProc or
+ * XtAddInput.  The ksh93 libast strtoul() that dtksh links with only
+ * skips a "0x" prefix when the base is 0, so strtoul(s, &e, 16) read
+ * every such id as 0 and the Remove builtins handed Xt a NULL id.
+ */
+static unsigned long
+ParseHexId(
+        char *s,
+        char **end )
+{
+   char *t = s;
+
+   while (*t == ' ' || *t == '\t')
+      t++;
+   if (t[0] == '0' && (t[1] == 'x' || t[1] == 'X') &&
+       isxdigit((unsigned char)t[2]))
+      t += 2;
+   if (!isxdigit((unsigned char)*t))
+   {
+      *end = s;
+      return(0);
+   }
+   return(strtoul(t, end, 16));
+}
+
 static void
 RegisterCmdStr(
         char type,
@@ -1838,7 +1930,7 @@ RegisterCmdStr(
    (*table)[(*tableSize)-1].cmd = cmd;
 }
 
-static void
+static Boolean
 RemoveCmdStr(
         char type,
         long id )
@@ -1870,9 +1962,10 @@ RemoveCmdStr(
  
          *table = (CommandString *)XtRealloc((char *) (*table),
                                     sizeof(CommandString) * (*tableSize));
-         break;
+         return(True);
       }
    }
+   return(False);
 }
 
 
@@ -1922,7 +2015,7 @@ do_XtRemoveWorkProc(
       return(1);
    }
 
-   id = strtoul(argv[1], &p, 16);
+   id = ParseHexId(argv[1], &p);
    if (p == argv[1]) 
    {
       errmsg=strdup(GETMESSAGE(
@@ -1932,8 +2025,13 @@ do_XtRemoveWorkProc(
       free(errmsg);
       return(1);
    }
+   /*
+    * The id is a pointer inside Xt: only hand Xt ids this shell registered
+    * and that are still active, never a mistyped or finished one.
+    */
+   if (!RemoveCmdStr(WORKPROC_CMDS, (long)id))
+      return(1);
    XtRemoveWorkProc(id);
-   RemoveCmdStr(WORKPROC_CMDS, (long)id);
    return(0);
 }
 
@@ -1996,7 +2094,7 @@ do_XtRemoveTimeOut(
       return(1);
    }
 
-   id = strtoul(argv[1], &p, 16);
+   id = ParseHexId(argv[1], &p);
    if (p == argv[1]) {
       errmsg = strdup(GETMESSAGE(
                    "The intervalId parameter must be a hex number: %s"));
@@ -2005,8 +2103,10 @@ do_XtRemoveTimeOut(
       free(errmsg);
       return(1);
    }
+   /* as in XtRemoveWorkProc: only ids that are still pending */
+   if (!RemoveCmdStr(TIMEOUT_CMDS, (long)id))
+      return(1);
    XtRemoveTimeOut(id);
-   RemoveCmdStr(TIMEOUT_CMDS, (long)id);
    return(0);
 }
 
@@ -2530,6 +2630,17 @@ invokeXDrawFunction(
    {
       parse = 0;
 
+      /* display drawable destination srcX srcY width height destX destY */
+      if (argc < 10)
+      {
+         errmsg = strdup(GETMESSAGE(
+                         "Usage: %s display drawable [args ...]"));
+         printerrf(str_nill, errmsg, functionName, NULL, NULL, NULL, NULL,
+                   NULL, NULL, NULL);
+         free(errmsg);
+         return(1);
+      }
+
       destination = (Window)strtoul(argv[3], &sp, 0);
       if (sp == argv[3]) 
       {
@@ -2564,7 +2675,8 @@ invokeXDrawFunction(
       coordmode = CoordModeOrigin;
       if (argc > 3)
       {
-         while (argv[3][0] == '-') 
+         /* argc shrinks as options are eaten: recheck it every time */
+         while (argc > 3 && argv[3][0] == '-') 
          {
             if (strcmp(argv[3], "-Complex") == 0) 
                polymode = Complex;
@@ -2598,7 +2710,8 @@ invokeXDrawFunction(
       coordmode = CoordModeOrigin;
       if (argc > 3)
       {
-         while (argv[3][0] == '-') 
+         /* argc shrinks as options are eaten: recheck it every time */
+         while (argc > 3 && argv[3][0] == '-') 
          {
             if (strcmp(argv[3], "-CoordModeOrigin") == 0) 
                coordmode = CoordModeOrigin;
@@ -2640,7 +2753,8 @@ invokeXDrawFunction(
       coordmode = CoordModeOrigin;
       if (argc > 3)
       {
-         while (argv[3][0] == '-') 
+         /* argc shrinks as options are eaten: recheck it every time */
+         while (argc > 3 && argv[3][0] == '-') 
          {
             if (strcmp(argv[3], "-CoordModeOrigin") == 0) 
                coordmode = CoordModeOrigin;
@@ -2841,7 +2955,8 @@ invokeXDrawFunction(
 
       segments = (XSegment *)malloc(sizeof(XSegment )*(argc/4+1));
 
-      for (i = 0; i < argc-1; i += 4, nsegments++) 
+      /* only whole x1 y1 x2 y2 groups; never read past the last arg */
+      for (i = 0; i + 3 < argc; i += 4, nsegments++) 
       {
          segments[nsegments].x1 = atoi(argv[i]);
          segments[nsegments].y1 = atoi(argv[i+1]);
@@ -2883,7 +2998,8 @@ invokeXDrawFunction(
    }
    else 
    {
-      while (argc >= parse) 
+      /* a string needs its x y and the text itself */
+      while (argc >= parse + (text ? 1 : 0)) 
       {
          for (i = 0; i < parse && i < argc; i++) 
             p[i] = atoi(argv[i]);
@@ -3415,7 +3531,7 @@ do_XtRemoveInput(
       return(1);
    }
 
-   id = strtoul(argv[1], &p, 16);
+   id = ParseHexId(argv[1], &p);
    if (p == argv[1]) 
    {
       errmsg = strdup(GETMESSAGE(
@@ -4569,8 +4685,9 @@ do_DtShellIsIconified(
    int  actual_format;
    unsigned long nitems;
    unsigned long leftover;
-   WmStateData * wm_state;
+   WmStateData * wm_state = NULL;
    Atom wmStateAtom;
+   int iconic;
    char * errmsg;
 
    if (argc != 2) 
@@ -4588,12 +4705,19 @@ do_DtShellIsIconified(
    wmStateAtom = XmInternAtom (XtDisplay(w->w), "WM_STATE", False);
 
    /*  Getting the WM_STATE property to see if iconified or not */
-   XGetWindowProperty(XtDisplay(w->w), XtWindow (w->w),
+   /* no window or no WM_STATE (not a managed shell): not iconified */
+   if (XtWindow(w->w) == None ||
+       XGetWindowProperty(XtDisplay(w->w), XtWindow (w->w),
                        wmStateAtom, 0L, (long) LINESIZE, False,
                        wmStateAtom, &actual_type, &actual_format,
-                       &nitems, &leftover, (unsigned char **) &wm_state);
+                       &nitems, &leftover, (unsigned char **) &wm_state)
+         != Success || wm_state == NULL)
+      return (1);
 
-   return (wm_state->state != IconicState);
+   iconic = (actual_format == 32 && nitems >= 1 &&
+             wm_state->state == IconicState);
+   XFree((char *)wm_state);
+   return (!iconic);
 }
 
 int
@@ -5000,8 +5124,9 @@ do_DtWsmSetWorkspacesOccupied(
 
    nextAtom = strtok(p, ",");
 
-   wsList = (Atom *)XtMalloc(1);
-   wsList[0] = '\0';
+   /* room for one Atom, not one byte: the first entry is stored below */
+   wsList = (Atom *)XtMalloc(sizeof(Atom));
+   wsList[0] = 0;
    while (nextAtom)
    {
       if (strlen(nextAtom) > 0)
@@ -5009,8 +5134,8 @@ do_DtWsmSetWorkspacesOccupied(
          wsList = (Atom *)XtRealloc((char *)wsList, sizeof(Atom) * (numWS + 1));
          wsList[numWS] = atol(nextAtom);
          numWS++;
-         nextAtom = strtok(NULL, ",");
       }
+      nextAtom = strtok(NULL, ",");
    }
 
    DtWsmSetWorkspacesOccupied(display, window, wsList, numWS);
