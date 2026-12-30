@@ -168,7 +168,7 @@ DmxMailbox::loadMessages (void)
 	{
 		free (request.header_name [k]);
 	}
-	delete request.header_name;
+	delete [] request.header_name;
 	
 	return;
 }
