@@ -50,6 +50,10 @@
 #define XOS_USE_XT_LOCKING
 #include <X11/Xos_r.h>
 #include <sys/param.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <errno.h>
 #include <limits.h>
 
 #include <Dt/DtPStrings.h>
@@ -86,7 +90,7 @@ static const char	* OPEN_FLAG		= "a+";
 static const int 	SET_NUM 		= 50;
 
 #ifdef CDE_LOGFILES_TOP
-static const char	* CDE_VAR_TMP_DIR	= CDE_LOGFILES_TOP ;
+static const char	* CDE_VAR_TMP_DIR	= CDE_LOGFILES_TOP "/tmp";
 #else
 static const char	* CDE_VAR_TMP_DIR	= "/var/dt/tmp";
 #endif
@@ -98,6 +102,7 @@ static const char	* CDE_VAR_TMP_DIR	= "/var/dt/tmp";
 static char * get_file_name (
 	const char	* type,
 	FILE		** fp,
+	int		shared,
 	const char	* format,
 	... );
 static char * check_possible_files (
@@ -124,6 +129,86 @@ static void initialize_message_strings (void)
 
 
 /*
+ * open_shared_log - append-open a log file in a directory other users
+ *    can write to (/tmp, CDE_LOGFILES_TOP/tmp).
+ *
+ *    fopen() follows a link another user planted under our log's name
+ *    (appending our messages to any file we can write), and appends
+ *    to a file another user created (who can then read our messages).
+ *    Only use a regular file of ours with one link, in a directory
+ *    that is root's or ours, and create a missing one with O_EXCL,
+ *    which does not follow links either.  The lstat()/fstat() check
+ *    covers systems without O_NOFOLLOW.
+ *
+ * Returns: the opened file, or NULL.
+ */
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef S_ISVTX
+#define S_ISVTX 01000
+#endif
+static FILE * open_shared_log (
+	const char	* file,
+	const char	* type)
+{
+	struct stat	lst, fst;
+	char		dir[MAXPATHLEN+1];
+	char		* slash;
+	int		flags, fd, tries;
+	FILE		* fp;
+
+	(void) strncpy (dir, file, MAXPATHLEN);
+	dir[MAXPATHLEN] = '\0';
+	if ((slash = strrchr (dir, '/')) == NULL)
+		return (NULL);
+	if (slash == dir)
+		slash++;
+	*slash = '\0';
+	if (lstat (dir, &lst) != 0 || !S_ISDIR (lst.st_mode) ||
+	    (lst.st_uid != 0 && lst.st_uid != getuid ()) ||
+	    ((lst.st_mode & S_IWOTH) && !(lst.st_mode & S_ISVTX)))
+		return (NULL);
+
+	flags = (strchr (type, '+') ? O_RDWR : O_WRONLY) | O_APPEND | O_NOFOLLOW;
+
+	for (tries = 0; tries < 2; tries++) {
+		if (lstat (file, &lst) != 0) {
+			if (errno != ENOENT)
+				return (NULL);
+			fd = open (file, flags | O_CREAT | O_EXCL, 0600);
+			if (fd < 0 && errno == EEXIST)
+				continue;		/* raced: look again */
+			if (fd < 0)
+				return (NULL);
+		}
+		else {
+			if (!S_ISREG (lst.st_mode))
+				return (NULL);		/* a link, a fifo... */
+			fd = open (file, flags);
+			if (fd < 0)
+				return (NULL);
+			if (fstat (fd, &fst) != 0 ||
+			    fst.st_dev != lst.st_dev ||
+			    fst.st_ino != lst.st_ino) {
+				(void) close (fd);
+				return (NULL);
+			}
+		}
+		if (fstat (fd, &fst) != 0 || !S_ISREG (fst.st_mode) ||
+		    fst.st_uid != getuid () || fst.st_nlink != 1) {
+			(void) close (fd);
+			return (NULL);
+		}
+		if ((fp = fdopen (fd, type)) == NULL)
+			(void) close (fd);
+		return (fp);
+	}
+	return (NULL);
+}
+
+
+/*
  * get_file_name - given a sprintf-like format and a variable
  *    list of args, create a filename and open the file.  
  *
@@ -138,6 +223,7 @@ static void initialize_message_strings (void)
 static char * get_file_name (
 	const char	* type,
 	FILE		** fp,		/* MODIFIED */
+	int		shared,
 	const char	* format,
 	... )
 {
@@ -160,7 +246,11 @@ static char * get_file_name (
 	    return (NULL);
 	}
 
-	if ((*fp = fopen (file, type)) == NULL)
+	if (shared && type[0] == 'a')
+		*fp = open_shared_log (file, type);
+	else
+		*fp = fopen (file, type);
+	if (*fp == NULL)
         {
             free(file);
             return (NULL);
@@ -206,6 +296,7 @@ static char * check_possible_files (
 	if (getenv("HOME") != NULL &&
 	    (file = get_file_name (type,
 				   fp,
+				   0,
 				   "%s/%s/%s",
 				   getenv("HOME"),
 				   DtPERSONAL_CONFIG_DIRECTORY,
@@ -215,6 +306,7 @@ static char * check_possible_files (
 	if ((env = getenv ("DTUSERSESSION")) != NULL) {
 		if ((file = get_file_name (type,
 					   fp,
+					   1,
 					   "%s/%s/%s",
 					   CDE_VAR_TMP_DIR,
 					   env,
@@ -225,6 +317,7 @@ static char * check_possible_files (
 	if ((env = getenv ("LOGNAME")) != NULL) {
 		if ((file = get_file_name (type,
 					   fp,
+					   1,
 					   "%s/%s.%s",
 					   TMP_DIR,
 					   env,
@@ -235,6 +328,7 @@ static char * check_possible_files (
 	if ((env = getenv ("USER")) != NULL) {
 		if ((file = get_file_name (type,
 					   fp,
+					   1,
 					   "%s/%s.%s",
 					   TMP_DIR,
 					   env,
@@ -245,6 +339,7 @@ static char * check_possible_files (
 	if ((pwd_ret = _XGetpwuid (getuid(), pwd_buf)) != NULL) {
 		if ((file = get_file_name (type,
 					   fp,
+					   1,
 					   "%s/%s.%s",
 					   TMP_DIR,
 					   pwd_ret->pw_name,
