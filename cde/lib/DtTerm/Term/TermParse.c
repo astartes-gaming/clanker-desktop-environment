@@ -2193,13 +2193,16 @@ void
 _DtTermParserSunIconFile(Widget w)   /* Sun set icon to pixmap in file */
 {
   ParserContext context ;
-  int fg, bg;
+  Pixel fg = 0, bg = 0;
   Widget sw;
   Pixmap icon;
 
   context = GetParserContext(w) ;
   for (sw = w; !XtIsShell(sw); sw = XtParent(sw));
-  XtVaGetValues(sw, XtNforeground, &fg, XtNbackground, &bg, NULL);
+  /* the colours are Pixels (wider than int on LP64), and the shell has
+   * no foreground: take both from the terminal widget...
+   */
+  XtVaGetValues(w, XmNforeground, &fg, XmNbackground, &bg, NULL);
   icon = XmGetPixmap(XtScreen(sw),(char *)context->stringParms[0].str,fg,bg);
   if (icon != XmUNSPECIFIED_PIXMAP)
      XtVaSetValues(sw, XmNiconPixmap,  icon, NULL);
