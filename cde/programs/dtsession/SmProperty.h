@@ -50,6 +50,7 @@ Status GetStandardProperties(
         int 			*argc,			/* RETURNED */
         char 			***argv,		/* RETURNED */
         char 			**clientMachine,	/* RETURNED */
-	Boolean 		*xsmpClient);		/* RETURNED */
+	Boolean 		*xsmpClient,		/* RETURNED */
+	Window			*clientKey);		/* RETURNED */
 
 #endif /*_smproperty_h */
