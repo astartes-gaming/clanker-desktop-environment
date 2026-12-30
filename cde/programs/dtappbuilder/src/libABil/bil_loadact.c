@@ -67,6 +67,23 @@ static ABObj    find_or_create_target(ABObj obj, ABObj module,
 
 #define nset_att(a) (bilP_load_set_current_att(a))
 
+/*
+ * :from, :to and :when write the action part of the object's info union.
+ * In a damaged file they can turn up inside an :element or before any
+ * object, where that union holds something else (or there is no object),
+ * so check first.
+ */
+static BOOL
+load_obj_is_action(void)
+{
+    if ((bilP_load.obj == NULL) || (!obj_is_action(bilP_load.obj)))
+    {
+	abil_print_load_err(ERR_BAD_ATT_FOR_OBJ);
+	return FALSE;
+    }
+    return TRUE;
+}
+
 /*************************************************************************
 **									**
 **									**
@@ -93,6 +110,10 @@ bilP_load_att_from(BIL_TOKEN valueToken)
 #endif
 
     nset_att(AB_BIL_FROM);
+    if (!load_obj_is_action())
+    {
+	return NULL;
+    }
     if (valueToken == AB_BIL_APPLICATION)
     {
 	bilP_load.obj->info.action.from = bilP_load.project;
@@ -145,6 +166,10 @@ bilP_load_att_to(BIL_TOKEN valueToken)
 #endif
 
     nset_att(AB_BIL_TO);
+    if (!load_obj_is_action())
+    {
+	return NULL;
+    }
 
     if (valueToken == AB_BIL_VALUE_IDENT) 
     { 
@@ -179,6 +204,7 @@ STRING
 bilP_load_att_when(BIL_TOKEN valueToken)
 {
 	AB_WHEN			when= AB_WHEN_UNDEF;
+	ABObj			from = NULL;
 
 #ifdef DEBUG
     util_dprintf(3, "bilP_load_att_when: %d/%s\n",
@@ -190,6 +216,11 @@ bilP_load_att_when(BIL_TOKEN valueToken)
 	abil_loadmsg_set_att(":when");
 */
         nset_att(AB_BIL_WHEN);
+	if (!load_obj_is_action())
+	{
+	    return NULL;
+	}
+	from = bilP_load.obj->info.action.from;
 
         when = bilP_token_to_when(valueToken);
         if (when == AB_WHEN_UNDEF)
@@ -202,9 +233,9 @@ bilP_load_att_when(BIL_TOKEN valueToken)
 	 * convert it to be :toggle. This is done
 	 * to maintain backwards compatibility.
 	 */
-	if (obj_is_choice_item(bilP_load.obj->info.action.from) &&
-	    !obj_is_option_menu(obj_get_root(
-		obj_get_parent(bilP_load.obj->info.action.from))))
+	if ((from != NULL) && obj_is_choice_item(from) &&
+	    (obj_get_parent(from) != NULL) &&
+	    !obj_is_option_menu(obj_get_root(obj_get_parent(from))))
 	{
 	    if (when == AB_WHEN_ACTIVATED)
 	    	when = AB_WHEN_TOGGLED;    
