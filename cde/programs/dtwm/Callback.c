@@ -127,9 +127,13 @@ void CustomizeTransferDropCB (Widget, XtPointer, XtPointer);
 /*  Ctrl+A selects the whole name, so typing replaces it.  Without  */
 /*  this, XmTextField inserted a literal ^A (\001) into the name.     */
 
+/*  Tab accepts the name like Return: otherwise it moved the keyboard  */
+/*  focus away and left the editor open over the switch button.        */
+
 static char translations_escape[] =
    "<Key>osfCancel:Escape()\n"
-   "Ctrl<Key>a:select-all()";
+   "Ctrl<Key>a:select-all()\n"
+   "<Key>Tab:activate()";
 
 static XtActionsRec action_table[] = {
    {"Escape", SwitchRenameCancel},
