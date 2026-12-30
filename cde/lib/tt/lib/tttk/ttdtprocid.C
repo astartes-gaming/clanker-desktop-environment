@@ -32,6 +32,8 @@
  */
 
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 #include <X11/Intrinsic.h>
 #include "util/tt_Xlib.h"
 #include "api/c/api_api.h"
@@ -42,6 +44,28 @@
 #include "tttk/tttk2free.h"
 #include "tttk/ttdesktop.h"
 
+//
+// The names live as long as the procid (ttdt_close() sends them in the
+// Stopped notice), so they are plain malloc copies.  _tt_strdup() put
+// them on the API storage stack, and an application that does
+// tt_mark(); ttdt_open(); ... tt_release() -- dticon and dtcreate do --
+// freed them long before ttdt_close() read them.
+//
+static char *
+_ttDtNameDup( const char *s )
+{
+	char *copy;
+
+	if (s == 0) {
+		return 0;
+	}
+	copy = (char *)malloc( strlen( s ) + 1 );
+	if (copy != 0) {
+		strcpy( copy, s );
+	}
+	return copy;
+}
+
 _TtDtProcid::_TtDtProcid(
 	const char     *toolName,
 	const char     *vendor,
@@ -49,16 +73,16 @@ _TtDtProcid::_TtDtProcid(
 )
 {
 	// XXX Initialize procid's default contexts from environ(5).
-	_toolname = _tt_strdup( toolName );
-	_vendor = _tt_strdup( vendor );
-	_version = _tt_strdup( version );
+	_toolname = _ttDtNameDup( toolName );
+	_vendor = _ttDtNameDup( vendor );
+	_version = _ttDtNameDup( version );
 }
 
 _TtDtProcid::~_TtDtProcid()
 {
-	tt_free( _toolname );
-	tt_free( _vendor );
-	tt_free( _version );
+	free( _toolname );
+	free( _vendor );
+	free( _version );
 }
 
 //
