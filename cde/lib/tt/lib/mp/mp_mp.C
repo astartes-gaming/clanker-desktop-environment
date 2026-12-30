@@ -35,6 +35,7 @@
 #include "mp/mp_global.h"
 #include "mp/mp_mp.h"
 #include "mp/mp_file.h"
+#include "mp/mp_c_file.h"
 #include "mp/mp_session.h"
 #include "mp/mp_c_session.h"
 #include "mp/mp_procid.h"
@@ -165,7 +166,15 @@ _Tt_mp::find_file(
 
 	Tt_status status = TT_OK;
 	if (createIfNot) {
-		file = new _Tt_file( path );
+		// Client callers use the cached object as a _Tt_c_file
+		// (c_join(), c_quit(), process_message_queue()), so
+		// allocate that type there; a plain _Tt_file downcast
+		// to _Tt_c_file is undefined behaviour.
+		if (in_server()) {
+			file = new _Tt_file( path );
+		} else {
+			file = new _Tt_c_file( path );
+		}
 		if (file.is_null()) {
 			return TT_ERR_NOMEM;
 		}
