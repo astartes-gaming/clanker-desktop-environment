@@ -78,7 +78,7 @@ typedef struct
    String        group;
    int           accessBits;
    int           setuidBits;
-   int           size;
+   off_t         size;
    time_t        modTime;
    Widget        main_widget;
    
