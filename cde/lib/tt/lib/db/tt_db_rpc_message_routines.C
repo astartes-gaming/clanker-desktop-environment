@@ -33,6 +33,7 @@
  */
 
 #include "mp/mp_message.h"
+#include "mp/mp_c_message.h"
 #include "util/tt_string.h"
 #include "util/tt_xdr_utils.h"
 #include "db/tt_db_rpc_message_routines.h"
@@ -68,7 +69,11 @@ _Tt_message_ptr   &message)
 			      (u_int)rpc_message.body.body_len,
 			      XDR_DECODE);
 		
-		message = new _Tt_message;
+		// Messages read back from the database (dequeued
+		// file-scope messages) are dispatched by the client
+		// as _Tt_c_message (see _Tt_c_file::process_message_queue),
+		// so allocate that type rather than a bare _Tt_message.
+		message = new _Tt_c_message;
 		(void)message->xdr(&xdrs);
 	}
 }

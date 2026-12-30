@@ -54,6 +54,53 @@
 //
 
 
+//
+// The messages handed back by TT_RPC_NEXT_MESSAGE are used as
+// _Tt_c_message objects (dispatch(), is_a_diff(), ...), so they must
+// be decoded into _Tt_c_message instances.  The generic
+// tt_xdr_next_message_args() goes through _Tt_message_list::xdr(),
+// which allocates plain _Tt_message objects; downcasting those to
+// _Tt_c_message is undefined behaviour (UBSan: "downcast of address
+// ... which does not point to an object of type '_Tt_c_message'").
+// These decode the same bytes on the wire, but allocate the right
+// type.
+//
+static _Tt_object *
+_tt_c_message_new()
+{
+	return new _Tt_c_message;
+}
+
+static bool_t
+_tt_c_message_elt_xdr(XDR *xdrs, _Tt_object *p)
+{
+	return ((_Tt_c_message *)p)->xdr(xdrs);
+}
+
+static _Tt_object *
+_tt_c_message_list_new()
+{
+	return new _Tt_message_list;
+}
+
+static bool_t
+_tt_c_message_list_xdr(XDR *xdrs, _Tt_object *p)
+{
+	return ((_Tt_message_list *)p)->_Tt_object_list::xdr(xdrs,
+				(_Tt_new_xdrfn)_tt_c_message_elt_xdr,
+				_tt_c_message_new);
+}
+
+static bool_t
+tt_xdr_c_next_message_args(XDR *xdrs, _Tt_next_message_args *args)
+{
+	return(args->msgs._Tt_new_ptr::xdr(xdrs,
+			      (_Tt_new_xdrfn)_tt_c_message_list_xdr,
+			      _tt_c_message_list_new) &&
+	       xdr_int(xdrs, (int *)&args->clear_signal));
+}
+
+
 
 _Tt_c_procid::
 _Tt_c_procid()
@@ -502,7 +549,7 @@ next_message(_Tt_c_message_ptr &msg)
 		rstatus = default_session()->call(TT_RPC_NEXT_MESSAGE,
 						 (xdrproc_t)tt_xdr_procid,
 						 (char *)&proc,
-						 (xdrproc_t)tt_xdr_next_message_args,
+						 (xdrproc_t)tt_xdr_c_next_message_args,
 						 (char *)&args);
 		switch (rstatus) {
 		      case TT_OK:
@@ -542,6 +589,9 @@ next_message(_Tt_c_message_ptr &msg)
 	if (_undelivered.is_null() || _undelivered->count() == 0) {
 		msg = 0;
 	} else {
+		// Safe: _undelivered is filled by
+		// tt_xdr_c_next_message_args(), which allocates
+		// _Tt_c_message objects.
 		msg = (_Tt_c_message *)_undelivered->bot().c_pointer();
 		_undelivered->dequeue();
 			
