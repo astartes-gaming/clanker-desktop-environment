@@ -1068,9 +1068,19 @@ NoActionError(
         char * file )
 
 {
-   char     *msgbuf = XtMalloc(2*MAXPATHLEN);
+   char     *msgbuf;
    XmString msg;
    char *   name = NULL;
+   size_t   need;
+
+   /* room for the longest message and every argument (the action name
+      comes from the command line and used to overflow a fixed buffer) */
+   need = strlen(NoActionMsg) + strlen(NoActionMsg2) + strlen(NoActionMsg3) +
+          (actionName ? strlen(actionName) : 0) +
+          (type ? strlen(type) : 0) +
+          (host ? strlen(host) : 0) + (dir ? strlen(dir) : 0) +
+          (file ? strlen(file) : 0) + 32;
+   msgbuf = XtMalloc((Cardinal)need);
 
    /* Construct the error message */
    if ((host == NULL) && (dir == NULL) && (file == NULL) && (type == NULL) )
@@ -1175,8 +1185,10 @@ static void
 TmpFileCreateError( Widget w, char *actionName, char *dirName)
 {
         XmString    msg;
-        char        *msgbuf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-        
+        char        *msgbuf = XtMalloc((Cardinal)(strlen(TmpFileCreateErrorMsg) +
+                                strlen(_DtActNULL_GUARD(dirName)) +
+                                strlen(_DtActNULL_GUARD(actionName)) + 1));
+
         sprintf(msgbuf,TmpFileCreateErrorMsg,_DtActNULL_GUARD(dirName),
              actionName);
 
@@ -1190,8 +1202,10 @@ static void
 TmpFileOpenError( Widget w, char *actionName, char *fileName)
 {
         XmString    msg;
-        char        *msgbuf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-        
+        char        *msgbuf = XtMalloc((Cardinal)(strlen(TmpFileOpenErrorMsg) +
+                                strlen(_DtActNULL_GUARD(fileName)) +
+                                strlen(_DtActNULL_GUARD(actionName)) + 1));
+
         sprintf(msgbuf,TmpFileOpenErrorMsg,_DtActNULL_GUARD(fileName),
              actionName);
 
@@ -1205,8 +1219,10 @@ static void
 TmpFileWriteError( Widget w, char *actionName, char *fileName)
 {
         XmString    msg;
-        char        *msgbuf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-        
+        char        *msgbuf = XtMalloc((Cardinal)(strlen(TmpFileWriteErrorMsg) +
+                                strlen(_DtActNULL_GUARD(fileName)) +
+                                strlen(_DtActNULL_GUARD(actionName)) + 1));
+
         sprintf(msgbuf,TmpFileWriteErrorMsg,_DtActNULL_GUARD(fileName),
             actionName);
 
@@ -1220,8 +1236,9 @@ static void
 UnSupportedObject( Widget w, char *actionName, int objClass)
 {
         XmString    msg;
-        char        *msgbuf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-        
+        char        *msgbuf = XtMalloc((Cardinal)(strlen(UnSupportedObjMsg) +
+                                strlen(_DtActNULL_GUARD(actionName)) + 24));
+
         sprintf(msgbuf,UnSupportedObjMsg,objClass,actionName);
 
 	msg  = XmStringCreateLocalized(msgbuf);
@@ -1996,6 +2013,14 @@ LinkToTypeQuark(
       *resolvedPath=NULL;
       return(-1);
    }
+   if (strlen(path) > MAXPATHLEN)
+   {
+      /* no such file can exist; don't overflow file_name typing it */
+      XtFree(path);
+      XtFree((char *)history);
+      *resolvedPath=NULL;
+      return(-1);
+   }
    strcpy(file_name, path);
    XtFree(path);
 
@@ -2007,7 +2032,10 @@ LinkToTypeQuark(
       if (link_path[0] != '/')
       {
          /* Relative paths are relative to the current directory */
-         end = DtStrrchr(file_name, '/') + 1;
+         end = DtStrrchr(file_name, '/');
+         end = end ? end + 1 : file_name;
+         if ((end - file_name) + link_len > MAXPATHLEN)
+            break;	/* resolved name too long: type the link itself */
          *end = '\0';
          strcat(file_name, link_path);
       }
@@ -5499,7 +5527,7 @@ _DtActMapFileName(
         const char * file,
         const char * newHost )
 {
-   char buf[MAXPATHLEN];
+   char *buf;
    char *chp = NULL;
    int   clen = 0;
    char *netpath = NULL;
@@ -5509,6 +5537,9 @@ _DtActMapFileName(
     * Create the full path name relative to curHost
     */
    
+   /* sized to the arguments: a long file name used to smash the stack */
+   buf = XtMalloc((Cardinal)((dir ? strlen(dir) : 0) +
+                             (file ? strlen(file) : 0) + 2));
    buf[0]='\0';	/* empty string to start with */
 
    if ( dir )
@@ -5536,7 +5567,7 @@ _DtActMapFileName(
           * The current host is the same as the new host 
           * so no file name translation is necessary
           */
-         return XtNewString(buf);
+         return buf;	/* already an XtMalloc'd copy */
       }
       /*
        * The current host is not the same as the new host -- find the
@@ -5597,7 +5628,7 @@ _DtActMapFileName(
           * The current host is the same as the  local host 
           * so no file name translation is necessary
           */
-         return XtNewString(buf);
+         return buf;	/* already an XtMalloc'd copy */
       }
       /*
        * The current host is not the same as the local host -- find the
@@ -5652,6 +5683,7 @@ _DtActMapFileName(
     * Free up the memory allocated by tooltalk filenaming code here so
     * downstream code need not worry about it.
     */
+   XtFree(buf);
    if ( netpath )
 	tt_free(netpath);
    if ( path )
