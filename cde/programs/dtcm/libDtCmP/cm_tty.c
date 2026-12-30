@@ -57,6 +57,7 @@ static  char sccsid[] = "@(#)cm_tty.c 1.91 95/07/27 Copyr 1993 Sun Microsystems,
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 #include <Dt/MsgCatP.h>
 #include <sys/param.h>
 #include <sys/types.h>
@@ -959,11 +960,16 @@ build_new_attrval(CSA_attribute *attrval, char *name, char *tag, char *value)
 
 	if (!strcmp(tag, "caluser")) {
 		vptr->type = CSA_VALUE_CALENDAR_USER;
-		s_ptr = strchr(value, ':');
-		*s_ptr = '\0';
 		vptr->item.calendar_user_value = calloc(sizeof(CSA_calendar_user), 1);
-		vptr->item.calendar_user_value->user_name = cm_strdup(s_ptr + 1);
-		vptr->item.calendar_user_value->user_type = atoi(value);
+		/* "type:name"; a damaged file may lack the colon */
+		if ((s_ptr = strchr(value, ':')) != NULL) {
+			*s_ptr = '\0';
+			vptr->item.calendar_user_value->user_name =
+							cm_strdup(s_ptr + 1);
+			vptr->item.calendar_user_value->user_type = atoi(value);
+		} else
+			vptr->item.calendar_user_value->user_name =
+							cm_strdup(value);
 	}
 
 	if (!strcmp(tag, "uinteger")) {
@@ -978,15 +984,18 @@ build_new_attrval(CSA_attribute *attrval, char *name, char *tag, char *value)
 
 	if (!strcmp(tag, "reminder")) {
 		vptr->type = CSA_VALUE_REMINDER;
-		s_ptr = strchr(value, ':');
-		*s_ptr = '\0';
+		/* "lead:data"; a damaged file may lack the colon */
+		if ((s_ptr = strchr(value, ':')) != NULL)
+			*s_ptr++ = '\0';
+		else
+			s_ptr = value + strlen(value);
 		
 		vptr->item.reminder_value = calloc(sizeof(CSA_reminder), 1);
 		
 		vptr->item.reminder_value->lead_time = malloc(BUFSIZ);
 		_csa_duration_to_iso8601(atoi(value), vptr->item.reminder_value->lead_time);
-		vptr->item.reminder_value->reminder_data.data = (CSA_uint8 *) strdup(s_ptr + 1);
-		vptr->item.reminder_value->reminder_data.size = strlen(s_ptr + 1) + 1;
+		vptr->item.reminder_value->reminder_data.data = (CSA_uint8 *) strdup(s_ptr);
+		vptr->item.reminder_value->reminder_data.size = strlen(s_ptr) + 1;
 	}
 
 	if (!strcmp(tag, "accesslist")) {
@@ -999,16 +1008,18 @@ build_new_attrval(CSA_attribute *attrval, char *name, char *tag, char *value)
 
 		vptr->type = CSA_VALUE_ACCESS_LIST;
 		link_location = &vptr->item.access_list_value;
-		b_ptr = value + 1;
-		if (value && *b_ptr) {
+		if (value && *value && *(b_ptr = value + 1)) {
 
 			/* we have an initial value. */
 
 			while (!done) {
-				l_ptr = calloc(sizeof(CSA_access_rights), 1);
-
-				s_ptr = strchr(b_ptr, ':');
+				/* each member is "rights:name" */
+				if ((s_ptr = strchr(b_ptr, ':')) == NULL)
+					break;
 				*s_ptr = '\0';
+
+				l_ptr = calloc(sizeof(CSA_access_rights), 1);
+				l_ptr->user = calloc(sizeof(CSA_calendar_user), 1);
 
 				l_ptr->rights = atoi(b_ptr);
 
@@ -1102,6 +1113,10 @@ read_new_appt(FILE *fp, Dtcm_appointment **appt, Props *p, int version)
 
 			if (!*b_ptr)
 				b_ptr = "\n";
+
+			/* a continuation with no attribute before it */
+			if (a_value == NULL)
+				continue;
 
 			a_value = realloc(a_value, strlen(a_value) +
 					  strlen(b_ptr) + 2);
@@ -1276,7 +1291,13 @@ generate_recurrence_rule(Dtcm_appointment *appt, int version) {
 	if (appt->repeat_times && appt->repeat_times->value)
 		repeat_for = appt->repeat_times->value->item.uint32_value;
 
-	_csa_iso8601_to_tick(appt->time->value->item.date_time_value, &appt_time);
+	/* a damaged archive entry may have no (or a mistyped) start time */
+	appt_time = 0;
+	if (appt->time && appt->time->value &&
+	    appt->time->value->type == CSA_VALUE_DATE_TIME &&
+	    appt->time->value->item.date_time_value)
+		_csa_iso8601_to_tick(appt->time->value->item.date_time_value,
+				     &appt_time);
 
 	if (!appt->recurrence_rule || !appt->recurrence_rule->value) {
 		switch (repeat_type) {
@@ -1413,6 +1434,7 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 	Parse_key_op		pko = NOT_A_KEY;
 	Dtcm_appointment	*appt;
 	boolean_t		found_appt = B_FALSE;
+	boolean_t		appt_unused = B_FALSE;	/* not in list */
 
 	if (!file || *file == '\0' || (fp = fopen(file, "r")) == NULL)
 		return COULD_NOT_OPEN_FILE;
@@ -1447,11 +1469,10 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 		/*
 		 * Remove any ending white space
 		 */
-		tmp = strrchr(line, '\0'); --tmp;
-		while(isspace((u_char)*tmp)) {
-			*tmp = '\0';
-			--tmp;
-		}
+		/* stop at the start: the line may be all white space */
+		len = strlen(line);
+		while (len > 0 && isspace((u_char)line[len - 1]))
+			line[--len] = '\0';
 
 		/*
 		 * If we're not currently processing the what string and we
@@ -1506,6 +1527,7 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 				processing_appt = B_TRUE;
 
 			found_appt = B_TRUE;
+			appt_unused = B_FALSE;
 
 			dur = 0;
 			memset(s_buf, '\0', MAXNAMELEN);
@@ -1534,6 +1556,11 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 			break;
 		case DURATION_KEY:
 			dur = atoi(val_str);
+			/* keep dur * 86400 within an int */
+			if (dur > INT_MAX / 86400)
+				dur = INT_MAX / 86400;
+			else if (dur < -(INT_MAX / 86400))
+				dur = -(INT_MAX / 86400);
 
 			/*
 			 * Check for a unit specification
@@ -1601,9 +1628,20 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 			    (version == DATAVER_ARCHIVE)) {
 				read_new_appt(fp, &appt, p, version);
 				generate_recurrence_rule(appt, version);
+				scrub_attr_list(appt);
 				CmDataListAdd(list, (void *)appt, 0);
 				processing_appt = B_FALSE;
 				found_appt = B_TRUE;
+				/*
+				 * The list owns that one now; an old style
+				 * appointment after it needs its own struct
+				 * (it was validated with the archive one's
+				 * missing fields and crashed).
+				 */
+				appt = allocate_appt_struct(appt_write,
+							    version, NULL);
+				load_appt_defaults(appt, p);
+				appt_unused = B_TRUE;
 			}
 			break;
 		case NOT_A_KEY:
@@ -1636,7 +1674,10 @@ parse_appt_from_file(nl_catd catd, char *file, CmDataList *list, Props *p,
 	free(w_buf);
 
 
-	scrub_attr_list(appt);
+	if (appt_unused)
+		free_appt_struct(&appt);	/* not in the list */
+	else
+		scrub_attr_list(appt);
 
 	fclose(fp);
 	return valid_op;

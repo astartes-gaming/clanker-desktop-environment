@@ -495,8 +495,10 @@ int yylex(void)
 
 		} else if (isalpha(c)) {
 			p = idbuf;
+			/* a long word is cut, not copied past idbuf */
 			while (isalpha(c = *lptr++) || c=='.')
-				*p++ = c;
+				if (p < idbuf + sizeof(idbuf) - 1)
+					*p++ = c;
 			*p = '\0';
 			lptr--;
 			return (lookup(idbuf));
