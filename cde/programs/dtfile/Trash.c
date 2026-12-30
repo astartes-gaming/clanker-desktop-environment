@@ -1497,8 +1497,9 @@ TrashRemoveHandler(
 		msg_cache = (Tt_msg_cache *)XtMalloc(sizeof(Tt_msg_cache)) ;
 		msg_cache->msg_cnt = global_msg_cnt ;
 
+		/* one more slot for the NULL that ends the list */
 		msg_cache->msg_list = (Tt_message *)XtMalloc(sizeof(Tt_message) *
-					msg_cache->msg_cnt );
+					(msg_cache->msg_cnt + 1));
 		msg_cache->msg_list[msg_cache->msg_cnt] = NULL ;
 		memcpy((char *)msg_cache->msg_list, (char *)global_msg_list,
 				sizeof(Tt_message) * msg_cache->msg_cnt ) ;
