@@ -2608,8 +2608,23 @@ ProcessWmTransientFor (ClientData *pCD)
 	    !XFindContext (DISPLAY, window, wmGD.windowContextType,
 		(caddr_t *)&leader))
 	{
-	    pCD->transientFor = window;
-	    pCD->transientLeader = leader;
+	    ClientData *pcd;
+
+	    /*
+	     * The window may be this client's own frame or icon, or a
+	     * window that is (through its own leaders) transient for this
+	     * client: a client can set WM_TRANSIENT_FOR at any time, and
+	     * a loop would make every walk up the tree spin forever.
+	     * Such a client is left without a leader.
+	     */
+
+	    for (pcd = leader; pcd && pcd != pCD; pcd = pcd->transientLeader)
+		;
+	    if (!pcd)
+	    {
+		pCD->transientFor = window;
+		pCD->transientLeader = leader;
+	    }
 	}
     }
     else {    /* else this is not a transient window */
