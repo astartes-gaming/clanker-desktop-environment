@@ -67,6 +67,8 @@ typedef struct {
 
 static int variableCount;
 static VariableEntry * variableSet;
+static int variableSetSize;	/* entries allocated in variableSet; kept
+				   with it, as it lives across records */
 
 /*
  * The following variables are used to keep track of the 
@@ -801,7 +803,12 @@ _DtDbFillVariables (
 
    start = *line;
    lineLen = strlen (*line)+1;
-   lineSize = MAX_LINE_LENGTH;
+   /*
+    * Callers pass either a read_line() buffer (at least MAX_LINE_LENGTH
+    * bytes, possibly grown for a long line) or a buffer just big enough
+    * for its string; never assume more room than the string itself.
+    */
+   lineSize = (lineLen > MAX_LINE_LENGTH) ? lineLen : MAX_LINE_LENGTH;
 
    while (*start != '\0') 
    {
@@ -976,11 +983,9 @@ ReadNextEntry(
    char *start;
    char *last;
    char *save;
-   char *error_buffer = NULL;
    short startDef;
    char * errorName;
    char * version;
-   int variableSetSize = 0;
 
    while (1) 
    {
@@ -1039,17 +1044,17 @@ ReadNextEntry(
          if (*versionCanBeSet)
          {
             *versionCanBeSet = False;
-            version = XtNewString(VERSION_QUERY_STR);
+            /* _DtDbFillVariables assumes MAX_LINE_LENGTH bytes of room */
+            version = XtMalloc(MAX_LINE_LENGTH);
+            strcpy(version, VERSION_QUERY_STR);
 	    if (strchr (version, '$'))
 	       _DtDbFillVariables(&version);
             if ((strlen(version) > 0) && (strcmp(version, VERSION_ID))) 
             { 
                /* Bad version number; give error, and ignore this file */
-	       error_buffer = XtMalloc(MAXPATHLEN);
-               sprintf(error_buffer, invalidVersion, file_name);
-               _DtSimpleError(DtProgName, DtError, NULL, "%s", error_buffer);
+               _DtSimpleError(DtProgName, DtError, NULL, invalidVersion,
+                              file_name);
                XtFree(version);
-	       XtFree(error_buffer);
                return(False);
             }
 
@@ -1115,14 +1120,11 @@ ReadNextEntry(
 	 { 
 	    if (multi_line || (indx >=1)) 
 	    {
-	       error_buffer = XtMalloc(MAXPATHLEN);
                errorName = (*fieldPtr)[0].fieldValue ? 
                       (*fieldPtr)[0].fieldValue : 
 		      XrmQuarkToString((*fieldPtr)[0].fieldName);
-	       (void) sprintf (error_buffer, incompleteDefn, errorName, 
-			       file_name);
-	       _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	       XtFree(error_buffer);
+	       _DtSimpleError (DtProgName, DtError, NULL, incompleteDefn, errorName,
+	                       file_name);
 	       remove_defn = True;
 	    }
 	    break;
@@ -1175,14 +1177,11 @@ ReadNextEntry(
 	    /* if '{' found in the middle of definition, ignore defn */
 	    if ( startDef != AT_START  )
 	    {
-	       error_buffer = XtMalloc(MAXPATHLEN);
                errorName = (*fieldPtr)[0].fieldValue ? 
                       (*fieldPtr)[0].fieldValue : 
 		      XrmQuarkToString ((*fieldPtr)[0].fieldName);
-	       (void) sprintf (error_buffer, invalidStartSymbol, errorName, 
-			       file_name);
-	       _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	       XtFree(error_buffer);
+	       _DtSimpleError (DtProgName, DtError, NULL, invalidStartSymbol, errorName,
+	                       file_name);
                remove_defn = True;
                break;
 	    }
@@ -1194,14 +1193,11 @@ ReadNextEntry(
 	 /* we are no longer at definition start, note if start symbol found */
 	 if ( startDef == AT_START ) 
 	 {
-	    if (error_buffer) XtMalloc(MAXPATHLEN);
             errorName = (*fieldPtr)[0].fieldValue ? 
                    (*fieldPtr)[0].fieldValue : 
 		   XrmQuarkToString ((*fieldPtr)[0].fieldName);
-	    (void) sprintf (error_buffer, missingStartSymbol, errorName, 
+	    _DtSimpleError (DtProgName, DtError, NULL, missingStartSymbol, errorName,
 	                    file_name);
-	    _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	    XtFree(error_buffer);
             remove_defn = True;
             break;
 	 }
@@ -1211,27 +1207,21 @@ ReadNextEntry(
 	 {
             if (multi_line) 
 	    {
-	       error_buffer = XtMalloc(MAXPATHLEN);
                errorName = (*fieldPtr)[0].fieldValue ? 
                       (*fieldPtr)[0].fieldValue : 
 		      XrmQuarkToString ((*fieldPtr)[0].fieldName);
-	       (void) sprintf (error_buffer, multiLineDefn, errorName, 
-			       file_name);
-	       _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	       XtFree(error_buffer);
+	       _DtSimpleError (DtProgName, DtError, NULL, multiLineDefn, errorName,
+	                       file_name);
 	       remove_defn = True;
 	    }
 	    /* if '}' end found with no starting '{', ignore defn */
 	    if ( strncmp(start, "}", 1) == 0 && startDef != START_SYMBOL )
 	    {
-	       error_buffer = XtMalloc(MAXPATHLEN);
                errorName = (*fieldPtr)[0].fieldValue ? 
                       (*fieldPtr)[0].fieldValue :
 		      XrmQuarkToString ((*fieldPtr)[0].fieldName);
-	       (void) sprintf (error_buffer, noStartSymbol, errorName, 
-			       file_name);
-	       _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	       XtFree(error_buffer);
+	       _DtSimpleError (DtProgName, DtError, NULL, noStartSymbol, errorName,
+	                       file_name);
 	       remove_defn = True;
 	    }
 	    break;
@@ -1248,13 +1238,11 @@ ReadNextEntry(
                 DTUNLIMITEDFIELDS) &&
              (indx > recordDescriptions[*returnRecordIndex].maxFields))
 	 {
-	    error_buffer = XtMalloc(MAXPATHLEN);
             errorName = (*fieldPtr)[0].fieldValue ? 
                    (*fieldPtr)[0].fieldValue :
 		   XrmQuarkToString ((*fieldPtr)[0].fieldName);
-            (void)sprintf (error_buffer, tooManyFields, errorName, file_name);
-            _DtSimpleError (DtProgName, DtError, NULL, "%s", error_buffer);
-	    XtFree(error_buffer);
+            _DtSimpleError (DtProgName, DtError, NULL, tooManyFields, errorName,
+                            file_name);
 	    remove_defn = True;
 	    break;
 	 }
@@ -1288,7 +1276,7 @@ ReadNextEntry(
 #ifdef NLS16
                    !_is_previous_single(save, last) ||
 #endif
-                   *(last-1) != '\\')
+                   last == save || *(last-1) != '\\')
 	       {
 		  *last = '\0';  /* Replace the slash with EOLine */
 		  line_cont = True;
@@ -1445,7 +1433,9 @@ ResolveVariableReference(
           * leftover portion of the variable reference.
           */
          (void)strncpy(*buf + start, value, (size_t)valueLen);
-         (void)strcpy(*buf + start + valueLen, *buf + start + len);
+         /* The ranges overlap: memmove, not strcpy */
+         (void)memmove(*buf + start + valueLen, *buf + start + len,
+                       strlen(*buf + start + len) + 1);
          *buf_len -= (len - valueLen);
       }
       else
@@ -1477,7 +1467,8 @@ ResolveVariableReference(
    }
 
    /* If no match is found, then replace the reference with nothing */
-   (void)strcpy(*buf + start, *buf + start + len);
+   (void)memmove(*buf + start, *buf + start + len,
+                 strlen(*buf + start + len) + 1);
    *buf_len -= len;
    XtFree((char *) var);
 }

@@ -376,7 +376,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					val, _DtACTION_TYPE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -408,7 +408,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 				 * Invalid field value -- issue error msg.
 				 */
 				buf = malloc(_DtAct_MAX_BUF_SIZE);
-				(void) sprintf(buf, unrecogMsgType, actName, filename,
+				(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 						start, _DtACTION_ARG_CLASS);
 				_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 				free(val);
@@ -426,7 +426,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					start, _DtACTION_ARG_CLASS);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -442,7 +442,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
                 {
 			/* Invalid Value for ARG_MODE */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					val, _DtACTION_ARG_MODE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -470,7 +470,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 				 * Report Error -- invalid field
 				 */
 				buf = malloc(_DtAct_MAX_BUF_SIZE);
-				(void) sprintf(buf, unrecogMsgType, actName,
+				(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName,
 						filename, val,
 						_DtACTION_ARG_COUNT);
 				_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
@@ -489,7 +489,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					val, _DtACTION_WINDOW_TYPE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -531,7 +531,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			{
 				/* looks like an error */
 				buf = malloc(_DtAct_MAX_BUF_SIZE);
-				(void) sprintf(buf, unrecogMsgType, actName,
+				(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName,
 						filename, val, _DtACTION_CWD);
 				_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 				free(val);
@@ -546,7 +546,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 		{
 			/* looks like an error */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName,
 					filename, val, _DtACTION_CWD);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -565,7 +565,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					val, _DtACTION_TT_CLASS);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -583,7 +583,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType, actName, filename,
 					val, _DtACTION_TT_SCOPE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 			free(val);
@@ -612,7 +612,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType2, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType2, actName, filename,
 					val, _DtACTION_TTN_ARG,
 					"n", _DtACTION_TTN_MODE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
@@ -643,7 +643,7 @@ _DtActValidateFieldValue( long bit, char *value, char *actName, char *filename)
 			 * Invalid field value -- issue error msg.
 			 */
 			buf = malloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf(buf, unrecogMsgType2, actName, filename,
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogMsgType2, actName, filename,
 					val, _DtACTION_TTN_ARG,
 					"n", _DtACTION_TTN_REP_TYPE);
 			_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
@@ -711,7 +711,7 @@ _DtActCheckRecord(
 			 * found. -- reject this record.
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, invldField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, invldField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_COMMAND );
 			return buf;
@@ -724,7 +724,7 @@ _DtActCheckRecord(
 		if ( !(mask & _ActDb_EXEC_STRING_SET) )
 		{
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, noExecString, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, noExecString, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_EXEC_STRING);
 			return buf;
@@ -749,7 +749,7 @@ _DtActCheckRecord(
 			 * found. -- reject this record.
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, invldField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, invldField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_MAP );
 			return buf;
@@ -760,7 +760,7 @@ _DtActCheckRecord(
 		if ( !(mask & _ActDb_MAP_ACTION_SET) )
 		{
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, missingField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, missingField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_MAP_ACTION, _DtACTION_MAP);
 			return buf;
@@ -786,7 +786,7 @@ _DtActCheckRecord(
 			 * found. -- reject this record.
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, invldField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, invldField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_TT_MSG );
 			return buf;
@@ -798,7 +798,7 @@ _DtActCheckRecord(
 		if ( !(mask & _ActDb_TT_CLASS_SET) )
 		{
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, missingField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, missingField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_TT_CLASS, _DtACTION_TT_MSG);
 			return buf;
@@ -806,7 +806,7 @@ _DtActCheckRecord(
 		if ( !(mask & _ActDb_TT_SCOPE_SET) )
 		{
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, missingField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, missingField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_TT_SCOPE, _DtACTION_TT_MSG);
 			return buf;
@@ -814,7 +814,7 @@ _DtActCheckRecord(
 		if ( !(mask & _ActDb_TT_OPERATION_SET) )
 		{
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, missingField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, missingField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_TT_OPERATION,
 					 _DtACTION_TT_MSG);
@@ -843,7 +843,7 @@ _DtActCheckRecord(
 					"n",
 					_DtACTION_TTN_MODE);
 				buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-				(void) sprintf (buf, missingField, 
+				(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, missingField, 
 					XrmQuarkToString(actp->recordName),
 					fileName, 
 					argModeString,
@@ -888,7 +888,7 @@ _DtActCheckRecord(
 						 * Missing required field 
 						 */
 						buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-						(void) sprintf (buf, 
+						(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, 
 							missingField,
 							XrmQuarkToString(actp->recordName),
 							fileName,
@@ -920,7 +920,7 @@ _DtActCheckRecord(
 			 * found. -- reject this record.
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, invldField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, invldField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_DT_REQUEST );
 			return buf;
@@ -943,7 +943,7 @@ _DtActCheckRecord(
 			 * found. -- reject this record.
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, invldField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, invldField, 
 				XrmQuarkToString(actp->recordName),
 				fileName, _DtACTION_DT_NOTIFY );
 			return buf;
@@ -959,7 +959,7 @@ _DtActCheckRecord(
 		 * Throw out the whole record
 		 */
 		buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-		(void) sprintf (buf, unrecogType, _DtACTION_TYPE,
+		(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogType, _DtACTION_TYPE,
 			 actionType, fileName );
 		return buf;
 	}
@@ -1024,7 +1024,7 @@ _DtActionConverter(DtDtsDbField * fields,
 	{
 		
 		buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-		sprintf (buf, missingName, _DtACTION_NAME, fileName);
+		snprintf(buf, _DtAct_MAX_BUF_SIZE, missingName, _DtACTION_NAME, fileName);
 		_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 		XtFree(fileName);
 		XtFree(buf);
@@ -1035,7 +1035,7 @@ _DtActionConverter(DtDtsDbField * fields,
 	{
 		/* The record contains no fields */
 		buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-		(void) sprintf (buf, noFields, fields[0].fieldValue, fileName);
+		(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, noFields, fields[0].fieldValue, fileName);
 		_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
 		XtFree(fileName);
 		XtFree(buf);
@@ -1109,7 +1109,7 @@ _DtActionConverter(DtDtsDbField * fields,
 			 * -- say "USER_".
 			 */
 			buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-			(void) sprintf (buf, unrecogField, 
+			(void) snprintf(buf, _DtAct_MAX_BUF_SIZE, unrecogField, 
 					fields[0].fieldValue, 
 					fileName, 
 					XrmQuarkToString(fields[i].fieldName),
@@ -1150,7 +1150,7 @@ _DtActionConverter(DtDtsDbField * fields,
 				 * reject this record.
 				 */
 				buf = XtMalloc(_DtAct_MAX_BUF_SIZE);
-				(void) sprintf (buf,dupFields, fields[0].fieldValue, 
+				(void) snprintf(buf, _DtAct_MAX_BUF_SIZE,dupFields, fields[0].fieldValue, 
 						 fileName, 
 						 XrmQuarkToString(fields[i].fieldName));
 				_DtSimpleError(DtProgName,DtError, NULL, "%s", buf);
