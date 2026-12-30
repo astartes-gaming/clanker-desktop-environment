@@ -511,18 +511,12 @@ CString CTokenizedString::next()
 {
 char * q  = 0;
 char * p;
-int i;
 
     if (cursor) {
 	if (strlen(delimiter) == 1)
 	    q = strchr(cursor,delimiter[0]);
-	else {
-	    for (i = 0; i < strlen(cursor); i++)
-		if (strchr(delimiter,cursor[i])) {
-		    q = &cursor[i];
-		    break;
-		}
-	}
+	else
+	    q = strpbrk(cursor,delimiter);
     }
 
     if (q) {
@@ -534,8 +528,10 @@ int i;
 
 	// eliminate trailing white space
 
+	// (stop at the start: an empty first token, as in ":/a",
+	// has no character before the delimiter)
 	if (skipWhiteSpace) {
-	    for (p = q; isspace(*(p-1)); p--);
+	    for (p = q; p > cursor && isspace((unsigned char) p[-1]); p--);
 	    *p = 0;
 	}
 	CString result(cursor);
@@ -543,7 +539,7 @@ int i;
 	// eliminate leading white space
 
 	if (skipWhiteSpace)
-	    for (; isspace(*(q+1)); q++);
+	    for (; isspace((unsigned char) q[1]); q++);
 
 	char * temp = new char [strlen(q+1) + 1];
 	strcpy(temp,q+1);
