@@ -24,6 +24,13 @@
 
 #define RC_MARK "@@rc="
 
+/* Output kept for the caller.  A tool that prints more (a broken or
+ * hostile one, or a list of thousands of packages) is still read to
+ * the end so it does not block, but the rest is dropped: parsing and
+ * listing megabytes would take Style Manager's memory and time. */
+#define MAX_OUTPUT (1024 * 1024)
+#define TAIL_SIZE  64
+
 typedef struct {
     pid_t          pid;
     int            fd;
@@ -32,6 +39,9 @@ typedef struct {
     Boolean        timedOut;
     char          *buf;
     size_t         len, size;
+    Boolean        truncated;	/* output past MAX_OUTPUT dropped */
+    char           tail[TAIL_SIZE];	/* its last bytes (for RC_MARK) */
+    size_t         tailLen;
     SysCmdDoneProc done;
     XtPointer      data;
 } SysCmd;
@@ -48,14 +58,29 @@ Finish(SysCmd *c)
     close(c->fd);
 
     c->buf[c->len] = '\0';
-    /* the last RC_MARK line is ours */
-    mark = NULL;
-    for (p = c->buf; (p = strstr(p, RC_MARK)) != NULL; p++)
-        mark = p;
-    if (mark && (mark == c->buf || mark[-1] == '\n'))
+    if (c->truncated)
     {
-        rc = atoi(mark + strlen(RC_MARK));
-        *mark = '\0';
+        /* drop the cut last line; the status is in the tail */
+        if ((p = strrchr(c->buf, '\n')) != NULL)
+            p[1] = '\0';
+        c->tail[c->tailLen] = '\0';
+        mark = NULL;
+        for (p = c->tail; (p = strstr(p, RC_MARK)) != NULL; p++)
+            mark = p;
+        if (mark && (mark == c->tail || mark[-1] == '\n'))
+            rc = atoi(mark + strlen(RC_MARK));
+    }
+    else
+    {
+        /* the last RC_MARK line is ours */
+        mark = NULL;
+        for (p = c->buf; (p = strstr(p, RC_MARK)) != NULL; p++)
+            mark = p;
+        if (mark && (mark == c->buf || mark[-1] == '\n'))
+        {
+            rc = atoi(mark + strlen(RC_MARK));
+            *mark = '\0';
+        }
     }
     if (c->timedOut)
         rc = 124;
@@ -71,17 +96,47 @@ ReadCB(XtPointer client_data, int *fd, XtInputId *id)
 {
     SysCmd *c = (SysCmd *) client_data;
     ssize_t n;
+    char    drop[4096];
 
-    if (c->len + 4097 > c->size)
+    if (c->len >= MAX_OUTPUT)
     {
-        c->size = c->size * 2 + 4097;
-        c->buf = XtRealloc(c->buf, c->size);
+        /* past the limit: read on, keeping only the tail */
+        n = read(c->fd, drop, sizeof(drop));
+        if (n > 0)
+        {
+            size_t keep = 0;
+
+            c->truncated = True;
+            if ((size_t) n < TAIL_SIZE - 1)
+            {
+                keep = c->tailLen;
+                if (keep > TAIL_SIZE - 1 - (size_t) n)
+                    keep = TAIL_SIZE - 1 - (size_t) n;
+                memmove(c->tail, c->tail + c->tailLen - keep, keep);
+                memcpy(c->tail + keep, drop, n);
+                c->tailLen = keep + n;
+            }
+            else
+            {
+                memcpy(c->tail, drop + n - (TAIL_SIZE - 1), TAIL_SIZE - 1);
+                c->tailLen = TAIL_SIZE - 1;
+            }
+            return;
+        }
     }
-    n = read(c->fd, c->buf + c->len, 4096);
-    if (n > 0)
+    else
     {
-        c->len += n;
-        return;
+        if (c->len + 4097 > c->size)
+        {
+            c->size = c->size * 2 + 4097;
+            c->buf = XtRealloc(c->buf, c->size);
+        }
+        n = read(c->fd, c->buf + c->len, 4096);
+        if (n > 0)
+        {
+            c->len += n;
+            return;
+        }
     }
     if (n < 0 && (errno == EINTR || errno == EAGAIN))
         return;

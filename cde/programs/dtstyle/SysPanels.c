@@ -941,23 +941,29 @@ static Panel *bt = NULL;
 static char  *btPaired = NULL;		/* bluetoothctl output, kept */
 static char   btStatus[300];
 
+/* More devices than anyone has nearby: the rest of a broken or
+ * hostile bluetoothctl's output is not listed. */
+#define BT_MAX_DEVICES 256
+
 static void
 BtShowList(Panel *p, char *all, char *connected)
 {
     char *line, label[400], *mac, *name;
 
     PanelClearItems(p);
-    while ((line = NextLine(&all)) != NULL)
+    while (p->nItems < BT_MAX_DEVICES && (line = NextLine(&all)) != NULL)
     {
         /* "Device AA:BB:CC:DD:EE:FF Name" */
         if (strncmp(line, "Device ", 7) != 0)
             continue;
         mac = line + 7;
         name = strchr(mac, ' ');
-        if (!name)
+        /* an address is 17 characters; anything much longer is not one
+         * (and would not fit in the label) */
+        if (!name || name == mac || name - mac > 64)
             continue;
         *name++ = '\0';
-        sprintf(label, "%.200s   (%s)%s", name, mac,
+        sprintf(label, "%.200s   (%s)%.100s", name, mac,
                 connected && strstr(connected, mac)
                     ? MSG(30, "  - connected")
                     : (btPaired && strstr(btPaired, mac)
@@ -1248,12 +1254,15 @@ UpdIsItem(char *line)
     return True;
 }
 
+#define UPD_MAX_ROWS 2000
+
 static void
 UpdListDone(int rc, char *out, XtPointer data)
 {
     Panel *p = (Panel *) data;
     char  *line, label[300], when[64], status[300];
     time_t now = time(NULL);
+    int    count = 0;
 
     PanelClearItems(p);
     /* dnf check-update exits 100 when there are updates; emerge fails
@@ -1264,13 +1273,16 @@ UpdListDone(int rc, char *out, XtPointer data)
         while ((line = NextLine(&out)) != NULL)
             if (UpdIsItem(line))
             {
+                /* all are counted; a list of thousands is only slow */
+                if (++count > UPD_MAX_ROWS)
+                    continue;
                 sprintf(label, "%.290s", line);
                 PanelAddItem(p, label, NULL, NULL);
             }
     PanelBusy(p, False);
     strftime(when, sizeof(when), "%H:%M", localtime(&now));
-    if (p->nItems > 0)
-        sprintf(status, "%d %.100s (%s)", p->nItems,
+    if (count > 0)
+        sprintf(status, "%d %.100s (%s)", count,
                 MSG(42, "updates available"), when);
     else
         sprintf(status, "%.100s (%s)",
