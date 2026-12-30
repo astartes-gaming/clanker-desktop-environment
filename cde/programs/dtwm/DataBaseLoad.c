@@ -1115,8 +1115,12 @@ AnimationParseCB (DtDtsDbField  * fields,
    int count = panel.animation_count;
    int field_count = 0;
    void * val_rtn;
-   int i;
+   int i, j;
    XrmQuark	animation_quark = XrmStringToQuark(ANIMATION);
+
+   /* An ANIMATION record with no name cannot be referenced: skip it */
+   if (fields[0].fieldValue == NULL)
+      return (True);
 
    panel.animation_data = (AnimationData *) 
                           XtRealloc ((char *) panel.animation_data, 
@@ -1131,36 +1135,43 @@ AnimationParseCB (DtDtsDbField  * fields,
           field_count++;
    }
 
-   panel.animation_data[count].item_count = field_count;
-
    panel.animation_data[count].items = (AnimationItem *)
-			 XtMalloc(sizeof(AnimationItem) * field_count);
+			 XtMalloc(sizeof(AnimationItem) * (field_count + 1));
 
-   for (i = 0; i < field_count; i++)
+   /*
+    * Fill the items in order from the ANIMATION fields only, skipping
+    * other fields and empty values, so that every item counted has an
+    * image name (a damaged .fp file left some uninitialized).
+    */
+   for (i = 1, j = 0; fields[i].fieldName != NULLQUARK; i++)
    {
-     if (fields[i+1].fieldName == animation_quark)
+     if (fields[i].fieldName == animation_quark &&
+         fields[i].fieldValue != NULL)
      {
         head_ptr = source =
-		 (unsigned char *) strdup((char *)fields[i+1].fieldValue);
+		 (unsigned char *) strdup((char *)fields[i].fieldValue);
 
         if ((string = _DtWmParseNextTokenC(&source, False)) != NULL)
 	{
-	   panel.animation_data[count].items[i].image_name =
+	   panel.animation_data[count].items[j].image_name =
 						 strdup((char *) string);
 	   if ((string = _DtWmParseNextTokenC(&source, False)) != NULL)
 	   {
 	      StringToInt((char *)string, &val_rtn);
-	      panel.animation_data[count].items[i].delay = (int) (intptr_t) val_rtn;
+	      panel.animation_data[count].items[j].delay = (int) (intptr_t) val_rtn;
 	   }
 	   else
 	   {
-	      panel.animation_data[count].items[i].delay = 0;
+	      panel.animation_data[count].items[j].delay = 0;
 	   }
+	   j++;
 	}
 
 	free((char *)head_ptr);
      }
    }
+
+   panel.animation_data[count].item_count = j;
      
    panel.animation_count++;
 
@@ -1763,8 +1774,9 @@ EliminateEntries (RecordData * record_data,
 
    if (end + 1 < *record_count)
    {
+      /* records end+1 .. *record_count-1 move down */
       memmove((void *) &record_data[start], (void *) &record_data[end+1],
-              (size_t) ((*record_count - end) * sizeof(RecordData)));
+              (size_t) ((*record_count - end - 1) * sizeof(RecordData)));
    }
 
 
