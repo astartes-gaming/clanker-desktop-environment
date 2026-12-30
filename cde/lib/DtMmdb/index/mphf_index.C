@@ -48,6 +48,7 @@
  */
 
 
+#include <stdlib.h>
 #include "index/mphf_index.h"
 
 #ifdef C_API
@@ -81,7 +82,7 @@ debug(cerr, (void*)(v_mphf->operator->()));
    
 mphf_index::~mphf_index()
 {
-   delete f_key_file_name;
+   free(f_key_file_name);	// strdup()ed
 
 ////////////////////////////////////////////////////////
 // Need not to delete index object handlers, as they 

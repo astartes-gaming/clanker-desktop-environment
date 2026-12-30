@@ -25,6 +25,7 @@
 #define OL_DATA_H
 
 #include <string.h>
+#include <stdlib.h>
 
 #include "ContentType.h"
 #include "Token.h"
@@ -63,7 +64,7 @@ public:
   /* no action takes place by default */
 
 
-  ~OL_Data() { delete f_name; }
+  ~OL_Data() { free(f_name); }	/* strdup()ed */
   
 public:
   void markup( const Token & );

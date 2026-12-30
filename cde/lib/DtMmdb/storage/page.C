@@ -652,8 +652,8 @@ void* page::operator new( size_t sz )
 
 void page::operator delete( void* p, size_t )
 {
-   if ( p ) 
-      free((char*)((char*)p - align_offset));
+   if ( p ) 	// ::new char[] in operator new above
+      ::delete [] ((char*)p - align_offset);
 }
 
 /*

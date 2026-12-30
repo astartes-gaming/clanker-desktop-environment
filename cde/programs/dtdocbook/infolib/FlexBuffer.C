@@ -82,7 +82,8 @@ FlexBuffer::operator+( FlexBuffer & fb )
 {
 
   grow( pos + fb.GetSize() );
-  memcpy(HeadPtr + pos , fb.HeadPtr, fb.GetSize() );
+  if ( fb.GetSize() > 0 )	/* an empty buffer may have no HeadPtr */
+    memcpy(HeadPtr + pos , fb.HeadPtr, fb.GetSize() );
   pos += fb.GetSize();
   return ( *this );
 }

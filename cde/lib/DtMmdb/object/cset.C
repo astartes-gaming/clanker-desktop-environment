@@ -83,7 +83,7 @@ MESSAGE(cerr, "~cset() called.");
 debug(cerr, num_indices);
 */
 
-   delete indices;
+   delete [] indices;	// new c_index_handlerPtr[] in container_desc.C
 }
 
 handler* cset::get_component(int index) 

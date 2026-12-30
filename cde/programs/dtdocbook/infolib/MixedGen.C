@@ -986,7 +986,15 @@ int main(int argc, char **argv)
 	    form("%s.%s", bcname, "ps.dict"));
 
 	x->its_oid().asciiOut(str_buf);
-	memcpy(comp_agent, str_buf.str().c_str(), COMPRESSED_AGENT_SIZE);
+	{
+	  // copy at most the string, not a fixed 30 bytes past its end
+	  string agent_str = str_buf.str();
+	  size_t agent_len = agent_str.length();
+	  if ( agent_len > COMPRESSED_AGENT_SIZE - 1 )
+	    agent_len = COMPRESSED_AGENT_SIZE - 1;
+	  memcpy(comp_agent, agent_str.c_str(), agent_len);
+	  comp_agent[agent_len] = 0;
+	}
       }
 
       hashTable<CC_String, BTCollectable> hd(hash_func);

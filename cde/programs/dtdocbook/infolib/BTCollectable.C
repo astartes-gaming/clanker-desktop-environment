@@ -22,6 +22,7 @@
  */
 /* $XConsortium: BTCollectable.cc /main/2 1996/07/18 16:09:37 drk $ */
 #include <string.h>
+#include <stdlib.h>
 
 // exported interfaces 
 #include "BTCollectable.h"
@@ -45,6 +46,6 @@ BTCollectable::BTCollectable(
 //--------------------------------------------------------------------
 BTCollectable::~BTCollectable()
 {
-  delete f_name;
-  delete value;
+  free(f_name);	/* both strdup()ed */
+  free(value);
 }

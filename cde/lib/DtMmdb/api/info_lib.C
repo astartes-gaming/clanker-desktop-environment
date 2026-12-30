@@ -48,6 +48,7 @@
  */
 
 
+#include <stdlib.h>
 #include "misc/unique_id.h"
 #include "api/info_lib.h"
 #include "utility/db_version.h"
@@ -258,17 +259,17 @@ info_lib::~info_lib()
 
    if ( f_bad_info_base_paths ) {
       for (int i=0; i<f_bad_base_array_size; i++) {
-        delete f_bad_info_base_paths[i];
+        free(f_bad_info_base_paths[i]);	// strdup()ed
       }
-      delete f_bad_info_base_paths;
+      delete [] f_bad_info_base_paths;
    }
 
 
    if ( f_bad_info_base_names ) {
       for (int i=0; i<f_bad_base_array_size; i++) {
-        delete f_bad_info_base_names[i];
+        free(f_bad_info_base_names[i]);	// strdup()ed
       }
-      delete f_bad_info_base_names;
+      delete [] f_bad_info_base_names;
    }
 
    delete f_obj_dict;

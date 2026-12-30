@@ -22,6 +22,7 @@
  */
 /* $XConsortium: filebuf.C /main/9 1996/10/04 10:44:52 drk $ */
 
+#include <stdlib.h>
 #include <stdio.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -36,7 +37,7 @@
 filebuf::~filebuf() 
 {
    close();
-   delete _name;
+   free(_name);	// strdup()ed
 }
 
 /////////////////////////////////////////////
@@ -79,7 +80,7 @@ int filebuf::open(const char* name, int mode, int protect)
 
    close();
 
-   delete _name; _name = strdup(name);
+   free(_name); _name = strdup(name);
 
    _mode = mode;
 
