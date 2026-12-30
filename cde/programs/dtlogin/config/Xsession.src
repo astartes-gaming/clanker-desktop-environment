@@ -149,27 +149,27 @@ XCOMM ##########################################################################
   LOGFILENAME=$LOGDIR/startlog
   MSGLOGFILENAME=$LOGDIR/errorlog
   
-  if [ ! -d $LOGDIR ]; then
-    mkdir $LOGDIR
-    if [ -d $LOGDIR ]; then
-      chmod 755 $LOGDIR
+  if [ ! -d "$LOGDIR" ]; then
+    mkdir "$LOGDIR"
+    if [ -d "$LOGDIR" ]; then
+      chmod 755 "$LOGDIR"
     fi
   fi
 
-  [ -f $LOGFILENAME.older ] && rm -f $LOGFILENAME.older
-  [ -f $LOGFILENAME.old ] && mv -f $LOGFILENAME.old $LOGFILENAME.older
-  [ -f $LOGFILENAME ] && mv -f $LOGFILENAME $LOGFILENAME.old
-  touch $LOGFILENAME
-  [ ! -f $MSGLOGFILENAME ] && touch $MSGLOGFILENAME
+  [ -f "$LOGFILENAME.older" ] && rm -f "$LOGFILENAME.older"
+  [ -f "$LOGFILENAME.old" ] && mv -f "$LOGFILENAME.old" "$LOGFILENAME.older"
+  [ -f "$LOGFILENAME" ] && mv -f "$LOGFILENAME" "$LOGFILENAME.old"
+  touch "$LOGFILENAME"
+  [ ! -f "$MSGLOGFILENAME" ] && touch "$MSGLOGFILENAME"
 
-  if [ -w $LOGFILENAME ]; then
-    exec >>$LOGFILENAME 2>&1
+  if [ -w "$LOGFILENAME" ]; then
+    exec >>"$LOGFILENAME" 2>&1
   fi
 
 
   Log()
   {
-    echo "--- $1" >>$LOGFILENAME 2>&1
+    echo "--- $1" >>"$LOGFILENAME" 2>&1
   }
 
   Log "$(date)"
@@ -312,22 +312,22 @@ XCOMM ##########################################################################
   SESSIONLOGDIR=$LOGDIR/sessionlogs
   SESSIONLOGFILENAME="$SESSIONLOGDIR/$SESSION_SVR"_DISPLAY=$DISPLAY
 
-  if [ ! -d $SESSIONLOGDIR ]; then
-    mkdir $SESSIONLOGDIR
-    if [ -d $SESSIONLOGDIR ]; then
-      chmod 755 $SESSIONLOGDIR
+  if [ ! -d "$SESSIONLOGDIR" ]; then
+    mkdir "$SESSIONLOGDIR"
+    if [ -d "$SESSIONLOGDIR" ]; then
+      chmod 755 "$SESSIONLOGDIR"
     fi
   fi
 
-  touch $SESSIONLOGFILENAME
+  touch "$SESSIONLOGFILENAME"
 
-  if [ -w $SESSIONLOGFILENAME ]; then
+  if [ -w "$SESSIONLOGFILENAME" ]; then
       dtstart_sessionlogfile="$SESSIONLOGFILENAME"
   else
       dtstart_sessionlogfile="/dev/null"
   fi
 
-  rm -f $SESSIONLOGFILENAME
+  rm -f "$SESSIONLOGFILENAME"
 
 #ifdef sun
   if [ "$DTXSERVERLOCATION" != "remote" ]
@@ -362,16 +362,16 @@ XCOMM ##########################################################################
   DTSYSPROFILE=sys.dtprofile
   DTPROFILE=.dtprofile
 
-  if [ ! -f $HOME/$DTPROFILE ]; then
+  if [ ! -f "$HOME/$DTPROFILE" ]; then
     for i in $DT_CONFIG_PATH
     do
-      if [ -f $i/$DTSYSPROFILE ]; then
+      if [ -f "$i/$DTSYSPROFILE" ]; then
         /usr/bin/awk '
           BEGIN {printit=1}
           /SYSPROFILE COMMENT START/ {printit=0; next}
           /SYSPROFILE COMMENT END/ {printit=1; next}
-          printit==1 {print}' <$i/$DTSYSPROFILE >$HOME/$DTPROFILE
-        /bin/chmod 755 $HOME/$DTPROFILE
+          printit==1 {print}' <"$i/$DTSYSPROFILE" >"$HOME/$DTPROFILE"
+        /bin/chmod 755 "$HOME/$DTPROFILE"
         break
       fi
     done
@@ -380,11 +380,11 @@ XCOMM ##########################################################################
   HASH
   HASH source the .dtprofile.
   HASH
-  if [ -f $HOME/$DTPROFILE ]; then
-    dtprofile_errors=`KORNSHELL -n $HOME/$DTPROFILE 2>&1`
+  if [ -f "$HOME/$DTPROFILE" ]; then
+    dtprofile_errors=`KORNSHELL -n "$HOME/$DTPROFILE" 2>&1`
     if [ "0" = "$?" ]; then
       Log "sourcing $HOME/$DTPROFILE..."
-      . $HOME/$DTPROFILE
+      . "$HOME/$DTPROFILE"
     else
       Log "not sourcing $HOME/$DTPROFILE due to errors..."
       Log "$dtprofile_errors"
@@ -457,9 +457,12 @@ StartFirst()
   if [ ! -z "$first" ]; then
     Log "starting $first"
     if [ "$2" = "eval" ]; then
-      eval `eval "PATH=$DT_BINPATH:$PATH $first"`
+      HASH the output is shell code: keep its quoting (no field
+      HASH splitting or globbing of the command substitution)
+      dtstart_out=$(eval "PATH=\$DT_BINPATH:\$PATH $first")
+      eval "$dtstart_out"
     else
-      eval "PATH=$DT_BINPATH:$PATH $first"
+      eval "PATH=\$DT_BINPATH:\$PATH $first"
     fi
   fi
 }
@@ -507,33 +510,37 @@ StartFirst()
   HASH Start the session.
   HASH 
 
-  if [ $shellprofile ]; then
+  HASH Paths below go into "$SHELL -c" strings by name, not by value, so
+  HASH a $HOME with spaces or quotes in it is not split or run.
+  export shellprofile dtstart_sessionlogfile
+
+  if [ -n "$shellprofile" ]; then
     Log "execing $startup using $shellprofile..."
 
     case ${SHELL##*/} in
 
       sh | bash | ksh | ksh93 | dtksh)
-        dotprofile_errors=`$SHELL -n $shellprofile 2>&1`
+        dotprofile_errors=`$SHELL -n "$shellprofile" 2>&1`
         if [ "0" = "$?" ]; then
-          source_profile=". $shellprofile"
-          source_login="source $shellprofile"
+          source_profile='. "$shellprofile"'
+          source_login='source "$shellprofile"'
         else
           Log "parse errors found in $shellprofile..."
           Log "$dotprofile_errors"
-          source_profile="echo 'not execing $shellprofile due to errors'"
-          source_login="echo 'not execing $shellprofile due to errors'"
+          source_profile='echo "not execing $shellprofile due to errors"'
+          source_login='echo "not execing $shellprofile due to errors"'
         fi;;
            
       *)
-        source_profile=". $shellprofile"
-        source_login="source $shellprofile";; 
+        source_profile='. "$shellprofile"'
+        source_login='source "$shellprofile"';; 
     esac
 
   else
     Log "execing $startup..."
 
-    source_profile="echo 'not execing $HOME/.profile (see $HOME/.dtprofile)'"
-    source_login="echo 'not execing $HOME/.login (see $HOME/.dtprofile)'"
+    source_profile='echo "not execing $HOME/.profile (see $HOME/.dtprofile)"'
+    source_login='echo "not execing $HOME/.login (see $HOME/.dtprofile)"'
   fi
 
   if [ -z "$dtdbcache" ]; then
@@ -546,25 +553,25 @@ StartFirst()
 			   unset DT; \
 			   $dtdbcache; \
                            PATH=$DT_BINPATH:\$PATH $tooltalk;   \
-                           $startup > $dtstart_sessionlogfile 2>&1" ;;
+                           $startup > \"\$dtstart_sessionlogfile\" 2>&1" ;;
 
       ksh | ksh93 | dtksh) $SHELL -c "$source_profile; \
 			   unset DT; \
 			   $dtdbcache; \
                            PATH=$DT_BINPATH:\$PATH $tooltalk;\
-                           $startup >| $dtstart_sessionlogfile 2>&1" ;;
+                           $startup >| \"\$dtstart_sessionlogfile\" 2>&1" ;;
 
       csh | tcsh) $SHELL -c "unsetenv _ PWD;       \
                            $source_login; \
                            unsetenv DT;          \
 			   $dtdbcache; \
                            (set path = ( $DT_BINPATH \$path ); $tooltalk ); \
-                           $startup  >&! $dtstart_sessionlogfile" ;;
+                           $startup  >&! \"\$dtstart_sessionlogfile\"" ;;
 
       *) unset DT
 	 $dtdbcache
          StartFirst dtstart_ttsession
-         $startup >| $dtstart_sessionlogfile 2>&1 ;;
+         $startup >| "$dtstart_sessionlogfile" 2>&1 ;;
   esac
 
 $dtdbcacherm		# remove the actions/datatypes cachefile
