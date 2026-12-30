@@ -483,7 +483,7 @@ _DtWmParseNextTokenC (
 			{
 			    if (level > 0) level--;
 			}
-			else if (level < MAX_QUOTE_DEPTH)
+			else if (level < MAX_QUOTE_DEPTH - 1)
 			{
 			    level++;
 			    quoteLevel[level] = checkLev;
