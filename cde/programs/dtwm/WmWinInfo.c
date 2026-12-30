@@ -2145,6 +2145,30 @@ ProcessWmNormalHints (ClientData *pCD, Boolean firstTime, long manageFlags)
 } /* END OF FUNCTION ProcessWmNormalHints */
 
 
+/*
+ * Convert a text property to a localized XmString through Xlib
+ * (XmbTextPropertyToTextList, X11R5).  Characters the locale cannot
+ * represent come back as the locale's default character.  Returns NULL
+ * if nothing could be converted.
+ */
+static XmString
+WmTextPropertyToLocalized (XTextProperty *prop)
+{
+  char **list = NULL;
+  int count = 0;
+  XmString xms = NULL;
+
+  if (XmbTextPropertyToTextList(DISPLAY, prop, &list, &count) >= Success &&
+      list != NULL)
+  {
+      if (count > 0 && list[0] != NULL && list[0][0] != '\0')
+	  xms = XmStringCreateLocalized(list[0]);
+      XFreeStringList(list);
+  }
+  return xms;
+}
+
+
 /*************************************<->*************************************
  *
  *  WmICCCMToXmString (wmNameProp)
@@ -2217,7 +2241,10 @@ WmICCCMToXmString (XTextProperty *wmNameProp)
       }
 
       /* Couldn't convert using Xm; apply a default */
-      return XmCvtCTToXmString((char*)wmNameProp->value);
+      xms_return = XmCvtCTToXmString((char*)wmNameProp->value);
+      if (xms_return == NULL)
+	  xms_return = WmTextPropertyToLocalized(wmNameProp);
+      return xms_return;
   }
 
   xms_return = xmsTable[0];
@@ -2226,6 +2253,15 @@ WmICCCMToXmString (XTextProperty *wmNameProp)
       XmStringFree(xmsTable[i]);
   }
   XtFree((char *)xmsTable);
+
+  /*
+   * Motif can report success yet hand back a NULL string, e.g. for
+   * COMPOUND_TEXT holding a UTF-8 extended segment (ESC % G), which is
+   * what Xutf8SetWMProperties writes for characters outside Latin-1.
+   * Let Xlib convert to the locale encoding instead of showing "*****".
+   */
+  if (xms_return == NULL)
+      xms_return = WmTextPropertyToLocalized(wmNameProp);
 
   return xms_return;
 }
