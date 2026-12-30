@@ -109,10 +109,10 @@ _DtCmIsSameUser(char *user1, char *user2)
 	/* first assume user2=user@domain */
 	str1 = strchr(user1, '.');
 	if (str1 == NULL) {
-		if (_DtCmIsSamePath(domain, ++str2)) {
-			free(domain);
+		/* Clanker: domain is _DtCmGetLocalDomain()'s cached
+		 * string; it was freed here */
+		if (_DtCmIsSamePath(domain, ++str2))
 			return (B_TRUE);
-		}
 	} else {
 		if (_DtCmIsSamePath(++str1, ++str2)) {
 			return (B_TRUE);
