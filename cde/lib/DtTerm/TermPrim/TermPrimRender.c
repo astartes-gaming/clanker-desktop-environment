@@ -1072,6 +1072,11 @@ _DtTermPrimInsertText(Widget w, unsigned char *buffer, int length)
                     length--;
                     continue;
                 }
+                /* a partial character at the end of the buffer: stop
+                 * here (it is not inserted, and the count returned
+                 * tells the caller so) rather than rescan it forever...
+                 */
+                length = i;
                 break;
               case  0:
                 /* 
