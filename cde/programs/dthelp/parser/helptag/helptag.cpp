@@ -55,7 +55,10 @@ bailout(){
   fi
   exit 2
   }
-trap bailout 1 2 3 4 5 6 7 8 10 12 13 14 15 16 17
+XCOMM Only signals with the same number on every system.  10, 12, 16 and
+XCOMM 17 differ between systems, and 17 is SIGCHLD on Linux: trapping it
+XCOMM ran bailout (and exit 2) as soon as the first command finished.
+trap bailout 1 2 3 13 14 15
 
 if [ -z "$1" ]
 then
