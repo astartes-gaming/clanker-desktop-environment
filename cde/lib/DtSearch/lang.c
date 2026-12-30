@@ -1391,6 +1391,12 @@ static int	is_matching_rule (PRULE *rule)
      * Skip rule if it doesn't match current paicebuf's ending chars.
      */
     j = rule->suflen;
+    if (j > paicelen) {
+	/* suffix longer than the word: would read before paicebuf */
+	if (debugging_paice)
+	    fputs ("no match...\n", aa_stderr);
+	return FALSE;
+    }
     ptr = paicebuf + paicelen - 1;
     for (i = 0; i < j; i++) {
 	if (*((rule->suffix) + i) != *ptr) {

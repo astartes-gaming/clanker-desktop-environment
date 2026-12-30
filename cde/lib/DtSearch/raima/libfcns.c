@@ -165,15 +165,15 @@ const char *f2    /* pointer to field 2 */
    int i, k, elt, result = 0, len, cur_len, sub_len, entries;
 #ifdef DS
    int ui1, ui2;
-   long ul1, ul2;
+   LONG ul1, ul2;
    short us1, us2;
 #else
    unsigned int ui1, ui2;
-   unsigned long ul1, ul2;
+   ULONG ul1, ul2;	/* db "long" fields are 32 bits (LONG), not native long */
    unsigned short us1, us2;
 #endif
    int i1, i2;
-   long l1, l2;
+   LONG l1, l2;
    short s1, s2;
 #ifndef	 NO_FLOAT
    float F1, F2;
@@ -223,14 +223,14 @@ const char *f2    /* pointer to field 2 */
       case LONGINT:
 	 for ( result = elt = 0; result == 0 && elt < entries; ++elt ) {
 	    if ( fld_ptr->fd_flags & UNSIGNEDFLD ) {
-	       bytecpy(&ul1, f1+(elt*sizeof(long)), sizeof(long));
-	       bytecpy(&ul2, f2+(elt*sizeof(long)), sizeof(long));
+	       bytecpy(&ul1, f1+(elt*sizeof(LONG)), sizeof(LONG));
+	       bytecpy(&ul2, f2+(elt*sizeof(LONG)), sizeof(LONG));
 	       if ( ul1 < ul2 ) result = -1;
 	       else if ( ul1 > ul2 ) result =  1;
 	    }
 	    else {
-	       bytecpy(&l1, f1+(elt*sizeof(long)), sizeof(long));
-	       bytecpy(&l2, f2+(elt*sizeof(long)), sizeof(long));
+	       bytecpy(&l1, f1+(elt*sizeof(LONG)), sizeof(LONG));
+	       bytecpy(&l2, f2+(elt*sizeof(LONG)), sizeof(LONG));
 	       if ( l1 < l2 ) result = -1;
 	       else if ( l1 > l2 ) result =  1;
 	    }
