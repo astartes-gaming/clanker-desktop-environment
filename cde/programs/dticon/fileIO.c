@@ -789,6 +789,9 @@ Display_XPMFile(
 /* This line is not really needed since an Exposed event will be generated */
   Repaint_Exposed_Tablet();
   XDestroyImage(scratch_img);
+  XDestroyImage(mono_img);
+  if (mask_img)
+    XDestroyImage(mask_img);
   XFreePixmap(dpy, pix_ret);
   if (shape_ret)
     XFreePixmap(dpy, shape_ret);
