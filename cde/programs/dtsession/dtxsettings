@@ -11,8 +11,8 @@
 ##  applications load the new colors at once.  Nothing happens if
 ##  xsettingsd is not installed or another settings daemon (e.g.
 ##  xfsettingsd) runs.  Qt applications follow it too (Qt's GTK platform
-##  theme, see dtstyle's ExtTheme.c).  Flatpak applications are allowed
-##  (once, read-only) to see the theme.  Plain POSIX sh.
+##  theme, see dtstyle's ExtTheme.c).  Flatpak and Snap applications get
+##  it through dtsandboxtheme.  Plain POSIX sh.
 #####################################################################
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -85,6 +85,13 @@ firefox_prefs() {
           echo "user_pref(\"widget.gtk.libadwaita-colors.enabled\", $val);"
         } > "$f.dt$$" && mv "$f.dt$$" "$f"
     done
+}
+
+# Flatpak and Snap applications (dtsandboxtheme)
+sandbox() {
+    b=`dirname "$0"`/dtsandboxtheme
+    [ -x "$b" ] || b=dtsandboxtheme
+    "$b" "$1" >/dev/null 2>&1
 }
 
 # Chrome, Chromium, Brave, Edge... in GTK mode (dtbrowsertheme)
@@ -204,6 +211,7 @@ case $1 in
         # login applies it again.
         restore_env
         swap_off
+        sandbox leave
         firefox_prefs off
         browsers off
         if [ -f "$dt/theming/chromium-before.json" ]; then
@@ -220,6 +228,9 @@ case $1 in
 esac
 
 if ! colors; then firefox_prefs off; browsers off; swap_off; fi
+# Flatpak and Snap applications (dtsandboxtheme): allowed to read the
+# theme while it is wanted, and only then.
+sandbox "$1"
 if ! wanted; then stop; exit 0; fi
 if colors; then
     firefox_prefs on
@@ -234,16 +245,6 @@ if icons; then
         b=`dirname "$0"`/dticontheme
         [ -x "$b" ] || b=dticontheme
         "$b" >/dev/null 2>&1
-    fi
-fi
-
-# Flatpak applications (browsers...) cannot see ~/.themes nor the KDE
-# color scheme unless allowed to read them; allow it once, read-only.
-if have flatpak && [ ! -f "$dt/theming/flatpak-ok" ]; then
-    if flatpak override --user --filesystem="$themes:ro" \
-           --filesystem=xdg-data/color-schemes:ro \
-           --filesystem=xdg-data/icons:ro >/dev/null 2>&1; then
-        mkdir -p "$dt/theming" && : > "$dt/theming/flatpak-ok"
     fi
 fi
 

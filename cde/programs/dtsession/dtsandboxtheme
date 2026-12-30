@@ -1,0 +1,215 @@
+#!/bin/sh
+#####################################################################
+##  dtsandboxtheme start|leave - the CDE theme for Flatpak and Snap
+##  applications (run by dtxsettings).
+##
+##  Sandboxed applications cannot see ~/.themes, ~/.config nor the
+##  session's Qt plugins:
+##
+##  Flatpak  "start" adds to the user's global Flatpak overrides only
+##           what the CDE theme needs (Settings > Color, Settings >
+##           Session > Icons), and only what the user's own overrides do
+##           not mention already:
+##             ~/.themes:ro                GTK 2/3 theme (XSETTINGS or
+##                                         GTK_THEME select it)
+##             xdg-config/gtk-4.0:ro       GTK 4 / libadwaita colors
+##             xdg-data/color-schemes:ro   KDE color scheme
+##             QT_QPA_PLATFORMTHEME=gtk3   Qt follows the GTK theme (no
+##                                         qt5ct/qt6ct in the runtimes)
+##             xdg-data/icons:ro           CDE icons
+##           What it added is listed in ~/.dt/theming/flatpak-added;
+##           "leave" (and "start" when no longer wanted) takes out
+##           exactly those entries again, so other desktops are not
+##           affected and the user's own overrides are never touched.
+##  Snap     snaps keep their own home ($SNAP_USER_DATA): a copy of the
+##           CDE GTK theme goes to ~/snap/NAME/current/.themes (and the
+##           GTK 4 style sheet to .config/gtk-4.0/gtk.css there when the
+##           snap has none of its own); "leave" removes the copies.
+##           Listed in ~/.dt/theming/snap-added.
+##  AppImage applications run with the session's environment and files,
+##           so they need nothing here.
+##
+##  Plain POSIX sh.
+#####################################################################
+
+have() { command -v "$1" >/dev/null 2>&1; }
+dt=$HOME/.dt
+th=$dt/theming
+themes=$HOME/.themes
+GENMARK=dtstyle_generated=true
+
+colors() {
+    [ -f "$th/env" ] || [ -f "$dt/modern-apps" ]
+}
+icons() {
+    [ -f "$dt/icon-theme" ]
+}
+
+# ------------------------------------------------------------------
+# Flatpak
+
+fpadded=$th/flatpak-added
+fpglobal() {
+    d=${FLATPAK_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/flatpak}
+    echo "$d/overrides/global"
+}
+
+# The global override's filesystems, one per line; KEY=VALUE lines of
+# its environment.
+fp_fs() {
+    awk '/^\[/ { s = ($0 == "[Context]") ; next }
+         s && /^filesystems=/ {
+             sub(/^filesystems=/, ""); n = split($0, a, ";")
+             for (i = 1; i <= n; i++) if (a[i] != "") print a[i]
+         }' "`fpglobal`" 2>/dev/null
+}
+fp_env() {
+    awk '/^\[/ { s = ($0 == "[Environment]") ; next }
+         s && /=/ { print }' "`fpglobal`" 2>/dev/null
+}
+# a filesystem entry without its "!" and ":ro"/":rw"/":create"
+fs_base() {
+    b=`echo "$1" | sed 's/^!//; s/:ro$//; s/:rw$//; s/:create$//; s|/*$||'`
+    case $b in "~/"*) b=$HOME/${b#??} ;; esac
+    echo "$b"
+}
+
+# Entries wanted now: "fs ENTRY" or "env KEY=VALUE".
+fp_wanted() {
+    if colors; then
+        echo "fs $themes:ro"
+        echo "fs xdg-config/gtk-4.0:ro"
+        echo "fs xdg-data/color-schemes:ro"
+        echo "env QT_QPA_PLATFORMTHEME=gtk3"
+    fi
+    if icons; then echo "fs xdg-data/icons:ro"; fi
+}
+
+# Remove the recorded entries listed on stdin from the override file.
+fp_remove() {
+    g=`fpglobal`
+    [ -f "$g" ] || { cat >/dev/null; return 0; }
+    awk 'FNR == NR { if ($1 == "fs") fs[$2] = 1; else if ($1 == "env") env[$2] = 1; next }
+         /^\[/ { sect = $0; print; next }
+         sect == "[Context]" && /^filesystems=/ {
+             v = $0; sub(/^filesystems=/, "", v); n = split(v, a, ";"); out = ""
+             for (i = 1; i <= n; i++)
+                 if (a[i] != "" && !(a[i] in fs)) out = out a[i] ";"
+             if (out != "") print "filesystems=" out
+             next
+         }
+         sect == "[Environment]" && ($0 in env) { next }
+         { print }' - "$g" > "$g.dt$$" && mv "$g.dt$$" "$g"
+}
+
+fp_sync() {
+    have flatpak || [ -f "$fpadded" ] || return 0
+    mkdir -p "$th" || return 0
+    # dtxsettings before this script allowed ~/.themes, the KDE color
+    # schemes and icons once, unrecorded: those are ours too.
+    if [ -f "$th/flatpak-ok" ] && [ ! -f "$fpadded" ]; then
+        fp_fs | while read -r e; do
+            case $e in
+            "$themes:ro"|xdg-data/color-schemes:ro|xdg-data/icons:ro)
+                echo "fs $e" ;;
+            esac
+        done > "$fpadded"
+    fi
+    rm -f "$th/flatpak-ok"
+    want=`fp_wanted`
+    [ "$1" = leave ] && want=
+    # forget ours that are gone (flatpak override --reset...)
+    if [ -f "$fpadded" ]; then
+        { fp_fs | sed 's/^/fs /'; fp_env | sed 's/^/env /'; } > "$th/flatpak-now.$$"
+        grep -x -F -f "$th/flatpak-now.$$" "$fpadded" > "$fpadded.$$"
+        mv "$fpadded.$$" "$fpadded"
+        rm -f "$th/flatpak-now.$$"
+    fi
+    # ours that are no longer wanted
+    if [ -f "$fpadded" ]; then
+        echo "$want" > "$th/flatpak-want.$$"
+        grep -v -x -F -f "$th/flatpak-want.$$" "$fpadded" > "$th/flatpak-drop.$$"
+        if [ -s "$th/flatpak-drop.$$" ]; then
+            fp_remove < "$th/flatpak-drop.$$"
+            grep -v -x -F -f "$th/flatpak-drop.$$" "$fpadded" > "$fpadded.$$"
+            mv "$fpadded.$$" "$fpadded"
+        fi
+        rm -f "$th/flatpak-want.$$" "$th/flatpak-drop.$$"
+        [ -s "$fpadded" ] || rm -f "$fpadded"
+    fi
+    [ -n "$want" ] && have flatpak || return 0
+    # wanted ones neither ours already nor mentioned by the user
+    echo "$want" | while read -r kind e; do
+        [ -n "$e" ] || continue
+        grep -q -x -F "$kind $e" "$fpadded" 2>/dev/null && continue
+        if [ "$kind" = fs ]; then
+            b=`fs_base "$e"`
+            fp_fs | while read -r u; do
+                [ "`fs_base "$u"`" = "$b" ] && echo x
+            done | grep -q x && continue
+            flatpak override --user --filesystem="$e" >/dev/null 2>&1 &&
+                fp_fs | grep -q -x -F "$e" && echo "fs $e" >> "$fpadded"
+        else
+            fp_env | grep -q "^${e%%=*}=" && continue
+            flatpak override --user --env="$e" >/dev/null 2>&1 &&
+                fp_env | grep -q -x -F "$e" && echo "env $e" >> "$fpadded"
+        fi
+    done
+}
+
+# ------------------------------------------------------------------
+# Snap
+
+snadded=$th/snap-added
+SNMARK=.dtsandboxtheme
+
+# undo one recorded copy (only what carries our mark)
+sn_undo() {
+    case $1 in "$HOME"/snap/*/current/*) ;; *) return 0 ;; esac
+    case $1 in
+    */.themes/CDE)
+        [ -f "$1/$SNMARK" ] && rm -rf "$1"
+        l=${1%/CDE}/CDE-B
+        [ -h "$l" ] && ls -l "$l" | grep -q -- '-> CDE$' && rm -f "$l"
+        rmdir "${1%/CDE}" 2>/dev/null ;;
+    */gtk.css)
+        grep -q "$GENMARK" "$1" 2>/dev/null && rm -f "$1"
+        rmdir "${1%/gtk.css}" "${1%/gtk-4.0/gtk.css}" 2>/dev/null ;;
+    esac
+    return 0
+}
+
+sn_sync() {
+    have snap || [ -f "$snadded" ] || return 0
+    if [ -f "$snadded" ]; then
+        while read -r p; do sn_undo "$p"; done < "$snadded"
+        rm -f "$snadded"
+    fi
+    [ "$1" = leave ] && return 0
+    have snap && colors && [ -f "$themes/CDE/gtk-3.0/gtk.css" ] || return 0
+    mkdir -p "$th" || return 0
+    for s in "$HOME"/snap/*/current; do
+        [ -d "$s" ] || continue
+        # a theme of the snap's own by that name stays
+        [ -e "$s/.themes/CDE" ] && continue
+        mkdir -p "$s/.themes" &&
+            cp -R "$themes/CDE" "$s/.themes/CDE.dt$$" &&
+            : > "$s/.themes/CDE.dt$$/$SNMARK" &&
+            mv "$s/.themes/CDE.dt$$" "$s/.themes/CDE" &&
+            echo "$s/.themes/CDE" >> "$snadded" || {
+                rm -rf "$s/.themes/CDE.dt$$"; continue; }
+        [ -e "$s/.themes/CDE-B" ] || ln -s CDE "$s/.themes/CDE-B"
+        css=$s/.config/gtk-4.0/gtk.css
+        if [ -f "$th/gtk4-user.css" ] && [ ! -e "$css" ]; then
+            mkdir -p "$s/.config/gtk-4.0" &&
+                cp "$th/gtk4-user.css" "$css" && echo "$css" >> "$snadded"
+        fi
+    done
+}
+
+case $1 in
+    start|reload) fp_sync; sn_sync ;;
+    leave) fp_sync leave; sn_sync leave ;;
+    *) echo "usage: dtsandboxtheme start|leave" >&2; exit 2 ;;
+esac
+exit 0
