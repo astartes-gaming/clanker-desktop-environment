@@ -52,6 +52,8 @@
 #include <X11/Xutil.h>
 #include <Xm/TextP.h>
 #include <unistd.h>
+#include <limits.h>
+#include <string.h>
 #include "DtWidgetI.h"
 
 
@@ -122,8 +124,12 @@ Check4EnoughMemory(
 
     DtEditorErrorCode returnVal = DtEDITOR_ILLEGAL_SIZE;
 
-    if (numBytes > 0) {
-       char *tmpString = (char *)malloc((2 * numBytes) + (numBytes/10));
+    /* the estimate below must not overflow */
+    if (numBytes > 0 && (size_t) numBytes > ((size_t) -1) / 3)
+       returnVal = DtEDITOR_INSUFFICIENT_MEMORY;
+    else if (numBytes > 0) {
+       char *tmpString = (char *)malloc((2 * (size_t) numBytes) +
+					((size_t) numBytes / 10));
 
        if(tmpString == (char *)NULL)
     	 returnVal = DtEDITOR_INSUFFICIENT_MEMORY;  
@@ -156,30 +162,25 @@ StripEmbeddedNulls(
 	int *length)
 {
     DtEditorErrorCode returnVal = DtEDITOR_NO_ERRORS;
+    char *nul;
+    int from, to;
 
-    if (strlen(stringData) != *length)
+    /*
+     * One pass over the data.  The old loop rescanned the string and
+     * moved the whole rest of it once per run of NULLs, so a binary
+     * file of a few megabytes kept the editor busy for hours.
+     */
+    nul = (char *) memchr(stringData, '\0', (size_t) *length);
+    if (nul != NULL)
     {
-       int firstNull;
-
        returnVal = DtEDITOR_NULLS_REMOVED;
-
-       /*
-        * The file contains NULL characters, so we strip them out and
-        * report that we have done so.
-        */
-       while((firstNull = strlen(stringData)) != *length)
+       for (from = to = (int) (nul - stringData); from < *length; from++)
        {
-          int lastNull = firstNull;
-
-          while((lastNull + 1) < *length &&
-                stringData[lastNull + 1] == (char)'\0')
-              lastNull++;
-
-          memmove(&stringData[firstNull], &stringData[lastNull + 1],
-                  *length - lastNull);
-          *length -= 1 + lastNull - firstNull;
+          if (stringData[from] != '\0')
+             stringData[to++] = stringData[from];
        }
-
+       *length = to;
+       stringData[to] = '\0';
     }
 
     return( returnVal);
@@ -1252,8 +1253,18 @@ LoadFile(
     if ( fp )
     {
 
-	stat( fileName, &statbuf );
-	file_length = statbuf.st_size;
+	/*
+	 * The text widget holds at most INT_MAX bytes; a bigger file
+	 * used to wrap file_length and load a few bytes of it, or none.
+	 */
+	if (fstat(fileno(fp), &statbuf) != 0)
+	  statbuf.st_size = 0;
+	if (statbuf.st_size >= INT_MAX)
+	{
+	  fclose(fp);
+	  return( DtEDITOR_INSUFFICIENT_MEMORY );
+	}
+	file_length = (int) statbuf.st_size;
 
 	/* 
 	 * Check to see if we have enough memory to load the file contents
