@@ -68,6 +68,10 @@ extern String unpost_monitor_arrow_image;
 
 #define MAX_PATH        1024
 
+/*  More dynamic front panel components than anyone installs by hand;  */
+/*  a session file claiming more is damaged.                           */
+#define MAX_DYNAMIC_RECORDS 10000
+
 
 /************************************************************************
  *
@@ -77,21 +81,31 @@ extern String unpost_monitor_arrow_image;
  *
  ************************************************************************/
  
+/*  The home directory: $HOME, or the password entry when HOME is unset  */
+/*  or empty.  (Test sessions and nested sessions run with their own      */
+/*  HOME and must not read or write the user's real front panel data.)    */
+
+static const char *
+SessionHomeDir (void)
+{
+   const char * home_dir = getenv ("HOME");
+   struct passwd * pw_info;
+
+   if (home_dir != NULL && *home_dir != '\0')
+      return home_dir;
+
+   if ((pw_info = getpwuid (getuid ())) != NULL && pw_info->pw_dir != NULL)
+      return pw_info->pw_dir;
+
+   return "/";
+}
+
+
 static char *
 SessionFileGetName (void)
 {
-   char * home_dir;
+   const char * home_dir = SessionHomeDir ();
    char * file_name;
-   struct passwd * pw_info;
-   
-
-   /*  Get the home directory used to build the path to the session file.  */
-
-   if ((home_dir = (char *)getenv("HOME")) != NULL || strlen (home_dir) == 0)
-   {
-      pw_info = getpwuid (getuid());
-      home_dir = pw_info->pw_dir;
-   }
 
    file_name = XtMalloc (strlen (home_dir) + strlen (SESSION_FILE) + 1);
    sprintf (file_name, "%s%s", home_dir, SESSION_FILE);
@@ -192,7 +206,8 @@ SessionRestoreData (void)
 
       /*  Get the count of the number of subpanels to be posted.  */
 
-      fscanf (fd, "%d", &subpanel_posted_count);	 
+      if (fscanf (fd, "%d", &subpanel_posted_count) != 1)
+         subpanel_posted_count = 0;
 
 
       /*  If the count is greater than 0, read in the list of subpanel  */
@@ -201,8 +216,9 @@ SessionRestoreData (void)
 	 
       for (i = 0; i < subpanel_posted_count; i++)
       {
-         fscanf (fd, "%s%d%d%d", 
-                 name_buffer1, &subpanel_x, &subpanel_y, &subpanel_torn);
+         if (fscanf (fd, "%255s%d%d%d", 
+                     name_buffer1, &subpanel_x, &subpanel_y, &subpanel_torn) != 4)
+            break;
 	    
          for (j = 0; j < subpanel_count; j++)
          {
@@ -258,7 +274,8 @@ SessionRestoreData (void)
       /*  Get the count of the number of subpanel controls to be  */
       /*  toggled into the main panel.                            */
 	 
-      fscanf (fd, "%d", &subpanel_default_count);
+      if (fscanf (fd, "%d", &subpanel_default_count) != 1)
+         subpanel_default_count = 0;
 
 
       /*  If the count is greater than 0, read in the list of subpanel  */
@@ -267,7 +284,8 @@ SessionRestoreData (void)
 
       for (i = 0; i < subpanel_default_count; i++)
       {
-         fscanf (fd, "%s%s", name_buffer1, name_buffer2);
+         if (fscanf (fd, "%255s%255s", name_buffer1, name_buffer2) != 2)
+            break;
 	    
          for (j = 0; j < subpanel_count; j++)
          {
@@ -305,7 +323,13 @@ SessionRestoreData (void)
    
       /*  Read in the count of the number of dynamic component records  */
       
-      fscanf (fd, "%d", &panel.dynamic_data_count);
+      /*  (A damaged file must not make us allocate or loop without end.)  */
+
+      if (fscanf (fd, "%d", &panel.dynamic_data_count) != 1 ||
+          panel.dynamic_data_count < 0)
+         panel.dynamic_data_count = 0;
+      if (panel.dynamic_data_count > MAX_DYNAMIC_RECORDS)
+         panel.dynamic_data_count = MAX_DYNAMIC_RECORDS;
       panel.max_dynamic_data_count = panel.dynamic_data_count;
 
       if (panel.dynamic_data_count > 0) {
@@ -320,8 +344,10 @@ SessionRestoreData (void)
       
       for (i = 0; i < panel.dynamic_data_count; i++)
       {
-         fscanf(fd, "%s%s%d%s%d%d", name_buffer1, name_buffer2, &component_type,
-	        name_buffer3, &parent_component_type, &delete_value);
+         if (fscanf(fd, "%255s%255s%d%255s%d%d", name_buffer1, name_buffer2,
+                    &component_type, name_buffer3, &parent_component_type,
+                    &delete_value) != 6)
+            break;
 
 
          /*  Stat the file name to see if it still exists.  If not,    */
@@ -782,20 +808,9 @@ SessionDeleteAll(void)
    DIR *dir;
    struct dirent *entry;          /* directory entry */
    char srcname[MAX_PATH];
-   int srclen;
-   char * home_dir;
+   const char * home_dir = SessionHomeDir ();
    char * fp_dir;
-   struct passwd * pw_info;
-   int i;
 
-
-   /*  Get the home directory used to build the path to the session file.  */
-
-   if ((home_dir = (char *)getenv("HOME")) != NULL || strlen (home_dir) == 0)
-   {
-      pw_info = getpwuid (getuid());
-      home_dir = pw_info->pw_dir;
-   }
 
   /* Add path to fp_dynamic directory */
    fp_dir = XtMalloc (strlen(home_dir) + strlen(TYPES_DIR) + 1);
@@ -806,26 +821,27 @@ SessionDeleteAll(void)
    dir = opendir(fp_dir);
 
    if (dir == NULL)
+   {
+     XtFree (fp_dir);
      return;
-
-  /* prepare source name */
-   strcpy(srcname, fp_dir);
-   srclen = strlen(fp_dir);
-   if (srcname[srclen - 1] != '/')
-     srcname[srclen++] = '/';
+   }
 
   /*  Loop through all the files in the fp_dyamic directory and
-   *  remove them.
+   *  remove them.  (TYPES_DIR ends in '/'.)  A name that does not
+   *  fit is skipped rather than truncated into another file's name.
    */
 
    while ((entry = readdir(dir)) != NULL)
    {
       if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
          continue;
-      strcpy(srcname + srclen, entry->d_name);
+      if (strlen (fp_dir) + strlen (entry->d_name) >= sizeof (srcname))
+         continue;
+      sprintf (srcname, "%s%s", fp_dir, entry->d_name);
       remove (srcname);
    }
    
    closedir(dir);
+   XtFree (fp_dir);
 }
 
