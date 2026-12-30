@@ -1478,17 +1478,20 @@ void DtApp::UpdateQueues()
 #else
 	 char *cmd = "env LANG=C lpstat -d | awk '$1 != \"no\" {print $NF}'";
 #endif
-	 char *output;
+	 char *output = NULL;
 	 Invoke *_thread = new Invoke(cmd, &output);
-	 strtok(output, "\n");
-         for (j = 0; j < n_queues; j++)
-            if (!STRCMP(output, queues[j]->Name()))
-	     {
-	       found = j;
-	       break;
-	     }
+	 if (output)
+	  {
+	    strtok(output, "\n");
+            for (j = 0; j < n_queues; j++)
+               if (!STRCMP(output, queues[j]->Name()))
+	        {
+	          found = j;
+	          break;
+	        }
+	  }
 	 delete _thread;
-	 delete output;
+	 free(output);	// malloc'd by Invoke
        }
       if (found == -1)
        {
