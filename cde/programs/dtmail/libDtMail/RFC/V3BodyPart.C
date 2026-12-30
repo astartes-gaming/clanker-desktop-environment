@@ -154,6 +154,11 @@ V3BodyPart::V3BodyPart(DtMailEnv & error,
 	continue;
     }
     _body_text += 1;
+    if (_body_text > *end + 1) {
+	// headers ran to the end of the message: empty body, and keep
+	// every "*end - _body_text" length below from going negative
+	_body_text = *end + 1;
+    }
 
     // We now need to figure out where the end of the attachment is.
     // We have 2 choices. Content lines, or content length.
@@ -169,10 +174,16 @@ V3BodyPart::V3BodyPart(DtMailEnv & error,
       // If we come to the end of the message altogether, or to the start
       // of another header body, then we know we have bounded this body part.
       //
-      int content_length = (int) strtol(*(value[0]), NULL, 10);
-      body_end = _body_text + content_length;	// "supposed" end of body part
+      long content_length = strtol(*(value[0]), NULL, 10);
+      long room = (long)(*end - _body_text) + 1;
 
-      for (int i = 0; i < 2; i++) {
+      if (content_length > room) {
+	  content_length = room + 1;	// "past end of message" below
+      }
+      // a negative length is bogus: fall through to content lines
+      body_end = _body_text + (content_length < 0 ? 0 : content_length);
+
+      for (int i = 0; content_length >= 0 && i < 2; i++) {
 	if (body_end == *end) {		// at end of message??
 	    // Yes, this is the last header body in this message
 	    // We are at the end -- force this body part to end at the
@@ -215,7 +226,7 @@ V3BodyPart::V3BodyPart(DtMailEnv & error,
 
 	// Chew through white space and test again.
 	//
-	while (isspace((unsigned char)*body_end)) {
+	while (body_end < *end && isspace((unsigned char)*body_end)) {
 	    body_end += 1;
 	}
       }

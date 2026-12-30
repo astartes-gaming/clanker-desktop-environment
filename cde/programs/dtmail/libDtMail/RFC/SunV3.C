@@ -567,11 +567,12 @@ fill_copy(unsigned char * out,
 	  const unsigned char * in_end, 
 	  int size_needed)
 {
-    int in_size = in_end - in + 1;
+    /* copy up to (not including) the new line at in_end, which may be
+       one past the end of the input */
+    int in_size = in_end - in;
     memcpy(out, in, in_size);
 
     memset(out + in_size, ' ', size_needed - in_size);
-    out[size_needed - 1] = 0;
 }
 
 const unsigned char *
@@ -633,8 +634,10 @@ decode_uue_line(char * buf,
     // has been optimized for performance.
     //
     char *lbp = buf+off;	// -> next free byte in output stream
-    const unsigned char * encE = (encodedBp + encodedLen);	// -> past last input byte
-    for (const unsigned char * enc = encodedBp; enc < encE; enc += 4, countDown -= 3) {
+    // decode from 'line': for a short line it is the space-padded copy,
+    // so we never read past the new line or the end of the input
+    const unsigned char * encE = (line + encodedLen);	// -> past last input byte
+    for (const unsigned char * enc = line; enc < encE; enc += 4, countDown -= 3) {
 	if (countDown >= 3) {
 	  *lbp++ = decode_uue_char(*enc) << 2 | decode_uue_char(*(enc + 1)) >> 4;
 	  *lbp++ = decode_uue_char(*(enc + 1)) << 4 | decode_uue_char(*(enc + 2)) >> 2;
@@ -891,7 +894,7 @@ SunV3::uudecode(char ** outputBp, int & outputLen, const char * inputBp, const u
     //
     const char * line_1 = inputBp;
 
-    if (strncmp(inputBp, "begin ", 6) == 0) {
+    if (inputLen >= 6 && strncmp(inputBp, "begin ", 6) == 0) {
 	for (line_1 = inputBp; line_1 < (inputBp + inputLen); line_1++) {
 	    if (*line_1 == '\n') {
 		break;
@@ -912,8 +915,13 @@ SunV3::uudecode(char ** outputBp, int & outputLen, const char * inputBp, const u
     // because the length we compute from includes algrithmic overhead.
     //
 
-    const int totalOutputLen = (int)((inputLen/4)*3);
+    // A malformed line may claim more bytes than it holds, so the buffer
+    // grows below when a line would not fit.
+    int totalOutputLen = (int)((inputLen/4)*3) + 45;
     *outputBp = (char *)malloc(totalOutputLen);
+    if (*outputBp == NULL) {
+	return(1);
+    }
     outputLen = 0;
 
     // The first character of each line tells us how many characters
@@ -941,7 +949,8 @@ SunV3::uudecode(char ** outputBp, int & outputLen, const char * inputBp, const u
 	 (const char *)encodedBp < (inputBp + inputLen);) {
 
         if ( (*encodedBp == '\n')
-	  || ( (*encodedBp == 'e')
+	  || ( ((const char *)encodedBp + 4 <= inputBp + inputLen)
+	       && (*encodedBp == 'e')
 	       && (*(encodedBp+1) == 'n')
 	       && (*(encodedBp+2) == 'd')
 	       && (*(encodedBp+3) == '\n') ) ) {
@@ -954,6 +963,15 @@ SunV3::uudecode(char ** outputBp, int & outputLen, const char * inputBp, const u
 	if (decodedLen <= 0 || decodedLen > 45) {
 	    // End of the buffer.
 	    break;
+	}
+
+	if (outputLen + decodedLen > totalOutputLen) {
+	    char * grown = (char *)realloc(*outputBp, totalOutputLen * 2);
+	    if (grown == NULL) {
+		break;
+	    }
+	    *outputBp = grown;
+	    totalOutputLen *= 2;
 	}
 
 	encodedBp += 1;	// bop past the # decoded bytes character
