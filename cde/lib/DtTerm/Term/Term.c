@@ -1042,8 +1042,19 @@ TextInsertProc
     DtTermData		  td = tw->vt.td;
     int			  partialLen = 0;
     int			  holdFont;
+    int			  charLen = 1;
 
     if (td->singleShiftPending) {
+	/* the single shift applies to one character, which in a
+	 * multibyte locale can be several bytes: inserting only its
+	 * first byte would leave half a character...
+	 */
+	if (tpd->mbCurMax > 1) {
+	    charLen = mblen((char *) buffer, MIN((int) MB_CUR_MAX, length));
+	    if (charLen < 1)
+		charLen = 1;
+	}
+
 	/* save away the active GL font... */
 	holdFont = *td->GL;
 	/* make it the single shift font... */
@@ -1053,7 +1064,7 @@ TextInsertProc
 		enhFont, *td->GL);
 
 	/* insert the first character... */
-	partialLen = _DtTermPrimInsertText(w, buffer, 1);
+	partialLen = _DtTermPrimInsertText(w, buffer, charLen);
 
 	/* restore the active GL font... */
 	*td->GL = holdFont;
@@ -1061,14 +1072,14 @@ TextInsertProc
 		tpd->topRow + tpd->cursorRow, tpd->cursorColumn,
 		enhFont, *td->GL);
 
-	if (partialLen == 1) {
+	if (partialLen == charLen) {
 	    /* successful insert...
 	     */
 	    /* clear the pending flag... */
 	    td->singleShiftPending = False;
 	    /* skip over the character... */
-	    (void) buffer++;
-	    (void) length--;
+	    buffer += charLen;
+	    length -= charLen;
 	} else {
 	    return(partialLen);
 	}
