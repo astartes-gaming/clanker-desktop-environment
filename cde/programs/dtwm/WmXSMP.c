@@ -469,16 +469,60 @@ findXSMPClientDBMatch(ClientData *pCD, char **workSpaceNamesP)
     return False;
 }
 
+/*
+ *  The client leader window of a top-level window, or None.  ICCCM 5.1
+ *  puts WM_COMMAND (and WM_CLIENT_MACHINE) on the client leader, so
+ *  clients without XSMP may set them there and not on their top-level.
+ *  Transient windows are left out: they are not restarted on their own.
+ */
+static Window
+getClientLeader(ClientData *pCD)
+{
+    static Atom xa_WM_CLIENT_LEADER = None;
+    Atom actualType;
+    int actualFormat;
+    unsigned long nitems, leftover;
+    Window *leader = NULL;
+    Window w = None;
+
+    if (pCD->transientLeader != (ClientData *)NULL)
+	return None;
+
+    if (xa_WM_CLIENT_LEADER == None)
+	xa_WM_CLIENT_LEADER =
+	    XInternAtom(wmGD.display, "WM_CLIENT_LEADER", False);
+
+    if (XGetWindowProperty(wmGD.display, pCD->client, xa_WM_CLIENT_LEADER,
+			   0L, 1L, False, XA_WINDOW, &actualType,
+			   &actualFormat, &nitems, &leftover,
+			   (unsigned char **)&leader) == Success &&
+	leader && actualType == XA_WINDOW && actualFormat == 32 &&
+	nitems == 1 && leader[0] != pCD->client)
+	w = leader[0];
+
+    if (leader)
+	XFree((char *)leader);
+
+    return w;
+}
+
 static Boolean
 getProxyClientInfo(ClientData *pCD, ProxyClientInfo *proxyClientInfo)
 {
     XTextProperty textProperty;
     unsigned long i;
+    Window cmdWin = pCD->client;
 
     /* WM_COMMAND is required; WM_CLIENT_MACHINE is optional. */
-    if (!XGetTextProperty(wmGD.display, pCD->client, &textProperty,
+    if (!XGetTextProperty(wmGD.display, cmdWin, &textProperty,
 			  XA_WM_COMMAND))
-	return False;
+    {
+	/* not on the top-level: try its client leader (ICCCM 5.1) */
+	if ((cmdWin = getClientLeader(pCD)) == None ||
+	    !XGetTextProperty(wmGD.display, cmdWin, &textProperty,
+			      XA_WM_COMMAND))
+	    return False;
+    }
 
     if ((textProperty.encoding != XA_STRING) ||
 	(textProperty.format != 8) ||
@@ -502,7 +546,7 @@ getProxyClientInfo(ClientData *pCD, ProxyClientInfo *proxyClientInfo)
     proxyClientInfo->wmCommand = (char *)textProperty.value;
 
     /* Since WM_CLIENT_MACHINE is optional, don't fail if not found. */
-    if (XGetWMClientMachine(wmGD.display, pCD->client, &textProperty))
+    if (XGetWMClientMachine(wmGD.display, cmdWin, &textProperty))
 	proxyClientInfo->wmClientMachine = (char *)textProperty.value;
     else proxyClientInfo->wmClientMachine = (char *)NULL;
 
