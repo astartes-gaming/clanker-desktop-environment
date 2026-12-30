@@ -374,8 +374,12 @@ _DtTermBufferResize
 		if (lines[i])
 		{
 		    DT_ENH(lines[i])    = NULL;
-		    BUFFER(lines[i]) = (termChar *) malloc((unsigned) COLS(tb) *
-							   BYTES_PER_CHAR(tb));
+		    /* MAX_COLS, not COLS: every line must be as wide as
+		     * the widest the buffer has been, since a later
+		     * resize back up to MAX_COLS does not grow lines...
+		     */
+		    BUFFER(lines[i]) = (termChar *) malloc((unsigned)
+			    MAX_COLS(tb) * BYTES_PER_CHAR(tb));
 		    if (BUFFER(lines[i]))
 		    {
 			LENGTH(lines[i])  = 0;
@@ -387,6 +391,7 @@ _DtTermBufferResize
 			/*
 			** the line buffer malloc failed...
 			*/
+			free(lines[i]);
 			*newRows = i;
 			break;
 		    }
@@ -430,7 +435,8 @@ _DtTermBufferFreeBuffer
     /*
     ** Free the Dt-specific buffer info...
     */
-    for (lines = DT_LINES(tb); lines < DT_LINES(tb) + ROWS(tb); lines++)
+    /* MAX_ROWS: lines past ROWS (after a shrink) still own theirs... */
+    for (lines = DT_LINES(tb); lines < DT_LINES(tb) + MAX_ROWS(tb); lines++)
     {
         if (DT_ENH(*lines))
         {
