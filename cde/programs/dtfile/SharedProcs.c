@@ -673,8 +673,12 @@ _DtRetrievePixmapData(
   if (!pixmapData)
     return NULL;
 
+  /* "directory/fileName", for the instance icon; none if it doesn't
+     fit (a folder can be nested deeper than MAXPATHLEN) */
   path[0] = 0x0;
-  _DtBuildPath(path, directory, fileName);
+  if ((directory ? strlen(directory) + 1 : 0) +
+      (fileName ? strlen(fileName) : 0) < sizeof(path))
+    _DtBuildPath(path, directory, fileName);
 
   pixmapData->size = size;
 

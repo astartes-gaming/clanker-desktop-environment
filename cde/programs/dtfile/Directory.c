@@ -777,6 +777,34 @@ PipeReadPositionInfo(
 }
 
 /*--------------------------------------------------------------------
+ *  FileNameTooLong
+ *    True if "dir/name" (or dir alone, when *name is NULL) doesn't
+ *    fit a MAX_PATH buffer; then *name is set to the last component
+ *    of dir if it was NULL, so the entry still has a name to show.
+ *------------------------------------------------------------------*/
+
+static Boolean
+FileNameTooLong(
+        char *dir,
+        char **name)
+{
+   size_t len = strlen(dir);
+
+   if (*name)
+      len += 1 + strlen(*name);
+   if (len < MAX_PATH)
+      return False;
+   if (*name == NULL)
+   {
+      *name = strrchr(dir, '/');
+      if (*name)
+         (*name)++;
+   }
+   return True;
+}
+
+
+/*--------------------------------------------------------------------
  *  ReadFileData
  *    Given a path name, return FileData for a file.
  *------------------------------------------------------------------*/
@@ -801,27 +829,34 @@ ReadFileData(
    int stat_result;
    int stat_errno;
    int i;
+   Boolean too_long;
 
    /*  Allocate a new file structure.  */
    file_data = (FileData *)XtMalloc(sizeof(FileData));
 
    /* get the full name of the file */
-   strcpy (full_file_name, full_directory_name);
-   if (file_name)
-   {
-      /* append file name to the directory */
-      if (strcmp(full_directory_name,"/") != 0)
-         strcat (full_file_name, "/");
-      strcat (full_file_name, file_name);
-   }
+   too_long = FileNameTooLong(full_directory_name, &file_name);
+   if (too_long)
+      full_file_name[0] = '\0';
    else
    {
-      /* no file name passed: use last component of directory */
-      file_name = strrchr(full_file_name, '/');
-      if (file_name > full_file_name)
-         file_name++;
+      strcpy (full_file_name, full_directory_name);
+      if (file_name)
+      {
+         /* append file name to the directory */
+         if (strcmp(full_directory_name,"/") != 0)
+            strcat (full_file_name, "/");
+         strcat (full_file_name, file_name);
+      }
       else
-         file_name = NULL;
+      {
+         /* no file name passed: use last component of directory */
+         file_name = strrchr(full_file_name, '/');
+         if (file_name > full_file_name)
+            file_name++;
+         else
+            file_name = NULL;
+      }
    }
 
    /* Follow symbolic links to their ultimate destination */
@@ -830,12 +865,24 @@ ReadFileData(
    recursive_link_found = False;
    strcpy(link_file_name, full_file_name);
 
-   stat_result = lstat (link_file_name, &stat_buf);
+   if (too_long)
+   {
+      stat_result = -1;
+      errno = ENAMETOOLONG;
+   }
+   else
+      stat_result = lstat (link_file_name, &stat_buf);
    if (stat_result == 0 && (stat_buf.st_mode & S_IFMT) == S_IFLNK)
    {
      while ((link_len = readlink(link_file_name, link_path, MAX_PATH - 1)) > 0)
      {
        link_path[link_len] = 0;
+
+       /* A relative target that makes the path too long: stop here */
+       if (link_path[0] != '/' &&
+           strlen(link_file_name) + link_len >= MAX_PATH)
+         break;
+
        link_list = (char **)XtRealloc((char *)link_list, sizeof(char *) *
                                       (link_count + 2));
 
@@ -1047,27 +1094,34 @@ ReadFileData2(
    int stat_result;
    int stat_errno;
    int i;
+   Boolean too_long;
 
    /*  Allocate a new file structure.  */
 
    /* get the full name of the file */
-   strcpy (full_file_name, full_directory_name);
-
-   if (file_name)
-   {
-      /* append file name to the directory */
-      if (strcmp(full_directory_name,"/") != 0)
-         strcat (full_file_name, "/");
-      strcat (full_file_name, file_name);
-   }
+   too_long = FileNameTooLong(full_directory_name, &file_name);
+   if (too_long)
+      full_file_name[0] = '\0';
    else
    {
-      /* no file name passed: use last component of directory */
-      file_name = strrchr(full_file_name, '/');
-      if (file_name > full_file_name)
-         file_name++;
+      strcpy (full_file_name, full_directory_name);
+
+      if (file_name)
+      {
+         /* append file name to the directory */
+         if (strcmp(full_directory_name,"/") != 0)
+            strcat (full_file_name, "/");
+         strcat (full_file_name, file_name);
+      }
       else
-         file_name = NULL;
+      {
+         /* no file name passed: use last component of directory */
+         file_name = strrchr(full_file_name, '/');
+         if (file_name > full_file_name)
+            file_name++;
+         else
+            file_name = NULL;
+      }
    }
 
    /* Follow symbolic links to their ultimate destination */
@@ -1076,12 +1130,24 @@ ReadFileData2(
    recursive_link_found = False;
    strcpy(link_file_name, full_file_name);
 
-   stat_result = lstat (link_file_name, &stat_buf);
-   if ((stat_buf.st_mode & S_IFMT) == S_IFLNK)
+   if (too_long)
+   {
+      stat_result = -1;
+      errno = ENAMETOOLONG;
+   }
+   else
+      stat_result = lstat (link_file_name, &stat_buf);
+   if (stat_result == 0 && (stat_buf.st_mode & S_IFMT) == S_IFLNK)
    {
      while ((link_len = readlink(link_file_name, link_path, MAX_PATH - 1)) > 0)
      {
        link_path[link_len] = 0;
+
+       /* A relative target that makes the path too long: stop here */
+       if (link_path[0] != '/' &&
+           strlen(link_file_name) + link_len >= MAX_PATH)
+         break;
+
        link_list = (char **)XtRealloc((char *)link_list, sizeof(char *) *
                                       (link_count + 2));
 
@@ -1281,6 +1347,17 @@ ReadFileData2(
       file_data2->is_broken = True;
       strcpy(logical_type_buf, DtDEFAULT_DATA_FT_NAME);
    }
+
+	/* text[] holds all five strings: drop the link targets that
+	 * don't fit (two near-MAXPATHLEN targets would overflow it) */
+	if (strlen(file_name_buf) + strlen(action_name_buf) +
+	    strlen(logical_type_buf) + strlen(link_buf) +
+	    strlen(final_link_buf) >= sizeof(file_data2->text))
+	   final_link_buf[0] = NILL;
+	if (strlen(file_name_buf) + strlen(action_name_buf) +
+	    strlen(logical_type_buf) + strlen(link_buf) >=
+	    sizeof(file_data2->text))
+	   link_buf[0] = NILL;
 
 	strcpy(file_data2->text, file_name_buf);
 	file_data2->file_name = strlen(file_name_buf);
