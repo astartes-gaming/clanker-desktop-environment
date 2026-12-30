@@ -51,6 +51,7 @@
 #include <Xm/MwmUtil.h>
 #include <signal.h>
 #include <errno.h>
+#include <unistd.h>
 
 #include <Xm/Xm.h>
 #include <Xm/XmP.h>
@@ -811,8 +812,10 @@ callCancels( void )
 /* Menu CallBacks                        */
 /*+++++++++++++++++++++++++++++++++++++++*/
 
-void 
-activateCB_exitBtnSignal(int notused)
+static XtSignalId exitSignalId = 0;
+
+static void
+exitSignalCB(XtPointer client_data, XtSignalId *id)
 {
 /*callCancels() remembers whether its been called so it won't get called*/
 /*twice on logout.*/
@@ -820,6 +823,27 @@ activateCB_exitBtnSignal(int notused)
 
    XSync(style.display, 0);
    exit(0);
+}
+
+/* SIGINT/SIGTERM handler.  Xlib, Xt and malloc are not safe to call
+ * in a signal handler: a signal that came during an Xlib call (Xlib
+ * locks its display since libX11 1.8) deadlocked in XSync() here, so
+ * Style Manager never quit at logout.  Only note the signal; the main
+ * loop then cancels the dialogs and exits (exitSignalCB). */
+void 
+activateCB_exitBtnSignal(int notused)
+{
+   if (exitSignalId)
+       XtNoticeSignal(exitSignalId);
+   else
+       _exit(0);
+}
+
+void
+InitExitSignal(void)
+{
+   exitSignalId = XtAppAddSignal(XtWidgetToApplicationContext(style.shell),
+                                 exitSignalCB, NULL);
 }
 
 void 

@@ -55,6 +55,7 @@ extern void activateCB_exitBtn(
                         XtPointer client_data,
                         XtPointer call_data) ;
 extern void activateCB_exitBtnSignal(int notused) ;
+extern void InitExitSignal(void) ;
 extern void restoreMain( Widget shell, XrmDatabase db) ;
 extern void saveMain( int fd) ;
 extern void OpenPanel(char *cd);
