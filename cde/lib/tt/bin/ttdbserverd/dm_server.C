@@ -382,6 +382,10 @@ _tt_get_link_permissions(char *key, int prefix_len, char *db_path,
 int
 _tt_check_stale_isfd(int isfd)
 {
+	/* isfd comes straight from the client: index only inside the table */
+	if (isfd < 0 || isfd >= _TT_MAX_ISFD) {
+		return 0;
+	}
 	if (_tt_uid != _tt_db_table[isfd].opener_uid) {
 		return 0;
 	}
@@ -734,6 +738,29 @@ _tt_write_oid_access(int isfd, const char *key, uid_t uid,
 	return DM_OK;
 }
 
+/*
+ * The old ISAM RPCs send a key descriptor and a key length, and the
+ * server seeds _tt_record from the descriptor.  key may be NULL and
+ * key_len is any int, so copy no more than the descriptor holds.
+ * Returns 0 for a missing descriptor or a length isstart() can't take.
+ */
+static int
+tt_seed_record_from_key(const keydesc *key, int key_len)
+{
+	size_t n;
+
+	memset(_tt_record, 0, sizeof(_tt_record));
+	if (key == 0 || key_len < 0 || key_len > (int)sizeof(_tt_record)) {
+		return 0;
+	}
+	n = (size_t)key_len;
+	if (n > sizeof(keydesc)) {
+		n = sizeof(keydesc);
+	}
+	memcpy(_tt_record, key, n);
+	return 1;
+}
+
 void
 _tt_update_modtime(int			  isfd,
 		   keydesc 		* key,
@@ -741,8 +768,11 @@ _tt_update_modtime(int			  isfd,
 		   _Tt_isam_results	& res)
 {
 	static const char *here = "_tt_update_modtime()";
-	memset(_tt_record, 0, sizeof(_tt_record));
-	memcpy(_tt_record, key, key_len);
+	if (!tt_seed_record_from_key(key, key_len)) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
+		return;
+	}
 	res.result = isstart(isfd, key, key_len, _tt_record, ISEQUAL);
 	if (res.result == -1) {
 		if (iserrno != ENOREC && iserrno != EENDFILE) {
@@ -814,6 +844,9 @@ _tt_isaddindex_1(_Tt_isaddindex_args *args, SVCXPRT * /* transp */)
 	if (!_tt_check_stale_isfd(args->isfd)) {
 		res.result = -1;
 		res.iserrno = ERPC;
+	} else if (args->key == 0) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
 	} else {
 		res.result = isaddindex(args->isfd, args->key);
 		res.iserrno = iserrno;
@@ -906,6 +939,11 @@ _tt_isbuild_1(_Tt_isbuild_args *args, SVCXPRT * /* transp */)
 	static const char *here = "_tt_isbuild_1()";
         _Tt_string db_path = (char *)NULL;
 	mode_t prev_umask;
+	if (args->key == 0) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
+		return (&res);
+	}
 	isreclen = args->isreclen;
 	prev_umask = umask(~(S_IRUSR+S_IWUSR));	// Only I can read and write
 	db_path = map_old_db_to_new_db(args->path);
@@ -1354,6 +1392,9 @@ _tt_isstart_1(_Tt_isstart_args *args, SVCXPRT *transp)
 		res.iserrno = ERPC;
 		_tt_syslog(errstr, LOG_ERR, "%s: _tt_check_stale_isfd() == 0",
 			   here );
+	} else if (args->key == 0) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
 	} else if (args->rec.rec_val==0 && args->mode!=ISFIRST) {
 		res.result = -1;
 		res.iserrno = EBADKEY;
@@ -1457,6 +1498,13 @@ _tt_test_and_set_1(_Tt_test_and_set_args *args, SVCXPRT *transp)
 			transp)) {
 	        res.isresult.result = -1;
 		res.isresult.iserrno = ERPC;
+		res.rec.rec_len = 0;
+		res.rec.rec_val = 0;
+		return (&res);
+	}
+	if (args->key == 0) {
+		res.isresult.result = -1;
+		res.isresult.iserrno = EBADKEY;
 		res.rec.rec_len = 0;
 		res.rec.rec_val = 0;
 		return (&res);
@@ -1775,6 +1823,25 @@ _tt_writespec_1(_Tt_spec_props * /* argp */, SVCXPRT * /* transp */)
 	return (&res);
 }
 
+/*
+ * Compare the session id with the value of the record just read, as
+ * memcmp() over the stored length did, without reading past either.
+ */
+static int
+tt_session_differs(const _Tt_string &sessionid)
+{
+	int n = isreclen - MAX_PROP_LENGTH - OID_KEY_LENGTH;
+
+	if (n <= 0) {
+		return 0;
+	}
+	if (n > sessionid.len()) {
+		return 1;
+	}
+	return memcmp((char *) sessionid,
+		      _tt_record + OID_KEY_LENGTH + MAX_PROP_LENGTH, n) != 0;
+}
+
 _Tt_isam_results *
 _tt_addsession_1(_Tt_session_args *argp, SVCXPRT * /* transp */)
 {
@@ -1791,10 +1858,20 @@ _tt_addsession_1(_Tt_session_args *argp, SVCXPRT * /* transp */)
 		res.iserrno = ERPC;
 		_tt_syslog(errstr, LOG_ERR, "%s: _tt_check_stale_isfd() == 0",
 			   here );
+		return (&res);
+	}
+	if (sessionid.len() >
+	    (int)sizeof(_tt_record) - OID_KEY_LENGTH - MAX_PROP_LENGTH) {
+		res.result = -1;
+		res.iserrno = EBADARG;
+		return (&res);
 	}
 	// Start reading session props
-	memset(_tt_record, 0, sizeof(_tt_record));
-	memcpy(_tt_record, argp->key, argp->key_len);
+	if (!tt_seed_record_from_key(argp->key, argp->key_len)) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
+		return (&res);
+	}
 	res.result = isstart(isfd, argp->key, argp->key_len,
 			     _tt_record, ISEQUAL);
 	res.iserrno = iserrno;
@@ -1826,8 +1903,7 @@ _tt_addsession_1(_Tt_session_args *argp, SVCXPRT * /* transp */)
 				// ran past our key
 				break;
 			}
-			if (memcmp((char *) sessionid, tp->propval,
-				    isreclen-MAX_PROP_LENGTH-OID_KEY_LENGTH)) {
+			if (tt_session_differs(sessionid)) {
 				// already here so we're done
 				res.result = 0;
 				return (&res);
@@ -1870,10 +1946,20 @@ _tt_delsession_1(_Tt_session_args *argp, SVCXPRT * /* transp */)
 		res.iserrno = ERPC;
 		_tt_syslog(errstr, LOG_ERR, "%s: _tt_check_stale_isfd() == 0",
 			   here );
+		return (&res);
+	}
+	if (sessionid.len() >
+	    (int)sizeof(_tt_record) - OID_KEY_LENGTH - MAX_PROP_LENGTH) {
+		res.result = -1;
+		res.iserrno = EBADARG;
+		return (&res);
 	}
 	// Start reading session props
-	memset(_tt_record, 0, sizeof(_tt_record));
-	memcpy(_tt_record, argp->key, argp->key_len);
+	if (!tt_seed_record_from_key(argp->key, argp->key_len)) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
+		return (&res);
+	}
 	res.result = isstart(isfd, argp->key, argp->key_len,
 			     _tt_record, ISEQUAL);
 	res.iserrno = iserrno;
@@ -1900,8 +1986,7 @@ _tt_delsession_1(_Tt_session_args *argp, SVCXPRT * /* transp */)
 			// ran past our key
 			break;
 		}
-		if (memcmp((char *) sessionid, tp->propval,
-			    isreclen-MAX_PROP_LENGTH-OID_KEY_LENGTH)) {
+		if (tt_session_differs(sessionid)) {
 			// we found it, now delete it
 			res.result = isdelcurr(isfd);
 			if (res.result == -1) {
@@ -1927,18 +2012,30 @@ _tt_gettype_1(_Tt_spec_props *argp, SVCXPRT * /* transp */)
 	static const char *here = "_tt_gettype_1()";
 	static _Tt_spec_props res;
 	static _Tt_prop props;
+	int isfd = argp->isfd;
+
+	res.props.props_len = 0;
+	res.props.props_val = 0;
+	if (argp->props.props_len < 1 || argp->props.props_val == 0) {
+		res.result = -1;
+		res.iserrno = EBADARG;
+		return (&res);
+	}
 	_Tt_string propname((unsigned char *)argp->props.props_val[0].propname.propname_val,
 			    argp->props.props_val[0].propname.propname_len);
-	int isfd = argp->isfd;
 
 	if (!_tt_check_stale_isfd(isfd)) {
 		res.result = -1;
 		res.iserrno = ERPC;
 		_tt_syslog(errstr, LOG_ERR, "%s: _tt_check_stale_isfd() == 0",
 			   here );
+		return (&res);
 	}
-	memset(_tt_record, 0, sizeof(_tt_record));
-	memcpy(_tt_record, argp->key, argp->key_len);
+	if (!tt_seed_record_from_key(argp->key, argp->key_len)) {
+		res.result = -1;
+		res.iserrno = EBADKEY;
+		return (&res);
+	}
 	res.result = isstart(isfd, argp->key, argp->key_len,
 			     _tt_record, ISEQUAL);
 
