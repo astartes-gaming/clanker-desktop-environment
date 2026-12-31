@@ -317,10 +317,12 @@ _DtDtsDbFieldSort(DtDtsDbRecord *rec, _DtDtsDbFieldCompare compare)
 	{
 		compare = _DtDtsDbCompareFieldNames;
 	}
-	qsort(rec->fieldList,
-		rec->fieldCount,
-		sizeof(DtDtsDbField *),
-		(genfunc)compare);
+	/* qsort() of an empty, NULL list is undefined */
+	if(rec->fieldCount > 1)
+		qsort(rec->fieldList,
+			rec->fieldCount,
+			sizeof(DtDtsDbField *),
+			(genfunc)compare);
 	rec->compare = compare;
 }
 
@@ -331,10 +333,12 @@ _DtDtsDbRecordSort(DtDtsDbDatabase *db, _DtDtsDbRecordCompare compare)
 	{
 		compare = _DtDtsDbCompareRecordNames;
 	}
-	qsort(db->recordList,
-		db->recordCount,
-		sizeof(DtDtsDbRecord *),
-		(genfunc)compare);
+	/* qsort() of an empty, NULL list is undefined */
+	if(db->recordCount > 1)
+		qsort(db->recordList,
+			db->recordCount,
+			sizeof(DtDtsDbRecord *),
+			(genfunc)compare);
 	db->compare = compare;
 }
 
