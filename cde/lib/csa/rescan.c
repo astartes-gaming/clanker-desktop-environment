@@ -105,7 +105,11 @@ scanbuf(
 	while (token == 0) {
 		
 		lastchar = c;
-		c = *(*buf)++;
+		/* Clanker: never step past the terminating NUL; the parser
+		 * may call us again after an ERROR token */
+		c = **buf;
+		if (c != '\0')
+			(*buf)++;
 
 		if (*yylen > 0) {
 			*yytext++ = c;
@@ -152,7 +156,8 @@ scanbuf(
 				 * input buffer and keep it out of the token
 				 * text.
 				 */
-				 (*buf)--;
+				 if (c != '\0')
+					(*buf)--;
 				 yytext--; (*yylen)++;
 				 *yytext = '\0'; 
 				 return(NUMBER);
@@ -258,7 +263,8 @@ scanbuf(
 				 * input buffer and keep it out of the token
 				 * text.
 				 */
-				 (*buf)--;
+				 if (c != '\0')
+					(*buf)--;
 				 yytext--; (*yylen)++;
 				 *yytext = '\0'; 
 				 return(DATE);
