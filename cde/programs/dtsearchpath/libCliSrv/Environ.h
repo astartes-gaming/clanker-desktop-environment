@@ -46,6 +46,32 @@ class Shell  {
 
    // pure virtual function
    virtual void putToEnv( const CString &, const char * ) = 0;
+
+ protected:
+   // Clanker: Xsession eval's our output, and the paths come from $HOME
+   // and the DTSP* variables, so a space, ";", "$(...)" or a glob in
+   // them must not reach the shell unquoted.  Single-quote the value;
+   // a "'" becomes '\'' and, for csh, a newline is escaped too.
+   static CString quote ( const char * value, int csh )
+   {
+	CString out("'");
+	char one[2];
+	const char * p;
+
+	one[1] = 0;
+	for (p = value ? value : ""; *p; p++) {
+	    if (*p == '\'')
+		out += "'\\''";
+	    else if (csh && *p == '\n')
+		out += "\\\n";
+	    else {
+		one[0] = *p;
+		out += one;
+	    }
+	}
+	out += "'";
+	return out;
+   }
 };
 
 class KShell : public Shell {
@@ -58,7 +84,7 @@ class KShell : public Shell {
    {
 	CString toPut(envvar);
 	toPut += "=";
-	toPut += value;
+	toPut += quote(value, 0);
 
 #ifdef IOSTREAMSWORKS
 	std::cout << toPut << ";" << std::endl;
@@ -82,7 +108,7 @@ class CShell : public Shell {
 
 	toPut += envvar;
 	toPut += " ";
-	toPut += value;
+	toPut += quote(value, 1);
 
 #ifdef IOSTREAMSWORKS
 	std::cout << toPut << ";" << std::endl;
