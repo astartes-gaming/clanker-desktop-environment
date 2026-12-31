@@ -59,21 +59,23 @@ extern char * strdup(const char *);
 extern char *
 _DtCmGetPrefix(char *str, char sep)
 {
-        char buf[BUFSIZ];
-        char *ptr;
+	char	*end, *ptr;
+	size_t	len;
 
-        if (str == NULL)
-                return(NULL);
+	if (str == NULL)
+		return(NULL);
 
-        ptr = buf;
-        while (*str && *str != sep)
-                *ptr++ = *str++;
-        if (ptr == buf)
-                return(NULL);
-        else {
-                *ptr = '\0';
-                return(strdup(buf));
-        }
+	/* Clanker: the names come from rpc.cmsd's clients; this copied
+	 * them into a BUFSIZ stack buffer without a limit */
+	if ((end = strchr(str, sep)) != NULL)
+		len = end - str;
+	else
+		len = strlen(str);
+	if (len == 0 || (ptr = malloc(len + 1)) == NULL)
+		return(NULL);
+	memcpy(ptr, str, len);
+	ptr[len] = '\0';
+	return(ptr);
 }
 
 extern char *
