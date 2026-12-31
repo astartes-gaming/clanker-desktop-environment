@@ -124,7 +124,9 @@ template_mgr_t::template_mgr_t() : v_template_objs(32801, 20)
 template_mgr_t::~template_mgr_t()
 {
    for ( int i=0; i<TEMP_OBJ_NUMS; i++ ) {
-      ::delete template_obj_table[i];
+      // plain delete: ::delete passes the static size (root) to the
+      // sized global operator delete, not the size of the real object
+      delete template_obj_table[i];
    }
 
 #ifdef C_API
@@ -313,7 +315,10 @@ template_mgr_t::init_obj(abs_storage* store, mmdb_pos_t pos, root*& x)
    x = object_template -> cast_to( z + CLASS_CODE_BYTES );
 #else
    //char* p = g_memory_pool.alloc( object_template -> mem_sizeof());
-   char* p = new char[object_template -> mem_sizeof()];
+   // The object built here is later destroyed with "delete obj", which
+   // ends in ::operator delete (NEW_AND_DELETE_BODIES): allocate the
+   // raw storage with the matching ::operator new, not new char[].
+   char* p = (char*)::operator new(object_template -> mem_sizeof());
 
 //MESSAGE(cerr, "template mgr: init case(), new char array");
 //debug(cerr, (void*)p);
@@ -561,7 +566,7 @@ debug(cerr, CLASS_CODE_BYTES);
     int mem_obj_len = object_template -> mem_sizeof();
 
     //char* p = g_memory_pool.alloc(mem_obj_len);
-    char* p = new char[mem_obj_len];
+    char* p = (char*)::operator new(mem_obj_len);	// see init case above
 
 //MESSAGE(cerr, "template mgr: create case(), new char array");
 //debug(cerr, (void*)p);

@@ -21,6 +21,7 @@
  * Floor, Boston, MA 02110-1301 USA
  */
 // $TOG: FeatureValue.C /main/6 1998/04/17 11:49:16 mgreess $
+#include <stdlib.h>
 #include "StyleSheetExceptions.h"
 #include "SymTab.h"
 #include "Feature.h"
@@ -2364,7 +2365,7 @@ FeatureValueArray::~FeatureValueArray()
    for ( unsigned int i=0; i<length(); i++ )
      delete (*this)[i];
 
-   delete f_name;
+   free(f_name);	// strdup()ed
 }
 
 FeatureValue *

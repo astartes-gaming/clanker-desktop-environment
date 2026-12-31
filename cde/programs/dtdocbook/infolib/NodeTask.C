@@ -31,6 +31,7 @@ using namespace std;
 
 /* imported interfaces... */
 #include <assert.h>
+#include <stdlib.h>
 #include <assert.h>
 #include <ctype.h>
 #include "Dispatch.h"
@@ -371,7 +372,7 @@ void NodeTask::write_record()
 void NodeTask::reset()
 {
   f_base = -1;
-  delete section_element_name;
+  free(section_element_name);	/* strdup()ed */
   ord++;
 
   KILLSUBTASK(f_title);

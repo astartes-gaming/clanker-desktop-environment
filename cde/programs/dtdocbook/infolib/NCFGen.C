@@ -154,7 +154,15 @@ buildNCF(BookCaseDB& db, const char *base_name, int compressed)
     handler *x = (base_ptr->get_obj_dict()).get_handler(
       form("%s.%s", base_name, "sgml.dict"));
     x->its_oid().asciiOut(str_buf);
-    memcpy(comp_agent, str_buf.str().c_str(), COMPRESSED_AGENT_SIZE);
+    {
+      // copy at most the string, not a fixed 30 bytes past its end
+      string agent_str = str_buf.str();
+      size_t agent_len = agent_str.length();
+      if ( agent_len > COMPRESSED_AGENT_SIZE - 1 )
+        agent_len = COMPRESSED_AGENT_SIZE - 1;
+      memcpy(comp_agent, agent_str.c_str(), agent_len);
+      comp_agent[agent_len] = 0;
+    }
     
 
     while(cursor.next(STRING_CODE, &bookLocator,
@@ -253,10 +261,17 @@ buildNCF(BookCaseDB& db, const char *base_name, int compressed)
       
       stylesheet_smart_ptr sheet(base_ptr, style);
       char oid_buf[BUFSIZE];
-      ostringstream strout(oid_buf);
+      ostringstream strout;	// was seeded from the uninitialized oid_buf
       sheet.its_oid().asciiOut(strout);
-      strout << ends;
-      memcpy(oid_buf, strout.str().c_str(), BUFSIZE);
+      {
+        // copy at most the string, not a fixed BUFSIZE bytes past its end
+        string oid_str = strout.str();
+        size_t oid_len = oid_str.length();
+        if ( oid_len > BUFSIZE - 1 )
+          oid_len = BUFSIZE - 1;
+        memcpy(oid_buf, oid_str.c_str(), oid_len);
+        oid_buf[oid_len] = 0;
+      }
       
       ncf->insert(STRING_CODE, nodeLocator,
 		  STRING_CODE, title,

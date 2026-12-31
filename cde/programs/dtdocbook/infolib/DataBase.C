@@ -129,7 +129,7 @@ DBTable::DBTable(DB *database, int schema_code, int cols, const char *name)
 DBTable::~DBTable()
 {
   if(f_file && strcmp(f_name, DATABASE_STDIO) != 0) fclose(f_file);
-  delete f_name; 
+  delete [] f_name; 
 }
 
 
@@ -188,7 +188,8 @@ void DBTable::insert(int typecode, ...)
 	const char *str = va_arg(ap, const char*);
 	size_t len = va_arg(ap, size_t);
 	fprintf(out, "%d\n%ld\t", STRING_CODE, (long)len );
-	fwrite ( str, len, 1, out );
+	if ( len > 0 )	/* str may be NULL for an empty field */
+	  fwrite ( str, len, 1, out );
 	fputc( '\n', out);
       }
       break;

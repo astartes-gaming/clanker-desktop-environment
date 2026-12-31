@@ -22,6 +22,7 @@
  */
 // $XConsortium: StyleSheet.cc /main/3 1996/06/11 17:09:10 cde-hal $
 
+#include <stdlib.h>
 #include "StyleSheet.h"
 #include "Types.h"
 #include "Feature.h"
@@ -39,18 +40,14 @@ StyleSheet::StyleSheet(const char* nm)
 : f_GI_CASE_SENSITIVE(false),
   f_TopOfStack(0,new FeatureSet(),new FeatureSet())
 {
-  if (nm==0) {
-     f_name = new char[1];
-     f_name[0] = 0;
-  } else
-     f_name = strdup(nm);
+  f_name = strdup(nm ? nm : "");	// freed with free() below
 
   use();
 }
 
 StyleSheet::~StyleSheet()
 {
-   delete f_name;
+   free(f_name);	// strdup()ed
 }
 
 void

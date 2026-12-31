@@ -364,7 +364,7 @@ void page_cache_global_part::remove_pages(page_storage* st)
 
    for ( int j=0; j<i; j++ )
      f_replace_policy.remove(*temps[j]);
-   delete temps;
+   delete [] temps;
 */
 }
 
