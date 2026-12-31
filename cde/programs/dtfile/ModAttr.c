@@ -1212,7 +1212,7 @@ SetValues(
 {
    Arg args[10];
    XmString string;
-   char buf[20];
+   char buf[32];
    char date_string[256];
    Arg trueArg[1];
    Arg falseArg[1];
@@ -1706,7 +1706,9 @@ SetValues(
    }
    else
    {
-     (void) sprintf(buf, "%d", modAttr_data->size);
+     /* off_t can be wider than int (8 TB showed as 2043514880); a
+        double holds sizes up to 2^53 exactly and prints in C89 */
+     (void) sprintf(buf, "%.0f", (double)modAttr_data->size);
      string = XmStringCreateLocalized(buf);
      XtSetArg (args[0], XmNlabelString, string);
      XtSetValues(modAttr_rec->size, args, 1);
