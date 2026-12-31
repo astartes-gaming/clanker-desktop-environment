@@ -320,6 +320,8 @@ static int FillCmdBuf( unsigned char *, unsigned char **,
 static int FillRemoteBuf( unsigned char *, unsigned char *, 
 			  unsigned char *, unsigned char **,
                           unsigned int *, unsigned int *, unsigned int) ;
+static int GrowCmdBuf(unsigned char **, unsigned int *, unsigned int,
+			size_t);
 static int FillHintBuf(unsigned char *, unsigned char **,
 		       unsigned int  *, unsigned int  *,
 		       unsigned int, unsigned int *);
@@ -2036,7 +2038,7 @@ RestoreClients( void )
 			     * Extract the screen number from the command
 			     */
 			    string = GetSmartString(&lineP);
-			    screenNum = atoi((char *)string);
+			    screenNum = string ? atoi((char *)string) : 0;
 
 			}
 			else
@@ -2785,7 +2787,7 @@ GetSmartString(
 		    {
 			if (level > 0) level--;
 		    }
-		    else if (level < MAX_QUOTE_DEPTH)
+		    else if (level < MAX_QUOTE_DEPTH - 1)
 		    {
 			level++;
 			quoteLevel[level] = checkLev;
@@ -2877,7 +2879,7 @@ GetSmartString(
 		    {
 			if (level > 0) level--;
 		    }
-		    else if (level < MAX_QUOTE_DEPTH)
+		    else if (level < MAX_QUOTE_DEPTH - 1)
 		    {
 			level++;
 			quoteLevel[level] = checkLev;
@@ -3078,8 +3080,6 @@ FillHintBuf(
 	unsigned int  screen,
 	unsigned int  *numHints)
 {
-    static int hintBufSize = 5000;
-    
     /*
      * If the screen that this hint was meant for is not in the current
      * set of available screens, don't save it
@@ -3090,43 +3090,26 @@ FillHintBuf(
     }
 
     /*
-     * Check to see if this buffer has been malloc'd before - if it hasn't
-     * malloc it.  If it has - check to make sure it's big enough to hold the
-     * new information.
+     * Make room for the hint and its newline, and on first use for the
+     * 6-byte header the hint count is written into.  This used to take
+     * 5000 bytes at first and grow by 5000 at a time, so one long
+     * -hints string in dt.session overflowed the heap.
      */
     if(maxSize[screen] == 0)
+	actSize[screen] = 0;
+    if(GrowCmdBuf(&hintBuf[screen], &maxSize[screen], actSize[screen],
+		  (actSize[screen] == 0 ? 6 : 0) +
+		  strlen((char *)newHint) + 1) != 0)
     {
-	hintBuf[screen] = (unsigned char *) SM_MALLOC(hintBufSize * sizeof(char));
-	if(hintBuf[screen] == NULL)
-	{
-	    actSize[screen] = 0;
-	    PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-	    return(-1);
-	}
-	maxSize[screen] = hintBufSize * sizeof(char);
-
+	PrintErrnoError(DtError, smNLS.cantMallocErrorString);
+	return(-1);
+    }
+    if(actSize[screen] == 0)
+    {
 	/*
 	 * Now reserve 4 bytes for the length
 	 */
 	strcpy((char *)hintBuf[screen], "     \n");
-    }
-    else
-    {
-	if((actSize[screen] + strlen((char *)newHint) + 2) >= maxSize[screen])
-	{
-	    hintBuf[screen] = (unsigned char *)
-		SM_REALLOC((char *) hintBuf[screen],
-			   maxSize[screen] +
-			   (hintBufSize *
-			    sizeof(char)));
-	    if(hintBuf[screen] == NULL)
-	    {
-		actSize[screen] = 0;
-		PrintErrnoError(DtError, smNLS.cantMallocErrorString);
-		return(-1);
-	    }
-	    maxSize[screen] = maxSize[screen] + (hintBufSize * sizeof(char));
-	}
     }
 
     /*
