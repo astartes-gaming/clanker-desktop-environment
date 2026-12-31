@@ -646,8 +646,9 @@ ab_make_valid_c_ident(STRING label)
     int                 lastchar = -1;
     char      *oldPtr = label;
     char      *newPtr = name;
+    char      *endPtr = name + sizeof(name) - 1;	/* room for the NUL */
 
-    if (isdigit(*oldPtr))
+    if (isdigit((unsigned char)*oldPtr))
     {
 
 	/*
@@ -659,13 +660,14 @@ ab_make_valid_c_ident(STRING label)
 	lastchar = *(newPtr-1);
     }
 
-    while ((*oldPtr) != '\0')
+    /* a long label is cut short rather than overflowing name[] */
+    while (((*oldPtr) != '\0') && (newPtr < endPtr))
     {
-	if (isalnum(*oldPtr))
+	if (isalnum((unsigned char)*oldPtr))
 	{
 	    lastchar = *newPtr++ = *oldPtr++;
 	}
-	else if (isprint(*oldPtr) && (lastchar != '_'))
+	else if (isprint((unsigned char)*oldPtr) && (lastchar != '_'))
 	{
 	    /* turn illegal printable chars into _ (e.g. / .) */
 	    lastchar = *newPtr++ = '_';

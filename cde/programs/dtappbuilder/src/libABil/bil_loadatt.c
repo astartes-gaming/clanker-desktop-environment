@@ -2163,7 +2163,17 @@ bilP_load_list_value(BIL_TOKEN token)
 	case AB_BIL_CHILDREN:
 	    newObj = obj_scoped_find_or_create_undef(
 			bilP_load.obj, stringValue, AB_TYPE_UNKNOWN);
-	    if (obj_get_parent(newObj) != bilP_load.obj)
+	    /*
+	     * A damaged file can list an object, or one of its ancestors,
+	     * as its own child.  Reparenting that would make a cycle in
+	     * the tree and every later walk up it would loop forever.
+	     */
+	    if ((newObj == bilP_load.obj)
+		|| obj_is_descendant_of(bilP_load.obj, newObj))
+	    {
+		abil_print_load_err(ERR_BAD_ATT_FOR_OBJ);
+	    }
+	    else if (obj_get_parent(newObj) != bilP_load.obj)
 	    {
 		obj_reparent(newObj, bilP_load.obj);
 	    }

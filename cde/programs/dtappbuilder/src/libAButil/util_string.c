@@ -78,6 +78,12 @@ util_strncpy(STRING to, STRING from, int toSize)
     {
 	return -1;
     }
+    if (from == NULL)
+    {
+	/* callers pass name lookups that fail on damaged files */
+	to[0] = 0;
+	return -1;
+    }
 
     strncpy(to, from, toSize);
     to[toSize-1]= 0;

@@ -1022,6 +1022,12 @@ abmfP_write_action_function(
     char		actionName[1024];
     char		actionPrintf[32 + sizeof(actionName)];
 
+    /* an action with no function name (damaged file): nothing to write */
+    if (abmfP_get_action_name(action) == NULL)
+    {
+	return 0;
+    }
+
     abmfP_gencode_enter_func(genCodeInfo);
     abmfP_ip_obj(genCodeInfo) = obj_get_to(action);
     util_strncpy(actionName, abmfP_get_action_name(action), 1024);

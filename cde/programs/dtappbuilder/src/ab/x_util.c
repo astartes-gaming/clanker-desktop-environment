@@ -510,7 +510,7 @@ x_contrast_color(
 {
     XrmValue    src, dst;
     float       intensity;
-    unsigned int    bg_pixel;
+    Pixel       bg_pixel;	/* XtNbackground is a Pixel, not an int */
     XColor    bg_color;
 
     XtVaGetValues(widget, XtNbackground, &bg_pixel, NULL);

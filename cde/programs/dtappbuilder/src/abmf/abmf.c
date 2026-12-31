@@ -999,7 +999,8 @@ mark_modules_to_load_and_write(
 	     */
 	    case AB_TYPE_ACTION:
 		obj1 = obj_get_from(obj);
-		if (obj_is_project(obj1))
+		/* a damaged file can leave a connection without :from */
+		if ((obj1 != NULL) && obj_is_project(obj1))
 		    break;
 		obj2 = obj_get_to(obj);
 		if (  (   (obj1 != NULL) 
@@ -1902,7 +1903,8 @@ abmfP_prepare_tree(ABObj project)
 	    {
 		/* doesn't exist */
 		if (obj_is_intra_module(obj) &&
-		    !obj_is_project(obj_get_from(obj)))
+		    !((obj_get_from(obj) != NULL) &&
+		      obj_is_project(obj_get_from(obj))))
 		{
 		    strlist_add_str(mfobj_get_module_data(module)->callbacks, 
 			funcName, (void *)obj);
@@ -1912,7 +1914,8 @@ abmfP_prepare_tree(ABObj project)
 		    strlist_add_str(mfobj_get_proj_data(project)->callbacks,
 			funcName, (void *)obj);
 
-		    if (obj_is_project(obj_get_from(obj)))
+		    if ((obj_get_from(obj) != NULL) &&
+			obj_is_project(obj_get_from(obj)))
 		    	mfobj_set_flags(obj, CGenFlagWriteDefToProjFile);
 		}
 	    }

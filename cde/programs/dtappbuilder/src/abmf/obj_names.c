@@ -247,6 +247,11 @@ abmfP_get_c_field_name(ABObj obj)
     {
 	fieldName = fieldNameBuf;
     }
+    /* object names from a hand-edited .bil need not be C identifiers */
+    if (!ab_c_ident_is_ok(fieldName))
+    {
+	fieldName = ab_make_valid_c_ident(fieldName);
+    }
 
     mfobj_data(obj)->field_name = istr_create(fieldName);
 
@@ -389,6 +394,11 @@ abmfP_get_c_name(GenCodeInfo genCodeInfo, ABObj obj)
     static char         nameBuf[MAX_NAME_SIZE];
     STRING		name= NULL;
 
+    if (obj == NULL)
+    {
+	/* e.g. a missing subobject of a damaged composite object */
+	return NULL;
+    }
     if (genCodeInfo->writing_func)
     {
 	    ABObj	ipObj= genCodeInfo->cur_func.ip_obj;

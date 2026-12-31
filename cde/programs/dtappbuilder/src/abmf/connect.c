@@ -93,7 +93,7 @@ abmfP_get_action_name(ABObj action)
         if (!util_strempty(parent_name) &&
             !util_strempty(obj_get_name(from)))
 	{
-	    sprintf(name, "%s_%s%s",
+	    snprintf(name, sizeof(name), "%s_%s%s",
 		    parent_name,
 		    obj_get_name(from),
 		    obj_get_func_name_suffix(action));
@@ -108,7 +108,7 @@ abmfP_get_action_name(ABObj action)
     {
 	if ((tmpName = obj_get_func_name(action)) != NULL)
 	{
-	    sprintf(name, "%s", tmpName);
+	    snprintf(name, sizeof(name), "%s", tmpName);
 	}
     }
 

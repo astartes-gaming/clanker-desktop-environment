@@ -701,6 +701,10 @@ abmfP_obj_get_struct_obj(ABObj obj)
 {
     ABObj	structObj = NULL;
 
+    if (obj == NULL)
+    {
+	return NULL;
+    }
     if (mfobj_has_flags(obj, CGenFlagStructObjValid))
     {
 	goto epilogue;
@@ -731,6 +735,10 @@ abmfP_obj_get_substruct_obj(ABObj obj)
 {
     ABObj	substructObj = NULL;
 
+    if (obj == NULL)
+    {
+	return NULL;
+    }
     if (mfobj_has_flags(obj, CGenFlagSubstructObjValid))
     {
 	goto epilogue;
