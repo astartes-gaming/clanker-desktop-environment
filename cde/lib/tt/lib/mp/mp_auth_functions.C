@@ -421,25 +421,24 @@ read_string(FILE *file, char **stringp)
     if (!read_short (file, &len))
 	return (0);
 
-    if (len == 0)
+    /*
+     * Always hand back a NUL-terminated buffer, even for an empty field:
+     * callers strcmp() these strings, and a NULL from a zero-length
+     * field in a damaged or hostile .TTauthority crashed every client.
+     */
+    data = (char*) malloc ((unsigned) len + 1);
+
+    if (!data)
+	return (0);
+
+    if (len != 0 &&
+	fread (data, (int) sizeof (char), (int) len, file) != len)
     {
-	data = 0;
+	free (data);
+	return (0);
     }
-    else
-    {
-    	data = (char*) malloc ((unsigned) len + 1);
 
-    	if (!data)
-	    return (0);
-
-    	if (fread (data, (int) sizeof (char), (int) len, file) != len)
-	{
-	    free (data);
-	    return (0);
-    	}
-
-	data[len] = '\0';
-    }
+    data[len] = '\0';
 
     *stringp = data;
 
@@ -456,23 +455,20 @@ read_counted_string(FILE *file, unsigned short *countp, char **stringp)
     if (!read_short (file, &len))
 	return (0);
 
-    if (len == 0)
-    {
-	data = 0;
-    }
-    else
-    {
-    	data = (char*) malloc ((unsigned) len);
+    /* Same as read_string(): never NULL, always NUL-terminated. */
+    data = (char*) malloc ((unsigned) len + 1);
 
-    	if (!data)
-	    return (0);
+    if (!data)
+	return (0);
 
-    	if (fread (data, (int) sizeof (char), (int) len, file) != len)
-	{
-	    free (data);
-	    return (0);
-    	}
+    if (len != 0 &&
+	fread (data, (int) sizeof (char), (int) len, file) != len)
+    {
+	free (data);
+	return (0);
     }
+
+    data[len] = '\0';
 
     *stringp = data;
     *countp = len;
@@ -516,6 +512,9 @@ write_counted_string(FILE *file, unsigned short count, char *string)
 {
     if (!write_short (file, count))
 	return (0);
+
+    if (count == 0)
+	return (1);
 
     if (fwrite (string, (int) sizeof (char), (int) count, file) != count)
 	return (0);
