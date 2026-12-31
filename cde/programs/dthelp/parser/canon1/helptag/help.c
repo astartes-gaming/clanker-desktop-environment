@@ -281,8 +281,7 @@ fprintf(stderr,
 	chapstring,
 	chapterSuffixString);
 m_free(chapterPrefixString, "GetDefaultHeaderString return");
-if (*chapterSuffixString)
-    m_free(chapterSuffixString, "GetDefaultHeaderString return");
+m_free(chapterSuffixString, "GetDefaultHeaderString return");
 }
 
 
@@ -1312,6 +1311,17 @@ postpreamble = ftell(outfile);
 }
 
 
+/* GetDefaultHeaderString() never returns a string literal */
+static char *
+EmptyHeaderString(void)
+{
+char *retval;
+
+retval = m_malloc(1, "GetDefaultHeaderString return");
+*retval = '\0';
+return retval;
+}
+
 /* Lookup localized header string entity as defined (by default) in
    locallang.ent.  If the the header string was not found, or it was
    not of type "desiredType", return the default.
@@ -1320,8 +1330,8 @@ postpreamble = ftell(outfile);
    empty search the path for the file.  If the file is found, return
    its name else return an empty string.
 
-   If this routine returns anything other than the empty string (""),
-   the string returned must be m_free'd.
+   The string returned is always allocated (even when empty) and must
+   be m_free'd.
 */
 char *
 GetDefaultHeaderString(
@@ -1345,13 +1355,7 @@ if (m_lookent(wc_elementName, &type, &content, &wheredef))
 	    {
 	    m_free(wc_elementName,"wide character string");
 	    mb_content = MakeMByteString(content);
-	    if (!*mb_content)
-		{
-		m_free(mb_content,"multi-byte string");
-		return "";
-		}
-	    else
-		return mb_content;
+	    return mb_content;	/* allocated, even when empty */
 	    }
 	if (*content)
 	    {
@@ -1362,7 +1366,7 @@ if (m_lookent(wc_elementName, &type, &content, &wheredef))
 		       content,
 		       wc_elementName);
 		m_free(wc_elementName,"wide character string");
-		return("");
+		return EmptyHeaderString();
 		}
 	    else
 		{
@@ -1371,7 +1375,7 @@ if (m_lookent(wc_elementName, &type, &content, &wheredef))
 		}
 	    }
 	m_free(wc_elementName,"wide character string");
-	return "";
+	return EmptyHeaderString();
 	}
     }
 
@@ -1383,7 +1387,7 @@ if (*defaultString)
     return strcpy(retval, defaultString);
     }
 
-return "";
+return EmptyHeaderString();
 }
 
 
