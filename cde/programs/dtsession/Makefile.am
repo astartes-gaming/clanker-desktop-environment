@@ -28,7 +28,7 @@ dtbrowsertheme: dtbrowsertheme.in Makefile
 
 # Laptop keys and lock-before-sleep (see Xsession.d/0070.dtmodern)
 dist_bin_SCRIPTS = dtwatch dtscale dthwkeys dtmixer dtscreenshot dtsleeplock dtcompositor dtpower dtaltwm dtaltwm-i3config dtwayland \
-		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtterminal \
+		   dtxfwmtheme dttaskmgr dtkeyboard dtmodernapp dtxsettings dtsandboxtheme dtterminal \
 		   dtdisplays dtgamescope \
 		   dtnotify dtclipboard dtmedia \
 		   dtnightlight dtupdate dtbranding dtnested dtmaxx

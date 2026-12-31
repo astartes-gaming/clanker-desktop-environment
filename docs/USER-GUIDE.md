@@ -551,6 +551,40 @@ AccessX features) and are applied again at every login.
   them until the application is restarted. `DT_NO_LIVE_PALETTE=1` turns
   this off.
 
+### Flatpak, Snap and AppImage applications
+
+While **Apply colors to GTK and Qt applications** (or Settings >
+Session > Icons) is on, `dtsandboxtheme` lets sandboxed applications
+see the CDE theme too, and takes it back when you log out of CDE or
+untick the box:
+
+- **Flatpak**: it adds to your global overrides (`flatpak override
+  --user`) read-only access to `~/.themes` (GTK 2 and 3 applications),
+  `~/.config/gtk-4.0` (GNOME/libadwaita applications) and the KDE color
+  schemes and icons, plus `QT_QPA_PLATFORMTHEME=gtk3` so Qt and KDE
+  applications follow the GTK theme (qt5ct and qt6ct are not in the
+  Flatpak runtimes). Entries your own overrides already mention (also
+  as `--nofilesystem`) are left alone and never removed; what CDE
+  added is listed in `~/.dt/theming/flatpak-added`. To keep one
+  application out, give it its own override, for example
+  `flatpak override --user --nofilesystem=~/.themes org.example.App`.
+  Qt 5 applications from older KDE runtimes take only some colors
+  this way. While CDE has `~/.config/gtk-4.0` exposed, a Flatpak
+  application cannot keep its own `gtk-4.0` settings.
+- **Snap**: snaps have their own home, so a copy of the CDE GTK theme
+  goes to `~/snap/NAME/current/.themes` (and the GTK 4 style sheet to
+  `.config/gtk-4.0/gtk.css` there when the snap has none), for each
+  snap you have run; a snap that has a CDE theme of its own keeps it.
+  Untested so far.
+- **AppImage** applications run with the session's own settings, so
+  GTK and Electron ones (which use the system's GTK) take the palette
+  like any other application. A Qt AppImage takes it only if it
+  bundles Qt's GTK platform theme: start it with
+  `QT_QPA_PLATFORMTHEME=gtk3` (qt5ct and qt6ct from the system do not
+  load into a bundled Qt).
+- GNOME applications' light or dark preference (the portal's color
+  scheme) is not changed by CDE.
+
 ## The terminal
 
 The Terminal button and every action that opens a terminal run
@@ -755,6 +789,7 @@ The ToolTalk database server, `rpc.ttdbserverd`, accepts plain (`AUTH_UNIX`) req
 | `~/.dt/accessibility` | Settings > Accessibility |
 | `~/.dt/touchpad` | Settings > Mouse > Touchpad |
 | `~/.dt/theming/env`, `~/.themes/CDE` | Settings > Color (GTK and Qt themes) |
+| `~/.dt/theming/flatpak-added`, `snap-added` | What `dtsandboxtheme` gave Flatpak and Snap applications (taken back at logout) |
 | `~/.local/share/themes/CDE`, `CDE-wm` | Window frames and window menu under xfwm4 |
 | `~/.dt/errorlog` | Messages from the desktop's programs |
 
