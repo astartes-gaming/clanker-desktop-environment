@@ -760,6 +760,7 @@ malloc_trace(0);
       GetDefaultPal(style.shell);
     }
     
+    InitExitSignal();
     signal(SIGINT, activateCB_exitBtnSignal); 
     signal(SIGTERM, activateCB_exitBtnSignal); 
 
