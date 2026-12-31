@@ -51,13 +51,7 @@
  ****************************************************************************
  ************************************<+>*************************************/
 
-#if defined(SVR4)
-#    include <sys/fs/ufs_fs.h>
-#    define ROOTINO UFSROOTINO
-#else
-#  if defined(__linux__) || defined(CSRG_BASED)
-#    define ROOTINO 2
-#  endif
+#if !defined(SVR4)
 #  include <sys/param.h>
 #endif	/* SVR4 */
 
@@ -232,24 +226,36 @@ DName(
  *  Check
  *
  ************************************************************************/
+/*
+ * Walk from spth up to "/" through "..", and say whether one of the
+ * folders on the way is (ddev, dinode): the folder being moved or copied.
+ * The top is found by comparing each folder with its "..", not by a fixed
+ * root inode number: "/" is inode 2 on ext2/3/4 and UFS but 256 on btrfs,
+ * 128 or 64 on XFS and 1 on tmpfs, where waiting for inode 2 never ended
+ * and overflowed filename[].
+ */
 static int
 Check(
         Widget w,
         char *spth,
+        dev_t ddev,
         ino_t dinode,
         int mode,
         void (*errorHandler)(Widget, XtPointer, XtPointer) )
 {
    struct stat sbuf;
+   struct stat pbuf;
    char filename [MAX_PATH];
+   size_t len;
    char * msg;
    char * tmpStr;
 
-   sbuf.st_ino = 0;
+   len = strlen (spth);
+   if (len >= sizeof (filename))
+      return (0);
+   (void) memcpy (filename, spth, len + 1);
 
-   (void) strcpy (filename, spth);
-
-   while (sbuf.st_ino != ROOTINO)
+   for (;;)
    {
       if (lstat (filename, &sbuf) < 0)
       {
@@ -263,7 +269,7 @@ Check(
          return (False);
       }
 
-      if (sbuf.st_ino == dinode)
+      if (sbuf.st_ino == dinode && sbuf.st_dev == ddev)
       {
          if (errorHandler)
          {
@@ -281,10 +287,17 @@ Check(
          return(1);
       }
 
-      (void) strcat (filename, "/..");
-   }
+      /* too deep to name the parent: lstat would fail anyway */
+      len = strlen (filename);
+      if (len + sizeof ("/..") > sizeof (filename))
+         return (0);
+      (void) strcpy (filename + len, "/..");
 
-   return(0);
+      /* "/" is its own parent */
+      if (lstat (filename, &pbuf) == 0 &&
+          pbuf.st_dev == sbuf.st_dev && pbuf.st_ino == sbuf.st_ino)
+         return (0);
+   }
 }
 
 
@@ -332,7 +345,8 @@ MoveDir(
    /* Check if move to itself */
    if( sourceStatInfo->st_dev == s2.st_dev)
    {
-     if (Check (w, target, sourceStatInfo->st_ino, MOVE_FILE, NULL ))
+     if (Check (w, target, sourceStatInfo->st_dev, sourceStatInfo->st_ino,
+                MOVE_FILE, NULL ))
        return (False);
    }
 
@@ -526,7 +540,8 @@ MoveDir(
      (void) lstat (source, &s1); /* get source dir ino */
 
 
-     if (Check (w, _DtPName (target), s1.st_ino, MOVE_FILE, errorHandler))
+     if (Check (w, _DtPName (target), s1.st_dev, s1.st_ino, MOVE_FILE,
+                errorHandler))
      { /* move into self */
        XtFree(targetDir);
        return(False);
@@ -674,12 +689,13 @@ CopyDir(
    {
      if (target_rc >= 0)
      {
-        if (Check (w, to, s1->st_ino, COPY_FILE, errorHandler))
+        if (Check (w, to, s1->st_dev, s1->st_ino, COPY_FILE, errorHandler))
            return False;
      }
      else  /* destination dir does not exist, look at its proposed parent */
      {
-        if (Check (w, target_dir, s1->st_ino, COPY_FILE, errorHandler))
+        if (Check (w, target_dir, s1->st_dev, s1->st_ino, COPY_FILE,
+                   errorHandler))
            return False;
      }
    }

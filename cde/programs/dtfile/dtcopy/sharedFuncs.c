@@ -46,14 +46,8 @@
 
 #include <cde_config.h>
 
-#if defined(SVR4)
-#  include <sys/fs/ufs_fs.h>
-#  define ROOTINO UFSROOTINO
-#endif	/* SVR4 */
-
 #if defined(__linux__) || defined(CSRG_BASED)
 #  include <sys/param.h>
-#  define ROOTINO 2
 #endif
 
 
@@ -716,34 +710,45 @@ char *_DtCopyChangeTildeToHome(char *input_string)
     return(full_path);
 }
 
+/*
+ * Say whether dpth is spth or inside it, walking up from dpth through
+ * "..".  The top is the folder that is its own "..": "/" is not inode 2
+ * on btrfs, XFS or tmpfs, and waiting for inode 2 overflowed filename[].
+ */
 int
 Check(char *spth, char *dpth, int mode)
 {
-    struct stat sbuf, dbuf;
+    struct stat sbuf, dbuf, pbuf;
     char filename [MAX_PATH];
+    size_t len;
     char * msg;
     char * tmpStr;
     char title[300];
 
-    sbuf.st_ino = 0;
+    if(mode)
+        snprintf(title, sizeof(title), "%s",
+                 GETMESSAGE(4,5,"Object Move - Error"));
+    else
+        snprintf(title, sizeof(title), "%s",
+                 GETMESSAGE(4,6,"Object Copy - Error"));
+
     if (lstat (spth, &sbuf) < 0)
     {
         tmpStr = (GETMESSAGE(4,9, "Cannot open %s"));
-        msg = XtMalloc(strlen(tmpStr)+strlen(filename)+1);
-        sprintf(msg,tmpStr,filename);
+        msg = XtMalloc(strlen(tmpStr)+strlen(spth)+1);
+        sprintf(msg,tmpStr,spth);
         _DtMessageDialog (G_toplevel, title, msg, 0, FALSE, NULL,
                           CloseTopLevel, NULL, NULL, False, ERROR_DIALOG);
         XtFree(msg);
         return 0;
     }
-    (void) strcpy (filename, dpth);
-    if(mode)
-        strcpy(title,GETMESSAGE(4,5,"Object Move - Error"));
-    else
-        strcpy(title,GETMESSAGE(4,6,"Object Copy - Error"));
 
-    dbuf.st_ino = 0;
-    while (dbuf.st_ino != ROOTINO)
+    len = strlen (dpth);
+    if (len >= sizeof (filename))
+        return 0;
+    (void) memcpy (filename, dpth, len + 1);
+
+    for (;;)
     {
         /* Destination may not be available, in which case we need to
            create it, so just return as successful and the remaining
@@ -752,7 +757,7 @@ Check(char *spth, char *dpth, int mode)
         if (lstat (filename, &dbuf) < 0)
             return 0;
 
-        if (dbuf.st_ino == sbuf.st_ino)
+        if (dbuf.st_ino == sbuf.st_ino && dbuf.st_dev == sbuf.st_dev)
         {
             if(mode)
                 tmpStr = GETMESSAGE(3,19,"Cannot move folder into itself. %s");
@@ -767,8 +772,15 @@ Check(char *spth, char *dpth, int mode)
             return(1);
         }
 
-        (void) strcat (filename, "/..");
-    }
+        /* too deep to name the parent: lstat would fail anyway */
+        len = strlen (filename);
+        if (len + sizeof ("/..") > sizeof (filename))
+            return 0;
+        (void) strcpy (filename + len, "/..");
 
-    return(0);
+        /* "/" is its own parent */
+        if (lstat (filename, &pbuf) == 0 &&
+            pbuf.st_dev == dbuf.st_dev && pbuf.st_ino == dbuf.st_ino)
+            return 0;
+    }
 }
