@@ -111,6 +111,14 @@ static int numProxyAllocated = 0;
 static int proxyCacheAllocIncrement = 10;
 
 /*
+ * Clanker: clients (client leaders) already written by this save, so a
+ * client with several top-level windows is restarted once.
+ */
+static Window *savedProxyKeys = NULL;
+static int numSavedProxyKeys = 0;
+static int numSavedProxyKeysAllocated = 0;
+
+/*
  * Local Function Declarations
  */
 static void CacheProxyClient (
@@ -642,6 +650,8 @@ OutputProxyClients (
 	ClientDB		outputDB)
 {
 	int		i;
+
+	numSavedProxyKeys = 0;
 	for (i = 0; i < numProxyClients; i++)
 		PrintStartupInfo (outputDB, 
 				  proxyList[i].screen, 
@@ -977,6 +987,7 @@ PrintStartupInfo(
   char			** argv;
   int			i;
   Status		status;
+  Window		clientKey;
 
 #ifdef _SUN_OS /* pull out quotes from OpenWindow tools commands */
   char 			* ptr;
@@ -989,28 +1000,45 @@ PrintStartupInfo(
     return;
 
   if (GetStandardProperties(window, screen, &wargc, &wargv, 
-			    &clientMachine, &xsmpClient)==0)
+			    &clientMachine, &xsmpClient, &clientKey)==0)
     return;
   
   /*
    * If the client doesn't have a WM_COMMAND property, we can't restart it
    */
   if (!wargv||!wargv[0]) 
+  {
+    if (wargv)
+      XFreeStringList(wargv);
+    if (clientMachine)
+      XFree(clientMachine);
     return;
-
-  /*
-   * If the client is an XSMP client, don't save it as a Proxy client.
-   */
-  if (xsmpClient)
-     return;
+  }
 
   /*
    * Programs that start at login anyway (the window manager, XDG
    * autostart applets and agents, helpers other programs start) are
-   * not saved: restoring them too started them twice.
+   * not saved: restoring them too started them twice.  Nor is a
+   * client already saved through another of its windows.
    */
-  if (ProxyStartsElsewhere (wargv))
-     return;
+  for (i = 0; i < numSavedProxyKeys; i++)
+    if (savedProxyKeys[i] == clientKey)
+      break;
+  if (i < numSavedProxyKeys || ProxyStartsElsewhere (wargv))
+  {
+    XFreeStringList(wargv);
+    if (clientMachine)
+      XFree(clientMachine);
+    return;
+  }
+
+  if (numSavedProxyKeys >= numSavedProxyKeysAllocated)
+  {
+    numSavedProxyKeysAllocated += proxyCacheAllocIncrement;
+    savedProxyKeys = (Window *) XtRealloc ((char *) savedProxyKeys,
+		numSavedProxyKeysAllocated * sizeof (Window));
+  }
+  savedProxyKeys[numSavedProxyKeys++] = clientKey;
 
 #ifdef _SUN_OS /* pull out quotes from OpenWindow tools commands */
   if (wargc == 1) {
@@ -1050,7 +1078,12 @@ PrintStartupInfo(
    */
   argv = (char **) XtMalloc ((wargc + 1) * sizeof (char *));
   if (!argv)
+  {
+      XFreeStringList(wargv);
+      if (clientMachine)
+	  XFree(clientMachine);
       return;
+  }
 
   for (i = 0; i < wargc; i++)
       argv[i] = wargv[i];
@@ -1096,6 +1129,8 @@ PrintStartupInfo(
    * Free up the argv property
    */
   XFreeStringList(wargv);
+  if (clientMachine)
+    XFree(clientMachine);
 }
 
 

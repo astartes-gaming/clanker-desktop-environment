@@ -62,6 +62,103 @@
 #include "SmXSMP.h"
 
 
+/*
+ * Clanker: the ICCCM puts WM_COMMAND, WM_CLIENT_MACHINE and SM_CLIENT_ID
+ * on the client leader (the window named by WM_CLIENT_LEADER), and
+ * toolkits often set WM_COMMAND there only.  Return a window's client
+ * leader, or None.
+ */
+static Window
+GetClientLeader(
+        Window			window)
+{
+  static Atom			leaderAtom = None;
+  Atom				actType;
+  int				actFormat;
+  unsigned long			nitems, bytesAfter;
+  unsigned char			*data = NULL;
+  Window			leader = None;
+
+  if (leaderAtom == None)
+      leaderAtom = XInternAtom(smGD.display, "WM_CLIENT_LEADER", False);
+
+  if (XGetWindowProperty(smGD.display, window, leaderAtom, 0L, 1L, False,
+			 XA_WINDOW, &actType, &actFormat, &nitems,
+			 &bytesAfter, &data) == Success)
+  {
+      if (data && actType == XA_WINDOW && actFormat == 32 && nitems >= 1)
+	  leader = (Window) *(unsigned long *) data;
+      if (data)
+	  SM_FREE((char *) data);
+  }
+  return(leader);
+}
+
+/*
+ * True, with the client's id cached, if window carries SM_CLIENT_ID.
+ */
+static Boolean
+HasSmClientId(
+        Window			window,
+	int			screen)
+{
+  Atom				actType;
+  int				actFormat;
+  unsigned long			bytesAfter;
+  unsigned long 		nitems;
+  unsigned char 		*data = NULL;
+  ClientRecPtr			pClient;
+
+  if (XGetWindowProperty(smGD.display, window, XaSmClientId, 0L,
+			 (long) BUFSIZ, False, XA_STRING, &actType,
+			 &actFormat, &nitems, &bytesAfter, &data) != Success)
+      return(False);
+
+  if (data && actType == XA_STRING)
+  {
+      for (pClient = connectedList; pClient != NULL; 
+	   pClient = pClient->next) {
+	   if (!strcmp ((char *) data, pClient->clientId)) {
+	       pClient->screenNum = screen;
+	       break;
+	   }
+      }
+      SM_FREE ((char *) data);
+      return(True);
+  }
+  if (data)
+      SM_FREE ((char *) data);
+  return(False);
+}
+
+/*
+ * Read a non-empty WM_COMMAND from window.  Returns 0 if there is none.
+ */
+static Status
+GetCommand(
+        Window			window,
+        int			*argc,
+        char			***argv)
+{
+  *argc = 0;
+  *argv = NULL;
+  if (XGetCommand(smGD.display, window, argv, argc) == 0)
+  {
+      *argc = 0;
+      *argv = NULL;
+      return(0);
+  }
+  if (*argc <= 0 || *argv == NULL || (*argv)[0] == NULL)
+  {
+      if (*argv)
+	  XFreeStringList(*argv);
+      *argc = 0;
+      *argv = NULL;
+      return(0);
+  }
+  return(1);
+}
+
 /*************************************<->*************************************
  *
  *  GetStandardProperties -
@@ -78,14 +175,16 @@
  *  -------
  *  argv = data returned from WM_COMMAND property (to restart client)
  *  argc = number of arguments returned from WM_COMMAND property
- *  clientMachine = which machine is client running on
+ *  clientMachine = which machine is client running on (free with XFree)
  *  xsmpClient = True if the client is XSMP and False otherwise
- *  screen = window's screen number
+ *  clientKey = the client leader, or the window itself if it has none:
+ *              windows with the same key belong to one client, which is
+ *              saved once
  *
  *  Comments:
  *  --------
- *  All X (except GetWMHints) were not available until R4 and therefore have
- *  R4 or greater dependencies.
+ *  WM_COMMAND is read from the client leader first, then from the
+ *  window itself (pre-ICCCM clients).
  *
  *  BEWARE OF THESE ROUTINES:  The XGetWindowProperty routine returns 0 if
  *  it succeeds.  These routines (which were derived from XGetWindowProperty
@@ -98,70 +197,63 @@ Status GetStandardProperties(
         int 			*argc,			/* RETURNED */
         char 			***argv,		/* RETURNED */
         char 			**clientMachine,	/* RETURNED */
-	Boolean 		*xsmpClient)		/* RETURNED */
+	Boolean 		*xsmpClient,		/* RETURNED */
+	Window			*clientKey)		/* RETURNED */
 {
-  int 				cc;
-  long				suppliedRet;
   XTextProperty			sessProp;
-  Atom				actType;
-  int				actFormat;
-  unsigned long			bytesAfter;
-  unsigned long 		nitems;
-  unsigned char 		*data = NULL;
+  Window			leader;
+  Window			source;
+
+  *argc = 0;
+  *argv = NULL;
+  *clientMachine = NULL;
+
+  leader = GetClientLeader(window);
+  if (leader == window)
+      leader = None;
+  *clientKey = (leader != None) ? leader : window;
 
   /*
    * If this client is participating in the XSMP, then don't save
    * it as a proxy (pre-XSMP) client.  However, do cache its
    * screen number before returning.
    */
-  if (XGetWindowProperty(smGD.display, window, XaSmClientId, 0L,
-			 (long) BUFSIZ, False, XA_STRING, &actType,
-			 &actFormat, &nitems, &bytesAfter, &data) == Success) 
+  if (HasSmClientId(window, screen) ||
+      (leader != None && HasSmClientId(leader, screen)))
   {
-      if (data && actType == XA_STRING)
-      {
-	  ClientRecPtr		pClient;
-
-	  for (pClient = connectedList; pClient != NULL; 
-	       pClient = pClient->next) {
-	       if (!strcmp ((char *) data, pClient->clientId)) {
-		   pClient->screenNum = screen;
-		   break;
-	       }
-	  }
-          *xsmpClient = True;
-          SM_FREE ((char *) data);
-  	  return (0);
-      }
-      SM_FREE ((char *) data);
+      *xsmpClient = True;
+      return (0);
   }
   *xsmpClient = False;
 
   /*
    * Get WM_COMMAND property
    */
-  if ((cc=XGetCommand(smGD.display,window,argv,argc))==0)
-      return(cc);
+  source = None;
+  if (leader != None && GetCommand(leader, argc, argv))
+      source = leader;
+  else if (GetCommand(window, argc, argv))
+      source = window;
 
   /*
    * If there is no argc or argv - don't bother going on.  We're not
    * going to save anything anyway
    */
-  if(*argc == 0)
+  if (source == None)
       return(0);
-
 
   /*
    * Get WM_CLIENT_MACHINE property
    */
-  if ((cc=XGetWMClientMachine(smGD.display,window,&sessProp))==0)
+  sessProp.value = NULL;
+  if (XGetWMClientMachine(smGD.display, source, &sessProp) == 0 ||
+      sessProp.value == NULL)
   {
-      *clientMachine = NULL;
+      sessProp.value = NULL;
+      if (source != window)
+	  (void) XGetWMClientMachine(smGD.display, window, &sessProp);
   }
-  else
-  {
-      *clientMachine =  (char *) sessProp.value;
-  }
+  *clientMachine = (char *) sessProp.value;
 
   return(1);
 }
