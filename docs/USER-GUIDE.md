@@ -545,9 +545,11 @@ AccessX features) and are applied again at every login.
 - **At login** CDE writes again any of these theme files that are
   missing or older than the installed CDE (after an upgrade), from the
   current palette, so they are right without opening Settings > Color.
-- GTK applications **change color at once**, without restarting them
+- GTK 3 applications **change color at once**, without restarting them
   or logging out, when `xsettingsd` is installed (`apt install
   xsettingsd`). Without it they pick up the new colors when restarted.
+  GTK 4 and GNOME (libadwaita) applications pick up a new palette when
+  restarted: they read CDE's GTK 4 style sheet only when they start.
   A `GTK_THEME` set for all desktops (for example in
   `/etc/environment`) no longer hides the palette: CDE sessions empty
   it while `xsettingsd` runs.
