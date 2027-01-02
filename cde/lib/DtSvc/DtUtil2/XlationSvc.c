@@ -1718,9 +1718,14 @@ int  _DtXlateMergeDbs(
        || (*io_mergeIntoDb)->initGuard != INIT_OCCURRED 
        || (*io_mergeIntoDb)->xrmDb == NULL)
     {
-       /* just move dbToMerge into mergeIntoDb */
+       /* just move dbToMerge into mergeIntoDb.  (DeleteDbMem() here
+          freed the db just handed over: use after free, then a double
+          free in _DtXlateCloseDb().)  An unopened mergeIntoDb object
+          is freed first. */
+       if (*io_mergeIntoDb)
+          DeleteDbMem(io_mergeIntoDb);
        *io_mergeIntoDb = *io_dbToMerge;
-       DeleteDbMem(io_dbToMerge);
+       *io_dbToMerge = NULL;
 
        return 0;				/* RETURN */
     }
