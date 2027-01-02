@@ -1,0 +1,14 @@
+dinit services (Chimera Linux, Artix/dinit) for dtlogin, rpc.cmsd
+(dtcmsd) and rpc.ttdbserver (ttdbserverd).  Each depends on the
+"rpcbind" service; rename it in depends-on if yours is called
+differently (Artix: rpcbind).
+
+"make install" put them in /usr/dt/config/dinit.d (or --with-init-dir);
+it enables nothing.  As root:
+
+  cp /usr/dt/config/dinit.d/dtlogin /etc/dinit.d/
+  dinitctl enable dtlogin          # starts it now and at boot
+
+  Calendar server: dinitctl enable dtcmsd (after copying it the same
+  way); ToolTalk database server: ttdbserverd.  Disable the other
+  login screen: dinitctl disable lightdm (or gdm, sddm...).

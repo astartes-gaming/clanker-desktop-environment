@@ -866,6 +866,88 @@ AM_CONDITIONAL([INSTALL_XDG_AUTOSTART], [test "x$XDG_AUTOSTART_DIR" != xno])
 AM_CONDITIONAL([INSTALL_XSESSION], [test "x$XSESSIONS_DIR" != xno])
 AM_CONDITIONAL([INSTALL_WAYLAND_SESSION], [test "x$WAYLAND_SESSIONS_DIR" != xno])
 
+dnl Service definitions for dtlogin, rpc.cmsd and rpc.ttdbserver
+dnl (contrib/rc), for the init system(s) chosen here.  "make install"
+dnl only copies them, with a README on how to enable them; it never
+dnl enables a service.  auto: the build host's init system.
+AC_ARG_WITH([init],
+  AS_HELP_STRING([--with-init=LIST],
+    [service files to install for dtlogin, rpc.cmsd and rpc.ttdbserver: auto, none, or a comma-separated list of systemd, sysv, openrc, runit, s6, dinit, bsd (this BSD's rc.d: freebsd, netbsd or openbsd), smf (default: auto)]),
+  [CDE_INIT_LIST="$withval"],
+  [CDE_INIT_LIST=auto])
+AC_ARG_WITH([init-dir],
+  AS_HELP_STRING([--with-init-dir=DIR],
+    [where to install them, for one init system (default: DATADIR_TOP/config/INIT, e.g. /usr/dt/config/openrc; packages may give /etc/init.d, /etc/sv ...)]),
+  [CDE_INIT_DIR="$withval"],
+  [CDE_INIT_DIR=])
+AC_MSG_CHECKING([for the init system(s) to install service files for])
+_cde_bsd_rc=
+AS_CASE([$host_os],
+  [freebsd*|dragonfly*], [_cde_bsd_rc=freebsd],
+  [netbsd*], [_cde_bsd_rc=netbsd],
+  [openbsd*], [_cde_bsd_rc=openbsd])
+_cde_have() { command -v "$1" >/dev/null 2>&1; }
+if test "x$CDE_INIT_LIST" = xauto || test "x$CDE_INIT_LIST" = xyes; then
+  dnl what runs now first; then what is installed (package builds
+  dnl run in containers where no init system runs)
+  if test -n "$_cde_bsd_rc"; then CDE_INIT_LIST=$_cde_bsd_rc
+  else
+    AS_CASE([$host_os],
+      [solaris*], [CDE_INIT_LIST=smf],
+      [linux*], [
+        if test -d /run/systemd/system; then CDE_INIT_LIST=systemd
+        elif test -x /sbin/openrc-run || _cde_have openrc-run; then CDE_INIT_LIST=openrc
+        elif test -d /etc/dinit.d && _cde_have dinitctl; then CDE_INIT_LIST=dinit
+        elif _cde_have s6-rc && test -d /etc/s6; then CDE_INIT_LIST=s6
+        elif _cde_have runsvdir; then CDE_INIT_LIST=runit
+        elif _cde_have systemctl || test -d /usr/lib/systemd/system ||
+             test -d /lib/systemd/system; then CDE_INIT_LIST=systemd
+        elif test -d /etc/init.d || test -d /etc/rc.d/init.d; then CDE_INIT_LIST=sysv
+        else CDE_INIT_LIST=none
+        fi],
+      [CDE_INIT_LIST=none])
+  fi
+fi
+CDE_INIT=
+for _cde_i in `echo "$CDE_INIT_LIST" | tr ',' ' '`; do
+  AS_CASE([$_cde_i],
+    [no|none], [],
+    [bsd], [test -n "$_cde_bsd_rc" ||
+              AC_MSG_ERROR([--with-init=bsd: not a BSD host; name freebsd, netbsd or openbsd])
+            CDE_INIT="$CDE_INIT $_cde_bsd_rc"],
+    [systemd|sysv|openrc|runit|s6|dinit|freebsd|netbsd|openbsd|smf],
+      [CDE_INIT="$CDE_INIT $_cde_i"],
+    [AC_MSG_ERROR([--with-init: unknown init system "$_cde_i" (auto, none, systemd, sysv, openrc, runit, s6, dinit, bsd, freebsd, netbsd, openbsd, smf)])])
+done
+CDE_INIT=`echo $CDE_INIT`
+AC_MSG_RESULT([${CDE_INIT:-none}])
+if test -n "$CDE_INIT_DIR"; then
+  AS_CASE([$CDE_INIT],
+    [*" "*], [AC_MSG_ERROR([--with-init-dir needs exactly one init system in --with-init])],
+    [""], [AC_MSG_ERROR([--with-init-dir given, but no init system (--with-init)])])
+  AS_CASE([$CDE_INIT_DIR],
+    [/*], [],
+    [AC_MSG_ERROR([--with-init-dir must be an absolute path])])
+fi
+dnl "init=dir" pairs for "make install"
+CDE_INIT_DIRS=
+for _cde_i in $CDE_INIT; do
+  if test -n "$CDE_INIT_DIR"; then _cde_d=$CDE_INIT_DIR
+  else
+    AS_CASE([$_cde_i],
+      [sysv], [_cde_d=init.d],
+      [dinit], [_cde_d=dinit.d],
+      [freebsd|netbsd|openbsd], [_cde_d=rc.d],
+      [_cde_d=$_cde_i])
+    _cde_d="$_cde_data_top/config/$_cde_d"
+  fi
+  AS_CASE([$_cde_d],
+    [*[[\ \|\&]]*], [AC_MSG_ERROR([init directory "$_cde_d": no spaces, | or & please])])
+  CDE_INIT_DIRS="$CDE_INIT_DIRS $_cde_i=$_cde_d"
+done
+AC_SUBST(CDE_INIT)
+AC_SUBST(CDE_INIT_DIRS)
+
 dnl figure out pam support
 dnl PAM is supported on Linux, FreeBSD and NetBSD.
 
@@ -1408,11 +1490,37 @@ contrib/desktopentry/cde-xwayland.desktop
 contrib/desktopentry/dtthemerestore.desktop
 contrib/rc/systemd/dtlogin.service
 contrib/rc/systemd/dtcmsd.service
-contrib/rc/linux/dtlogin
+contrib/rc/systemd/ttdbserverd.service
+contrib/rc/sysv/dtlogin
+contrib/rc/sysv/dtcmsd
+contrib/rc/sysv/ttdbserverd
+contrib/rc/openrc/dtlogin
+contrib/rc/openrc/dtcmsd
+contrib/rc/openrc/ttdbserverd
+contrib/rc/runit/dtlogin.run
+contrib/rc/runit/dtcmsd.run
+contrib/rc/runit/ttdbserverd.run
+contrib/rc/s6/dtlogin.run
+contrib/rc/s6/dtcmsd.run
+contrib/rc/s6/ttdbserverd.run
+contrib/rc/dinit/dtlogin
+contrib/rc/dinit/dtcmsd
+contrib/rc/dinit/ttdbserverd
 contrib/rc/freebsd/dtlogin
+contrib/rc/freebsd/dtcmsd
+contrib/rc/freebsd/ttdbserverd
 contrib/rc/netbsd/dtlogin
+contrib/rc/netbsd/dtcmsd
+contrib/rc/netbsd/ttdbserverd
 contrib/rc/openbsd/dtlogin
 contrib/rc/openbsd/cmsd
+contrib/rc/openbsd/ttdbserverd
+contrib/rc/smf/dtlogin.xml
+contrib/rc/smf/dtcmsd.xml
+contrib/rc/smf/ttdbserverd.xml
+contrib/rc/smf/svc-dtlogin
+contrib/rc/smf/svc-dtcmsd
+contrib/rc/smf/svc-ttdbserverd
 contrib/xinetd/cmsd
 contrib/xinetd/ttdbserver
 contrib/desktop2dt/desktop2dt

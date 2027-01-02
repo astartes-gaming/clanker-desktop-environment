@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!DOCTYPE service_bundle SYSTEM "/usr/share/lib/xml/dtd/service_bundle.dtd.1">
+<!--
+    ToolTalk database server (rpc.ttdbserver) for Solaris and illumos SMF.  See the README next to
+    it.  Imported disabled: nothing here enables the service.
+-->
+<service_bundle type="manifest" name="cde:ttdbserverd">
+  <service name="network/rpc/cde-ttdbserver" type="service" version="1">
+    <create_default_instance enabled="false"/>
+    <single_instance/>
+
+    <dependency name="filesystem" grouping="require_all"
+        restart_on="none" type="service">
+      <service_fmri value="svc:/system/filesystem/local"/>
+    </dependency>
+    <dependency name="rpcbind" grouping="require_all"
+        restart_on="restart" type="service">
+      <service_fmri value="svc:/network/rpc/bind"/>
+    </dependency>
+
+    <exec_method type="method" name="start"
+        exec="@CDE_INIT_DIR@/svc-ttdbserverd start" timeout_seconds="60"/>
+    <exec_method type="method" name="stop"
+        exec=":kill" timeout_seconds="60"/>
+
+    <stability value="Unstable"/>
+
+    <template>
+      <common_name>
+        <loctext xml:lang="C">ToolTalk database server (rpc.ttdbserver)</loctext>
+      </common_name>
+      <documentation>
+        <manpage title="ttdbserver" section="1M"/>
+      </documentation>
+    </template>
+  </service>
+</service_bundle>

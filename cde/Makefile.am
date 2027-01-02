@@ -28,6 +28,32 @@ xdgautostartdir = $(XDG_AUTOSTART_DIR)
 nodist_xdgautostart_DATA = contrib/desktopentry/dtthemerestore.desktop
 endif
 
+# Service definitions for dtlogin, rpc.cmsd and rpc.ttdbserver, for the
+# init system(s) configure --with-init chose (CDE_INIT_DIRS holds
+# "init=dir" pairs).  Copied only: the README in each folder says how
+# to enable them.
+EXTRA_DIST = contrib/rc/install-init.sh contrib/rc/README \
+	contrib/rc/systemd/README contrib/rc/sysv/README \
+	contrib/rc/openrc/README contrib/rc/runit/README \
+	contrib/rc/s6/README contrib/rc/dinit/README \
+	contrib/rc/freebsd/README contrib/rc/netbsd/README \
+	contrib/rc/openbsd/README contrib/rc/smf/README
+install-data-local:
+	@for p in $(CDE_INIT_DIRS); do \
+	    init=`echo "$$p" | sed 's/=.*//'`; dir=`echo "$$p" | sed 's/^[^=]*=//'`; \
+	    echo "installing $$init service files in $(DESTDIR)$$dir"; \
+	    DESTDIR="$(DESTDIR)" SRCDIR="$(srcdir)/contrib/rc" \
+	        $(SHELL) $(srcdir)/contrib/rc/install-init.sh install \
+	        "$$init" "$(top_builddir)/contrib/rc" "$$dir" || exit 1; \
+	done
+uninstall-local:
+	@for p in $(CDE_INIT_DIRS); do \
+	    init=`echo "$$p" | sed 's/=.*//'`; dir=`echo "$$p" | sed 's/^[^=]*=//'`; \
+	    DESTDIR="$(DESTDIR)" SRCDIR="$(srcdir)/contrib/rc" \
+	        $(SHELL) $(srcdir)/contrib/rc/install-init.sh uninstall \
+	        "$$init" "$(top_builddir)/contrib/rc" "$$dir" || exit 1; \
+	done
+
 # SELinux (Fedora, openSUSE, RHEL...): dtlogin must be labeled like
 # other display managers, or every login returns to the login screen.
 # The script does nothing without SELinux; "make install" runs it when

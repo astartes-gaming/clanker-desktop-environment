@@ -1,8 +1,15 @@
-This is a startup script to run dtlogin upon booting a FreeBSD system.
-Author: Douglas Carmichael <dcarmich@dcarmichael.net>
+rc.d scripts for FreeBSD (and DragonFly) for dtlogin, rpc.cmsd
+(dtcmsd) and rpc.ttdbserver (ttdbserverd).  They start after rpcbind.
+dtlogin script by Douglas Carmichael <dcarmich@dcarmichael.net>.
 
-Instructions:
+"make install" put them in /usr/dt/config/rc.d (or --with-init-dir, for
+example /usr/local/etc/rc.d); it enables nothing.  As root:
 
-Put the dtlogin script in /usr/local/etc/rc.d (owned and executable by root.)
-Add dtlogin_enable="YES" in /etc/rc.conf to enable dtlogin startup.
+  cp /usr/dt/config/rc.d/dtlogin /usr/local/etc/rc.d/
+  sysrc rpcbind_enable=YES
+  sysrc dtlogin_enable=YES
+  service rpcbind start; service dtlogin start
 
+  Calendar server: dtcmsd (dtcmsd_enable=YES); dtcmsd_args="-s -n"
+  shares calendars over the network.
+  ToolTalk database server: ttdbserverd (ttdbserverd_enable=YES).

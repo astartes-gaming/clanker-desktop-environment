@@ -1,0 +1,8 @@
+#!/bin/sh
+# runit run script for the ToolTalk database server (rpc.ttdbserver).
+# Installed as <service dir>/ttdbserverd/run; see the README.  Optional
+# settings in ./conf: OPTS="...".
+[ -r ./conf ] && . ./conf
+sv check rpcbind >/dev/null || exit 1
+# -S: stay in the foreground, so runsv supervises it
+exec @CDE_BINDIR@/rpc.ttdbserver -S ${OPTS} 2>&1

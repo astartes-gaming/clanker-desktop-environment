@@ -1,11 +1,17 @@
-daemon="@CDE_BINDIR@/rpc.cmsd &"
+#!/bin/ksh
+#
+# CDE calendar server (rpc.cmsd) for OpenBSD.  See the README next to
+# it.  Enable with: rcctl enable cmsd (portmap must be enabled too).
+# It answers only this computer; rcctl set cmsd flags -s -n shares
+# calendars over the network.
+
+daemon="@CDE_BINDIR@/rpc.cmsd"
+daemon_flags="-s"
 
 . /etc/rc.d/rc.subr
 
-pexp="rpc.cmsd: ${daemon}${daemon_flags:+ ${daemon_flags}} \[listener\].*"
-
-rc_reload() {
-        ${daemon} ${daemon_flags} -t && pkill -HUP -xf "${pexp}"
-}
+# rpc.cmsd -s stays in the foreground
+rc_bg=YES
+rc_reload=NO
 
 rc_cmd $1

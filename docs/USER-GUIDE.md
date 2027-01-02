@@ -139,6 +139,22 @@ copyright notice below; it disappears when the window manager takes
 over. Displays with 256 colors or fewer, and `DT_HELLO_CLASSIC=1` in
 `~/.dtprofile`, keep the classic blue screen.
 
+### The login screen and services on any init system
+
+`make install` also copies service files for the CDE login screen
+(dtlogin), the Calendar server (rpc.cmsd) and the ToolTalk database
+server (rpc.ttdbserver) for your init system, to
+`/usr/dt/config/<init>`: systemd, SysV init (Debian/Devuan sysvinit,
+Slackware), OpenRC (Gentoo, Alpine), runit (Void), s6-rc and dinit
+(Artix, Chimera), the BSDs' rc.d and Solaris/illumos SMF.  It never
+turns them on: the README in that folder gives the two or three
+commands.  `./configure --with-init=openrc` (or `sysv`, `runit`, `s6`,
+`dinit`, `bsd`, `smf`, `systemd`, several with commas, or `none`)
+picks another set than the build computer's own, and
+`--with-init-dir=/etc/init.d` puts it straight where the system looks.
+The rpc servers and CDE sessions need rpcbind (portmap on OpenBSD)
+running.
+
 ### The original CDE name and logo
 
 To get back the original "Common Desktop Environment" name and CDE

@@ -1,0 +1,7 @@
+# dinit service for the CDE calendar server (rpc.cmsd).  See the README
+# next to it; nothing here enables the service.  It answers only this
+# computer; add -n to the command to share calendars over the network.
+type            = process
+command         = @CDE_BINDIR@/rpc.cmsd -s
+depends-on      = rpcbind
+restart         = true

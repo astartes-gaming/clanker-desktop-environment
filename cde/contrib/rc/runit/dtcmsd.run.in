@@ -1,0 +1,7 @@
+#!/bin/sh
+# runit run script for the CDE calendar server (rpc.cmsd).  Installed as
+# <service dir>/dtcmsd/run; see the README.  It answers only this
+# computer; OPTS="-n" in ./conf shares calendars over the network.
+[ -r ./conf ] && . ./conf
+sv check rpcbind >/dev/null || exit 1
+exec @CDE_BINDIR@/rpc.cmsd -s ${OPTS} 2>&1

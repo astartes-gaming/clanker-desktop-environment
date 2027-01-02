@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# CDE login manager for OpenRC (Gentoo, Alpine, Artix...).  See the
+# README next to it; nothing here enables the service.
+# Extra arguments: dtlogin_args="..." in /etc/conf.d/dtlogin.
+
+name="dtlogin"
+description="CDE login manager"
+command="@CDE_BINDIR@/dtlogin"
+command_args="-nodaemon ${dtlogin_args}"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need localmount rpcbind
+	use elogind dbus
+	after bootmisc modules netmount
+}

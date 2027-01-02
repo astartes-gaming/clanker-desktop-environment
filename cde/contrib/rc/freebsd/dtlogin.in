@@ -9,7 +9,8 @@
 # Define the services that dtlogin requires to start.
 #
 # PROVIDE: dtlogin
-# REQUIRE: DAEMON moused rpcbind hald polkitd
+# REQUIRE: DAEMON moused rpcbind
+# KEYWORD: shutdown
 
 . /etc/rc.subr
 
@@ -29,4 +30,5 @@ dtlogin_prestart()
 }
 
 load_rc_config $name
+: ${dtlogin_enable:="NO"}
 run_rc_command "$1"

@@ -29,9 +29,8 @@ CLEANFILES = parser.c parser.h y.tab.c  y.tab.h
 
 AM_YFLAGS = -d
 
-# systemd unit (no inetd to start rpc.cmsd on demand); see the unit.
-systemddir = $(CDE_DATA_TOP)/config/systemd
-systemd_DATA = $(top_builddir)/contrib/rc/systemd/dtcmsd.service
+# The service files that start rpc.cmsd (no inetd on most systems)
+# are installed by the top-level Makefile: configure --with-init.
 
 parser.c parser.h: parser.y
 	$(YACC) $(AM_YFLAGS) $<

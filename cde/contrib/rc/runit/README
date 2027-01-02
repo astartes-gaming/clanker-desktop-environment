@@ -1,0 +1,22 @@
+runit service directories (Void, Artix/runit) for dtlogin, rpc.cmsd
+(dtcmsd) and rpc.ttdbserver (ttdbserverd).  rpc.cmsd and
+rpc.ttdbserver wait for the rpcbind service; dtlogin waits for it when
+it is enabled.
+
+"make install" put them in /usr/dt/config/runit (or --with-init-dir);
+it enables nothing.  As root:
+
+  Void:
+    cp -R /usr/dt/config/runit/dtlogin /etc/sv/
+    ln -s /etc/sv/rpcbind /var/service/
+    ln -s /etc/sv/dtlogin /var/service/
+    (remove the other login screen: rm /var/service/lightdm ...)
+
+  Artix:
+    cp -R /usr/dt/config/runit/dtlogin /etc/runit/sv/
+    ln -s /etc/runit/sv/rpcbind /run/runit/service/
+    ln -s /etc/runit/sv/dtlogin /run/runit/service/
+
+  Calendar server: the same with dtcmsd; ToolTalk database server:
+  ttdbserverd.  Options: OPTS="..." in the service's ./conf file.
+  sv status dtlogin / sv down dtlogin

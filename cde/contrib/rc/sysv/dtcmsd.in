@@ -1,0 +1,94 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          dtcmsd
+# Required-Start:    $local_fs $remote_fs $syslog $portmap
+# Required-Stop:     $local_fs $remote_fs $portmap
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: CDE calendar server (rpc.cmsd)
+# Description:       Calendar server of the Common Desktop Environment.
+#                    Answers only this computer (add -n to share).
+### END INIT INFO
+#
+# SysV init script (Debian/Devuan, Slackware, older Red Hat...).  See
+# README next to it; nothing here enables the service.
+#
+# Settings can go in /etc/default/dtcmsd (Debian) or
+# /etc/sysconfig/dtcmsd: DTCMSD_ARGS="..."
+# (added to -s; -n shares calendars over the network).
+
+NAME=dtcmsd
+DAEMON=@CDE_BINDIR@/rpc.cmsd
+DAEMON_ARGS=-s
+PIDFILE=/var/run/$NAME.pid
+PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+for _f in /etc/default/$NAME /etc/sysconfig/$NAME; do
+	[ -r "$_f" ] && . "$_f"
+done
+DAEMON_ARGS="$DAEMON_ARGS $DTCMSD_ARGS"
+
+[ -x "$DAEMON" ] || exit 0
+
+have() { type "$1" >/dev/null 2>&1; }
+
+# 0 if the process in $PIDFILE runs
+running() {
+	[ -s "$PIDFILE" ] || return 1
+	read _pid < "$PIDFILE" 2>/dev/null || return 1
+	[ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null
+}
+
+do_start() {
+	running && return 0
+	if have start-stop-daemon; then
+		start-stop-daemon --start --quiet --background \
+			--make-pidfile --pidfile "$PIDFILE" \
+			--exec "$DAEMON" -- $DAEMON_ARGS
+	else
+		"$DAEMON" $DAEMON_ARGS </dev/null >/dev/null 2>&1 &
+		echo $! > "$PIDFILE"
+	fi
+}
+
+do_stop() {
+	if have start-stop-daemon; then
+		start-stop-daemon --stop --quiet --oknodo --retry=TERM/10/KILL/5 \
+			--pidfile "$PIDFILE" --exec "$DAEMON"
+	elif running; then
+		kill "$_pid" 2>/dev/null
+		_n=0
+		while kill -0 "$_pid" 2>/dev/null && [ $_n -lt 10 ]; do
+			sleep 1; _n=`expr $_n + 1`
+		done
+		kill -0 "$_pid" 2>/dev/null && kill -9 "$_pid" 2>/dev/null
+	fi
+	rm -f "$PIDFILE"
+	return 0
+}
+
+case "$1" in
+start)
+	echo "Starting CDE calendar server: $NAME"
+	do_start ;;
+stop)
+	echo "Stopping CDE calendar server: $NAME"
+	do_stop ;;
+restart|force-reload)
+	do_stop
+	do_start ;;
+status)
+	if running; then
+		echo "$NAME is running (pid $_pid)"
+		exit 0
+	elif [ -f "$PIDFILE" ]; then
+		echo "$NAME is not running, but $PIDFILE exists"
+		exit 1
+	else
+		echo "$NAME is not running"
+		exit 3
+	fi ;;
+*)
+	echo "Usage: $0 {start|stop|restart|force-reload|status}" >&2
+	exit 3 ;;
+esac

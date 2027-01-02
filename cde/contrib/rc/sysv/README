@@ -1,0 +1,31 @@
+SysV init scripts (LSB headers) for dtlogin, rpc.cmsd (dtcmsd) and
+rpc.ttdbserver (ttdbserverd): Debian/Devuan with sysvinit, Slackware,
+older Red Hat/SUSE.  They use start-stop-daemon when it is there and
+a pid file in /var/run otherwise.  Options: /etc/default/NAME or
+/etc/sysconfig/NAME (see the top of each script).
+
+"make install" put them in /usr/dt/config/init.d (or --with-init-dir);
+it enables nothing.  As root:
+
+  Debian, Devuan (insserv/update-rc.d):
+    cp /usr/dt/config/init.d/dtlogin /etc/init.d/
+    update-rc.d rpcbind enable      # if rpcbind is installed
+    update-rc.d dtlogin defaults
+    service dtlogin start
+  (same for dtcmsd and ttdbserverd; disable the other display manager,
+   e.g. update-rc.d lightdm disable)
+
+  Red Hat-style (chkconfig):
+    cp /usr/dt/config/init.d/dtlogin /etc/rc.d/init.d/
+    chkconfig --add dtlogin && chkconfig dtlogin on
+
+  Slackware:
+    cp /usr/dt/config/init.d/dtlogin /etc/rc.d/rc.dtlogin
+    chmod +x /etc/rc.d/rc.dtlogin /etc/rc.d/rc.rpc
+    For the login screen, set runlevel 4 as the default in /etc/inittab
+    and start it from /etc/rc.d/rc.4.local:
+        [ -x /etc/rc.d/rc.dtlogin ] && /etc/rc.d/rc.dtlogin start
+    Calendar server: add to /etc/rc.d/rc.local:
+        [ -x /etc/rc.d/rc.dtcmsd ] && /etc/rc.d/rc.dtcmsd start
+
+Commands: /etc/init.d/dtlogin start|stop|restart|status

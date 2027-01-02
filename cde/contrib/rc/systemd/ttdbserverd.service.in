@@ -1,0 +1,21 @@
+# ToolTalk database server.  On older systems inetd started
+# rpc.ttdbserver on demand (see contrib/xinetd/ttdbserver); without
+# inetd, enable it with:
+#     systemctl enable --now @CDE_INIT_DIR@/ttdbserverd.service
+# Most desktops work without it: it keeps ToolTalk's per-file data.
+[Unit]
+Description=ToolTalk database server (rpc.ttdbserver)
+Documentation=man:ttdbserver(1m)
+Requires=rpcbind.service
+After=rpcbind.service network.target
+
+[Service]
+# -S: stay in the foreground, so systemd tracks the process
+ExecStart=@CDE_BINDIR@/rpc.ttdbserver -S
+Restart=on-failure
+# Local traffic only, like contrib/xinetd/ttdbserver.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

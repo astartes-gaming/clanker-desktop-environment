@@ -1,0 +1,13 @@
+rc.d scripts for NetBSD for dtlogin, rpc.cmsd (dtcmsd) and
+rpc.ttdbserver (ttdbserverd).  They start after rpcbind.
+
+"make install" put them in /usr/dt/config/rc.d (or --with-init-dir);
+it enables nothing.  As root:
+
+  cp /usr/dt/config/rc.d/dtlogin /etc/rc.d/
+  echo rpcbind=YES >> /etc/rc.conf
+  echo dtlogin=YES >> /etc/rc.conf
+  service rpcbind start; service dtlogin start
+
+  Calendar server: dtcmsd (dtcmsd=YES; dtcmsd_flags="-n" shares
+  calendars over the network).  ToolTalk database server: ttdbserverd.

@@ -1,0 +1,6 @@
+#!/bin/sh
+# s6-rc longrun for the ToolTalk database server (rpc.ttdbserver).
+# Installed as <source dir>/ttdbserverd/run with "type" and
+# "dependencies.d"; see README.  -S keeps it in the foreground.
+exec 2>&1
+exec @CDE_BINDIR@/rpc.ttdbserver -S
