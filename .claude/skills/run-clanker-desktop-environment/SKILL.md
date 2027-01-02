@@ -81,7 +81,55 @@ That prints `0` when everything resolves.
 `sudo make install` in `cde/` installs to `/usr/dt`, and dtlogin or
 `/usr/dt/bin/Xsession` starts a full session. That needs root and a real
 display; the driver needs neither. Full sessions (dtsession, screen lock,
-logout) are tested in a VM, not with this driver.
+logout) are tested in a VM (below), not with this driver.
+
+## Run in a throwaway VM (no root on the host)
+
+`vm.sh` makes Debian 13 QEMU VMs as the normal user: it downloads the
+official `debian-13-genericcloud-amd64.qcow2` once (checked against
+Debian's `SHA512SUMS`) into `~/.cache/clde-vm/base/`, gives each VM a small
+qcow2 overlay, and a cloud-init seed with its own SSH key
+(`~/.cache/clde-vm/ssh/`), a user `clde` with passwordless sudo inside the
+VM, a 1 GiB swap file, and the X tools the driver needs. Use it for
+`/usr/dt`, dtlogin, setuid programs, another Motif, or anything else that
+needs root. Defaults are 512 MiB RAM and 2 vCPUs.
+
+Don't compile in the VM. Build on the host, install into a DESTDIR, and
+let `vm.sh install` copy that tree in:
+
+```bash
+V=.claude/skills/run-clanker-desktop-environment/vm.sh
+make -C cde -j2 && make -C cde install DESTDIR=$HOME/.cache/clde-dest
+sh $V create t1                          # seconds (first time: ~340 MB download)
+sh $V start t1                           # first boot installs packages: ~2 min with KVM
+sh $V install t1 $HOME/.cache/clde-dest  # or a tarball of that directory
+sh $V ssh t1 'CLDE_BIN=/usr/dt/bin CLDE_DISPLAY=:1 sh driver.sh smoke'
+sh $V get t1 /tmp/clde-run-1000/smoke.png ./smoke.png
+sh $V stop t1; sh $V destroy t1
+```
+
+`install` unpacks the tree over the guest's `/` as root (files owned by
+root, modes masked by umask 022), installs the Debian packages its ELF
+files link against (found with the host's `readelf` and `dpkg -S`, so
+this needs a Debian 13 host), adds `/usr/dt/lib` to the guest's
+`ld.so.conf.d`, reports anything `ldd` still can't resolve, and copies
+`driver.sh` to `~/driver.sh` in the guest. A non-root DESTDIR install
+can't set setuid bits; where a test needs them:
+`sh $V ssh t1 sudo chmod 4755 /usr/dt/bin/dtsession`.
+
+More swap for a running VM: `sh $V swap t1 2048` (MiB). At create time:
+`CLDE_VM_SWAP=0` for none, `CLDE_VM_PACKAGES=build` to also get the
+compilers and `-dev` packages for a test that must build in the guest
+(give it more RAM then: `CLDE_VM_MEM`).
+
+`start` refuses to boot a second VM while any `qemu-system` process of
+yours runs (`CLDE_VM_ALLOW_MANY=1`), or when the host has less free memory
+than the VM plus 1 GiB (`CLDE_VM_FORCE=1`). KVM is used when `/dev/kvm` is
+writable (it often is only while the user has a local seat), otherwise
+TCG, which works but is much slower. Only the guest's SSH port is
+forwarded, to 127.0.0.1. `CLDE_VM_CPU=Conroe` and similar emulate an old
+CPU. `stop` signals only the PID in the VM's own pidfile; `vm.sh` never
+touches libvirt or VMs it did not create.
 
 ## Test
 
