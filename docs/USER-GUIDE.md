@@ -743,6 +743,11 @@ On systems without CUPS 2.2 only printers you set up are listed.
   again when a touchpad is plugged in.
 - **Keys**: brightness, volume, mute and microphone keys work.
 - **Lid and sleep**: the screen locks before the computer suspends.
+- **Suspend, Restart, Shut Down** (Workspace menu) use systemd-logind
+  or elogind, else ConsoleKit2, else the system's own `shutdown`,
+  `reboot`, `zzz` (BSDs, Void), `acpiconf` (FreeBSD) or
+  `/sys/power/state`; those last ones usually need root or a group
+  membership, and a dialog says so when nothing was allowed.
 - **Monitors**: plugged-in and removed monitors and resolution changes
   are handled; windows stay on screen.
 

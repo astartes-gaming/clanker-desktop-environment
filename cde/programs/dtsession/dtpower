@@ -6,10 +6,14 @@
 ##  Usage: dtpower lock | suspend | hibernate | reboot | poweroff
 ##
 ##  Restart and shut down ask for confirmation first (a Motif dialog
-##  through dtksh).  Uses systemd-logind or elogind when available,
-##  which lets the user of the active local session do this without a
-##  password; otherwise the BSD tools.  If the system refuses, a dialog
-##  says so.
+##  through dtksh).  Tried in order, until one works:
+##    1. systemd-logind or elogind (systemctl, loginctl), which let the
+##       user of the active local session do this without a password;
+##    2. ConsoleKit2 (or the old ConsoleKit) over the system D-Bus;
+##    3. the system's own tools: shutdown, reboot, poweroff; zzz/ZZZ
+##       (BSDs, Void), acpiconf (FreeBSD), /sys/power/state when it is
+##       writable (Linux).  These usually need root or a group.
+##  If none works, a dialog says so.
 ##
 ##  Bourne shell only (no $(...)).
 ##  Part of the Clanker Desktop Environment (LGPL-2.0-or-later).
@@ -56,11 +60,72 @@ failed() {
     exit 1
 }
 
+# system tools may live in sbin, outside a user's PATH
+# (DTPOWER_SBIN= : none, for tests)
+_sbin=${DTPOWER_SBIN-/sbin:/usr/sbin:/usr/local/sbin}
+[ -n "$_sbin" ] && PATH="$PATH:$_sbin"
+
+# ok COMMAND ARGS... -> 0 if COMMAND exists and succeeded
+ok() { have "$1" && "$@" </dev/null >/dev/null 2>&1; }
+
 # logind ACTION, through systemctl or loginctl (elogind provides both)
 logind() {
-    if have systemctl && systemctl "$1" >/dev/null 2>&1; then return 0; fi
-    if have loginctl && loginctl "$1" >/dev/null 2>&1; then return 0; fi
+    ok systemctl "$1" && return 0
+    ok loginctl "$1" && return 0
     return 1
+}
+
+# ConsoleKit2 METHOD (PowerOff, Reboot, Suspend, Hibernate) [OLD]:
+# asks first whether it may (CanMETHOD), since some versions answer a
+# refused call with success.  OLD is the method of the first ConsoleKit
+# (Stop, Restart), which has no Can... and takes no argument.
+consolekit() {
+    have dbus-send || return 1
+    _ck="dbus-send --system --print-reply --dest=org.freedesktop.ConsoleKit
+        /org/freedesktop/ConsoleKit/Manager"
+    _can=`$_ck org.freedesktop.ConsoleKit.Manager.Can$1 2>/dev/null`
+    case $_can in
+    *'"yes"'*|*'"challenge"'*)
+        $_ck org.freedesktop.ConsoleKit.Manager.$1 boolean:true \
+            >/dev/null 2>&1 && return 0 ;;
+    *'"no"'*|*'"na"'*)
+        return 1 ;;
+    esac
+    if [ -n "$2" ]; then
+        _can=`$_ck org.freedesktop.ConsoleKit.Manager.Can$2 2>/dev/null`
+        case $_can in
+        *'boolean true'*)
+            $_ck org.freedesktop.ConsoleKit.Manager.$2 >/dev/null 2>&1 &&
+                return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+# sleep_state STATE: write STATE (mem, disk) to /sys/power/state, only
+# when this user may (no root: an administrator has to allow it)
+sleep_state() {
+    _f=${DTPOWER_SYS_POWER_STATE:-/sys/power/state}
+    [ -w "$_f" ] || return 1
+    grep "$1" "$_f" >/dev/null 2>&1 || return 1
+    { echo "$1" > "$_f"; } 2>/dev/null
+}
+
+# power_off / restart with the system's own commands
+power_off() {
+    case `uname -s` in
+    *BSD|DragonFly) ok shutdown -p now && return 0 ;;
+    SunOS) ok shutdown -y -g 0 -i 5 && return 0 ;;
+    *) ok shutdown -h now && return 0 ;;
+    esac
+    ok poweroff
+}
+restart() {
+    case `uname -s` in
+    SunOS) ok shutdown -y -g 0 -i 6 && return 0 ;;
+    *) ok shutdown -r now && return 0 ;;
+    esac
+    ok reboot
 }
 
 case $1 in
@@ -69,12 +134,17 @@ lock)
 
 suspend)
     logind suspend && exit 0
-    if have zzz && zzz >/dev/null 2>&1; then exit 0; fi       # BSDs
+    consolekit Suspend && exit 0
+    ok zzz && exit 0                                  # BSDs, Void
+    ok acpiconf -s 3 && exit 0                        # FreeBSD
+    sleep_state mem && exit 0                         # Linux
     failed "This system could not be suspended." ;;
 
 hibernate)
     logind hibernate && exit 0
-    if have ZZZ && ZZZ >/dev/null 2>&1; then exit 0; fi       # OpenBSD
+    consolekit Hibernate && exit 0
+    ok ZZZ && exit 0                                  # OpenBSD, Void
+    sleep_state disk && exit 0                        # Linux
     failed "This system could not hibernate." ;;
 
 reboot)
@@ -82,6 +152,8 @@ reboot)
         "Restart the computer?  Unsaved work in open applications will be lost." \
         "Restart" || exit 0
     logind reboot && exit 0
+    consolekit Reboot Restart && exit 0
+    restart && exit 0
     failed "The computer could not be restarted.  Ask your administrator, or use: shutdown -r now" ;;
 
 poweroff)
@@ -89,6 +161,8 @@ poweroff)
         "Shut down the computer?  Unsaved work in open applications will be lost." \
         "Shut Down" || exit 0
     logind poweroff && exit 0
+    consolekit PowerOff Stop && exit 0
+    power_off && exit 0
     failed "The computer could not be shut down.  Ask your administrator, or use: shutdown -p now" ;;
 
 *)
