@@ -47,6 +47,64 @@
 
 const int BUFFER_SIZE = 512;
 
+// Print Manager runs lpstat, lpq and friends from its event loop and
+// waits for them.  lpstat waits a minute for a CUPS server that does
+// not answer (CUPS_SERVER on an unreachable host), twice when listing
+// queues; a wedged print command froze the window for good.  A command
+// that is still running after this many seconds is killed (with its
+// children: it runs in a process group of its own) and fails.
+static const int INVOKE_TIMEOUT = 15;
+
+// Seconds left until deadline (0 when passed).
+static long SecondsLeft(const struct timeval *deadline, struct timeval *left)
+{
+   struct timeval now;
+
+   gettimeofday(&now, NULL);
+   left->tv_sec = deadline->tv_sec - now.tv_sec;
+   left->tv_usec = deadline->tv_usec - now.tv_usec;
+   if (left->tv_usec < 0)
+    {
+      left->tv_usec += 1000000;
+      left->tv_sec--;
+    }
+   if (left->tv_sec < 0)
+    {
+      left->tv_sec = 0;
+      left->tv_usec = 0;
+    }
+   return left->tv_sec + (left->tv_usec ? 1 : 0);
+}
+
+// Wait for the command; kill it when the deadline passes.  Returns the
+// exit status as Invoke reports it, -1 when killed or lost.
+static int ReapCommand(pid_t c_pid, const struct timeval *deadline)
+{
+   struct timeval left;
+   int status = 0;
+   pid_t w;
+
+   for (;;)
+    {
+      w = waitpid(c_pid, &status, WNOHANG);
+      if (w == c_pid)
+         return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+      if (w == -1 && errno != EINTR)
+         return -1;		// reaped elsewhere
+      if (SecondsLeft(deadline, &left) == 0)
+         break;
+      left.tv_sec = 0;
+      left.tv_usec = 50000;
+      select(0, NULL, NULL, NULL, &left);
+    }
+   kill(-c_pid, SIGKILL);
+   kill(c_pid, SIGKILL);
+   do
+      w = waitpid(c_pid, &status, 0);
+   while (w == -1 && errno == EINTR);
+   return -1;
+}
+
 Invoke::Invoke(const char *command,   // Command to Run
                char **out_ptr,        // ptr to output buffer ptr 
                char **err_ptr,        // ptr to error buffer ptr
@@ -54,9 +112,8 @@ Invoke::Invoke(const char *command,   // Command to Run
 {
    int m_stdout[2], m_stderr[2];       // progname file descriptors
    pid_t c_pid;                        // child's pid 
-   pid_t w;                            // temp vars 
    int out_num,err_num;                // # of chars read 
-   char *out_tmp, *err_tmp = NULL;     // temp buffer ptrs
+   char *out_tmp = NULL, *err_tmp = NULL; // temp buffer ptrs
    char *out_end = NULL, *err_end = NULL; // ptr to end of buffer
    int outb_size,errb_size;            // buffer size 
    int out_count, err_count;           // # of buffers allocated 
@@ -69,8 +126,11 @@ Invoke::Invoke(const char *command,   // Command to Run
    struct sigaction action;            // parameters of sigaction 
    struct sigaction oldsigint_act;
    struct sigaction oldsigquit_act;
+   struct timeval deadline, left;
 
    status = 0;
+   gettimeofday(&deadline, NULL);
+   deadline.tv_sec += INVOKE_TIMEOUT;
 
    trap_out = (out_ptr != NULL);
    trap_err = (err_ptr != NULL);
@@ -121,6 +181,9 @@ Invoke::Invoke(const char *command,   // Command to Run
 
    if ((c_pid = fork()) == 0)
     { // ------------------------ child process --------------------------
+
+      // a group of its own, so a timeout can kill what it started
+      setpgid(0, 0);
 
       if (_uid != (uid_t)-1)
 	 setuid(_uid);
@@ -180,9 +243,7 @@ Invoke::Invoke(const char *command,   // Command to Run
    if (!trap_out && !trap_err)
     { // no piped output 
       // wait for the child to die
-      while ((w = wait(&status)) != c_pid && w != -1)
-	 ;
-      status = (status >> 8) & 0xFF;
+      status = ReapCommand(c_pid, &deadline);
       return;
     }
 
@@ -238,7 +299,24 @@ Invoke::Invoke(const char *command,   // Command to Run
          FD_SET(m_stderr[0], &rdmask);
 
       // check the status
-      if (select(Nfdsmsgs,&rdmask,&wrmask,&exmask,(struct timeval *)NULL) == -1)
+      if (SecondsLeft(&deadline, &left) == 0)
+       {
+         // still running (or something it started holds the pipe)
+         if (trap_out)
+          {
+            close(m_stdout[0]);
+            *out_tmp = '\0';
+          }
+         if (trap_err)
+          {
+            close(m_stderr[0]);
+            *err_tmp = '\0';
+          }
+         (void) ReapCommand(c_pid, &deadline);
+         status = -1;
+         return;
+       }
+      if (select(Nfdsmsgs,&rdmask,&wrmask,&exmask,&left) == -1)
        {
          if (errno == EINTR)
             continue;
@@ -350,6 +428,5 @@ Invoke::Invoke(const char *command,   // Command to Run
        } // if trap_err
     } // while trap_out or trap_err
 
-   while ((w = wait(&status)) != c_pid && w != -1);
-   status = (status >> 8) & 0xFF;
+   status = ReapCommand(c_pid, &deadline);
 }
