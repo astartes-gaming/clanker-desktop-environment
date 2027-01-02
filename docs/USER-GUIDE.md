@@ -485,7 +485,13 @@ AccessX features) and are applied again at every login.
 ## Colors and themes
 
 - Settings > Color sets the palette. CDE's applications, the Front
-  Panel and the window frames use it.
+  Panel and the window frames use it. Besides CDE's own palettes there
+  are classic looks from other desktops of the 1990s and 2000s:
+  *Vapor* (olive with an amber title bar), *ClassicGray*, *Platinum*,
+  *Indigo*, *Workplace*, *Nextish*, *Workbench*, *MillenniumBlue*,
+  *MillenniumOlive*, *MillenniumSilver*, *Pinstripe* and *TabYellow*.
+  Their text meets the WCAG AA contrast ratio (4.5:1); check your own
+  palettes with `tools/palette-contrast.py FILE.dp` from the source tree.
 - **Apply colors to GTK and Qt applications** (same window) makes
   LibreOffice, GTK and Qt applications use the palette too. It is on
   from a new user's first login; untick it to keep their own look
