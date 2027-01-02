@@ -746,6 +746,13 @@ AC_CHECK_LIB(tirpc, svc_register,
        TIRPCLIB=-ltirpc])
 AC_SUBST(TIRPCLIB)
 
+dnl clnt_create_timed (Solaris, BSD, libtirpc): libcsa and rpc.cmsd use
+dnl it so that an unreachable host costs seconds, not a minute.
+save_LIBS="$LIBS"
+LIBS="$TIRPCLIB $LIBS"
+AC_CHECK_FUNCS([clnt_create_timed])
+LIBS="$save_LIBS"
+
 dnl libtirpc before 1.3.2 sizes per-descriptor tables from the hard
 dnl RLIMIT_NOFILE (__rpc_dtbsize); with systemd's 1048576 every RPC
 dnl client fails ("clnt_dg_create: out of memory") on 32-bit systems.

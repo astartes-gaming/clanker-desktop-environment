@@ -42,6 +42,7 @@
 #include "appt4.h"
 #include "utility.h"
 #include "lutil.h"
+#include "rpctimed.h"
 
 extern int debug;
 extern char *pgname;
@@ -166,9 +167,13 @@ _DtCmsCheckRegistrationList(_DtCmsRegistrationInfo *rlist)
 	struct timeval timeout_tv;
 	CLIENT *cl;
 	boolean_t advance = B_TRUE;
+	struct timeval create_tv;
 
 	timeout_tv.tv_sec = 10;
 	timeout_tv.tv_usec = 0;
+	/* a client that went away must not stop the server for long */
+	create_tv.tv_sec = 5;
+	create_tv.tv_usec = 0;
 
 	/* loop through the registration list */
 
@@ -185,8 +190,8 @@ _DtCmsCheckRegistrationList(_DtCmsRegistrationInfo *rlist)
 		}
 
 		sourcehost = _DtCmsTarget2Location(rlist->client);
-		cl = clnt_create(sourcehost, rlist->prognum, rlist->versnum,
-			"udp");
+		cl = _DtCm_clnt_create_timed(sourcehost, rlist->prognum,
+			rlist->versnum, "udp", &create_tv);
 
 		if (cl != NULL) {
 			clnt_control(cl, CLSET_TIMEOUT, (char *)&timeout_tv);
@@ -572,7 +577,11 @@ _DtCmsDoCallback(
 	struct timeval timeout_tv;
 	CLIENT *cl;
 	boolean_t advance = B_TRUE;
-        
+	struct timeval create_tv;
+
+	create_tv.tv_sec = 5;
+	create_tv.tv_usec = 0;
+
 	/*
 	 * loop through the registration list looking for parties
 	 * interested in this transaction.
@@ -608,7 +617,8 @@ _DtCmsDoCallback(
 			  pgname, ptr->client, ptr->prognum, ptr->versnum,
 			  ptr->procnum);
 		}
-		cl = clnt_create(sourcehost, ptr->prognum, ptr->versnum, "udp");
+		cl = _DtCm_clnt_create_timed(sourcehost, ptr->prognum,
+			ptr->versnum, "udp", &create_tv);
 
 		/* deregister client if fails to create handle */
 		if (cl == NULL) {

@@ -51,6 +51,7 @@
 #endif
 
 #include "lutil.h"
+#include "rpctimed.h"
 
 #if !defined(__linux__)
 extern char * strdup(const char *);
@@ -101,7 +102,10 @@ _DtCmGetLocalDomain(char *hostname)
 	static char	*domain = NULL;
 	char		buf[BUFSIZ], *ptr;
 	CLIENT		*cl;
+	struct timeval	create_tv;
 
+	create_tv.tv_sec = _DtCM_CREATE_TIMEOUT;
+	create_tv.tv_usec = 0;
 	if (domain == NULL) {
 		domain = (char *)malloc(BUFSIZ);
 #if defined(sun)
@@ -121,7 +125,8 @@ _DtCmGetLocalDomain(char *hostname)
 		if (hostname == NULL) hostname = _DtCmGetLocalHost();
 		while (1) {
 			snprintf(buf, sizeof buf, "%s.%s", hostname, ptr);
-			if ((cl = clnt_create(buf, 100068, 5, "udp")) == NULL) {
+			if ((cl = _DtCm_clnt_create_timed(buf, 100068, 5, "udp",
+							  &create_tv)) == NULL) {
 				ptr = strchr(ptr, '.');
 				if (ptr)
 					ptr++;
