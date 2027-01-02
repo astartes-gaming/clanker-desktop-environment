@@ -601,7 +601,8 @@ DateTimeout(
     XtWidgetToApplicationContext ((Widget) g);
   char			sTime[128];
   struct tm		*timeptr;
-  time_t	 	tse;
+  struct tm		next;
+  time_t	 	tse, tmidnight;
   String	 	s1, s2, s3;
   unsigned long		tilMidnight;
   XtExposeProc		expose;
@@ -610,7 +611,16 @@ DateTimeout(
    */
   tse = time (NULL);
   timeptr = _XLocaltime(&tse, localtime_buf);
-  strftime ((char*) sTime, 128, G_Format (g), timeptr);
+  if (timeptr == NULL)		/* a clock past the years an int holds */
+    {
+      G_DateTimer (g) = (G_Format (g) != NULL) ?
+	XtAppAddTimeOut (app_context, 3600000, DateTimeout, (XtPointer) g) : 0;
+      return;
+    }
+  /* A date that does not fit leaves sTime undefined: show nothing. */
+  if (G_Format (g) == NULL ||
+      strftime ((char*) sTime, sizeof(sTime), G_Format (g), timeptr) == 0)
+    sTime[0] = '\0';
   if (g->control.format_jp != NULL && strlen(g->control.format_jp) != 0)
     ReplaceJPDate(sTime, g->control.format_jp, timeptr->tm_wday);
 
@@ -692,6 +702,18 @@ DateTimeout(
   tilMidnight = 1000 * (86400 - ((3600 * timeptr->tm_hour) +
 				 (60 * timeptr->tm_min) +
 				 (timeptr->tm_sec)));
+
+  /* A day with a daylight saving change is 23 or 25 hours long: ask
+   * mktime when the next local midnight really is.  (ReplaceJPDate and
+   * the string code above leave timeptr alone, but copy it anyway.) */
+  next = *timeptr;
+  next.tm_mday++;
+  next.tm_hour = next.tm_min = next.tm_sec = 0;
+  next.tm_isdst = -1;
+  tmidnight = mktime (&next);
+  if (tmidnight != (time_t) -1 && tmidnight > tse &&
+      tmidnight - tse <= 2 * 86400)
+    tilMidnight = 1000UL * (unsigned long) (tmidnight - tse);
   
   if (G_Format (g) != NULL)
     {

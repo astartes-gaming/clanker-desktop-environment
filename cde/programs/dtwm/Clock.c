@@ -323,6 +323,7 @@ ClockTick(
 {
 	DtClockGadget		w = 	(DtClockGadget)client_data;	
 	struct tm 	tm; 
+	struct tm *	tmp;
 	time_t		time_value;
 	char *		time_ptr;
 	Display *	dpy = XtDisplay (w);
@@ -335,7 +336,10 @@ ClockTick(
 				G_ClockInterval (w)*1000, ClockTick,
 				(XtPointer)w );
 	(void) time (&time_value);
-	tm = *localtime (&time_value);
+	/* NULL for a clock past the years an int can hold */
+	if ((tmp = localtime (&time_value)) == NULL)
+		return;
+	tm = *tmp;
 
 	if (! XtIsManaged ((Widget)w))
 	{
