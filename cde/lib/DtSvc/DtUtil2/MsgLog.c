@@ -452,10 +452,13 @@ void DtMsgLogMessage (
 	 */
 	tmp_format = strdup ((char *) format);
 
-	(void) strftime (buf, 
+	/* localtime fails for a clock past the years an int can hold */
+	if (current_time == NULL ||
+	    strftime (buf, 
 			 MAX_DATE_TIME_STRING, 
 			 Dt11GETMESSAGE (48, 1, "%a %b %d %H:%M:%S %Y\n"),
-			 current_time);
+			 current_time) == 0)
+		(void) strcpy (buf, "?\n");
 
 	num_bytes = fprintf (fp, "*** %s(%d): %s: PID %d: %s", 
 			msg_string, msg_type, 
@@ -467,6 +470,8 @@ void DtMsgLogMessage (
 			getpid(), buf);
 #else
 	result = _XCtime(&now, ctime_buf);
+	if (result == NULL)
+		result = "?\n";
 	num_bytes = fprintf (fp, "*** %s(%d): %s: PID %ld: %s", 
 			msg_string, msg_type, 
 #ifndef MSGLOG_CLIENT_ONLY
@@ -478,7 +483,7 @@ void DtMsgLogMessage (
 #endif
 
 #ifdef NLS16
-	num_bytes += vfprintf (fp, tmp_format, args);
+	num_bytes += vfprintf (fp, tmp_format ? tmp_format : format, args);
 	free (tmp_format);
 #else
 	num_bytes += vfprintf (fp, format, args);
