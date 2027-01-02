@@ -164,7 +164,7 @@ char *builtinSystemMenu = BUILTINSYSTEMMENU;
 	Maximize	_x	f.maximize\n\
 	Lower		_L	f.lower\n\
 	no-label		f.separator\n\
-      \"Rename...\"		_a	f.rename\n\
+      \"Rename...\"		_e	f.rename\n\
       \"Occupy Workspace...\"	_O	f.workspace_presence\n\
       \"Occupy All Workspaces\"	_A	f.occupy_all\n\
       \"Unoccupy Workspace\"	_U	f.remove\n\
@@ -308,7 +308,7 @@ void InitBuiltinSystemMenu(void)
     {
 	if(gotItAll)
 	{
-	    tmpString = ((char *)GETMESSAGE(62, 70, "Rename\\.\\.\\. _a  f.rename"));
+	    tmpString = ((char *)GETMESSAGE(62, 70, "Rename\\.\\.\\. _e  f.rename"));
 	    if ((RenString =
 		 (char *)XtMalloc ((unsigned int)
 				 (strlen(tmpString) + 1))) == NULL)

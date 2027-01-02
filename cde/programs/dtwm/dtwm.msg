@@ -633,7 +633,7 @@ $ YOU DON'T NEED TO LOCALIZE MESSAGES 66 TO 68.
 68 Button bindings %s not found, using builtin button bindings\n
 
 $    This item renames the title of a window
-70 Rename\\.\\.\\. _a  f.rename
+70 Rename\\.\\.\\. _e  f.rename
 $ Clanker: window menu items for tab groups (WmTabs.c)
 80 Group\\ Into\\ Tabs _T  f.tab_group
 81 Ungroup\\ Tabs _g  f.tab_ungroup

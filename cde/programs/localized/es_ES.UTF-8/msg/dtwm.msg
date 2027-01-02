@@ -717,7 +717,7 @@ $    This item puts a window into all workspaces.  The character sequence
 $    "\\" provides a space between "Occupy" and "all"  Use this sequence  
 $    to provide spaces in item titles.  
 
-56 "Ocupar\\ Todos\\ los\\ Espacios\\ de\\ Trabajo _T  f.occupy_all"
+56 "Ocupar\\ Todos\\ los\\ Espacios\\ de\\ Trabajo _l  f.occupy_all"
 $    This item removes a window from a workspace.  This item will appear in  
 $    in the menu as  "Unoccupy Workspace"  with the first e in the title underlined  
 $    to indicate this is a mnemonic for this item.  

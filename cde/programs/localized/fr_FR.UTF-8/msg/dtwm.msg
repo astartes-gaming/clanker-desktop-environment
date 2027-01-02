@@ -751,7 +751,7 @@ $ YOU DON'T NEED TO LOCALIZE MESSAGES 66 TO 68.
 68 "Button bindings %s not found, using builtin button bindings\n"
 
 $    This item renames the title of a window
-70 Renommer\\.\\.\\. _a  f.rename
+70 Renommer\\.\\.\\. _e  f.rename
 
 $set 70        Redefine set#
 
