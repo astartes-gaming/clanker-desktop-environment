@@ -83,6 +83,7 @@
    is being reread) not to reload icon positions from the .!dt<userid> file.
 */
 #define CLEAN_UP_OP    (1 << 21)
+#define EJECT          (1 << 22)
 
 
 #define NOT_DESKTOP         0
@@ -390,6 +391,8 @@ typedef struct
    Widget wsPopup[6];
    Widget objPopup[6];
    Widget trash_objPopup[2];
+   Widget eject;
+   char * eject_path;
    Widget action_separator;
 } FileMgrPopup;
 
@@ -489,8 +492,8 @@ typedef struct
 
 
 
-#define FM_POPUP_CHILDREN    17
-#define FM_POPUP_CHILDREN_NA 15
+#define FM_POPUP_CHILDREN    18
+#define FM_POPUP_CHILDREN_NA 16
 
 #define WS_BTNS              6
 #define OBJ_BTNS             6

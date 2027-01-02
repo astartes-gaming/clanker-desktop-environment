@@ -40,7 +40,8 @@ endif
 
 dtfile_SOURCES = ChangeDir.c     ChangeDirP.c    Command.c       Common.c \
 		 DbusFM.c        DbusFM.h \
-		 Desktop.c       Directory.c     Encaps.c        File.c \
+		 Desktop.c       Directory.c     Eject.c         Eject.h \
+		 Encaps.c        File.c \
 		 FileDialog.c    FileManip.c     FileMgr.c       FileOp.c \
 		 Filter.c        FilterP.c       Find.c          FindP.c \
 		 Help.c          HelpCB.c        HelpP.c         IconWindow.c \
