@@ -31,6 +31,7 @@
 #include <EUSCompat.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 #include <csa.h>
 #include <Xm/Xm.h>
 #include <Xm/Form.h>
@@ -61,6 +62,16 @@
 #include "select.h"
 #include "help.h"
 
+/* The name shown for "My Time": TZ, or the local zone when TZ is unset */
+static char *
+my_timezone_name(Timezone *t)
+{
+	if (t->mytimezone[0] != '\0')
+		return t->mytimezone;
+	tzset();
+	return tzname[0];
+}
+
 extern caddr_t
 make_timezone(Calendar *c)
 {
@@ -69,8 +80,8 @@ make_timezone(Calendar *c)
 	XmString xmstr;
 	int ac;
 	Arg args[10];
-	char buf[BUFSIZ], tmp_buf[BUFSIZ] = "";
-	char *title;
+	char buf[BUFSIZ];
+	char *title, *tz;
 	void tz_customtime_cb(Widget widget, XtPointer client_data, XtPointer call_data);
    void tz_mytime_cb(Widget widget, XtPointer client_data, XtPointer call_data); 
    void tz_apply_cb(Widget widget, XtPointer client_data, XtPointer call_data);
@@ -297,13 +308,14 @@ make_timezone(Calendar *c)
 
 	/* set timezone */
 	/* Remind - get this from the structure after it's available */
-	cm_strcpy(t->gmttimezone, "");
-	cm_strcpy(t->mytimezone, "US/Pacific");
-	cm_strcpy(tmp_buf, (char*)getenv("TZ"));
-	cm_strcpy(t->mytimezone, tmp_buf);
+	/* TZ can be longer than the buffers; "" means TZ is unset (the
+	 * system's local time zone), which "My Time" must keep. */
+	t->gmttimezone[0] = '\0';
+	tz = getenv("TZ");
+	snprintf(t->mytimezone, sizeof(t->mytimezone), "%s", tz ? tz : "");
 
 	snprintf(buf, sizeof(buf), "%s %s", CATGETS(c->DT_catd, 1, 659, "Time Zone:"),
-		t->mytimezone);
+		my_timezone_name(t));
 	set_message(t->timezone_message, buf);
 	set_message(c->message_text, buf);
 
@@ -387,9 +399,9 @@ tz_set_timezone(Calendar *c, Timezone *t)
     t->timezone_type = t->edit_timezone_type;
     if (t->timezone_type == mytime)
     {
-	set_timezone(t->mytimezone);
+	set_timezone(t->mytimezone[0] != '\0' ? t->mytimezone : NULL);
 	snprintf(buf, sizeof(buf), "%s %s", CATGETS(c->DT_catd, 1, 659, "Time Zone:"),
-		t->mytimezone);
+		my_timezone_name(t));
 
 	/* get utc time */
 	/* Remind: this won't work because of daylight savings time */
@@ -413,8 +425,11 @@ tz_set_timezone(Calendar *c, Timezone *t)
     {
 	XtVaGetValues(t->gmtcombo, XmNtextField, &text, NULL);
         tmp_buf = XmTextGetString(text);
-	cm_strcpy(t->gmttimezone, tmp_buf);
-	sprintf(gmt, "GMT%s", tmp_buf);
+	/* typed or pasted text: any length */
+	snprintf(t->gmttimezone, sizeof(t->gmttimezone), "%s",
+		 tmp_buf ? tmp_buf : "");
+	snprintf(gmt, sizeof(gmt), "GMT%s", t->gmttimezone);
+	XtFree(tmp_buf);
 	set_timezone(gmt);
 	snprintf(buf, sizeof(buf), "%s %s", CATGETS(c->DT_catd, 1, 659, "Time Zone:"), gmt);
     }
