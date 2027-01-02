@@ -40,6 +40,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include "connection.h"
+#include "rpctimed.h"
 #include "rtable2.h"
 #include "rtable3.h"
 #include "rtable4.h"
@@ -815,15 +816,19 @@ get_client_handle(
 	CLIENT	*cl;
 	u_int	vers;
 	struct timeval tv;
+	struct timeval create_tv;
 	enum clnt_stat status;
 
 	tv.tv_sec = 1;
 	tv.tv_usec = 0;
+	create_tv.tv_sec = _DtCM_CREATE_TIMEOUT;
+	create_tv.tv_usec = 0;
 
 	*clnt = NULL;
 	for (vers = vers_high; vers >= vers_low; vers--) {
 
-		if ((cl = clnt_create(host, prognum, vers, nettype)) != NULL) {
+		if ((cl = _DtCm_clnt_create_timed(host, prognum, vers,
+						  nettype, &create_tv)) != NULL) {
 			clnt_control(cl, CLSET_TIMEOUT, (char *)&tv);
 			status = clnt_call(cl, 0, (xdrproc_t) xdr_void, 
 					   (char *)NULL, (xdrproc_t) xdr_void,
@@ -833,7 +838,9 @@ get_client_handle(
 				*vers_outp = vers;
 				*clnt = cl;
 				return (CSA_SUCCESS);
-			} else if (status != RPC_PROGVERSMISMATCH) {
+			}
+			clnt_destroy(cl);
+			if (status != RPC_PROGVERSMISMATCH) {
 				return (_DtCm_clntstat_to_csastat(status));
 			}
 		} else {
