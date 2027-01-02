@@ -665,7 +665,12 @@ Check that the desktop is installed and that its bin folder\n\
 		AddDiagnosis(&diag, GETMESSAGE(30, 3,
 "rpcbind (the RPC port mapper) is installed but not running.\n\
 Start it as root and make it start at boot, for example:\n\
-    service rpcbind start   or   systemctl enable --now rpcbind"));
+    systemd:  systemctl enable --now rpcbind\n\
+    OpenRC:   rc-update add rpcbind && rc-service rpcbind start\n\
+    runit:    ln -s /etc/sv/rpcbind /var/service/\n\
+    FreeBSD:  sysrc rpcbind_enable=YES && service rpcbind start\n\
+    OpenBSD:  rcctl enable portmap && rcctl start portmap\n\
+    others:   service rpcbind start"));
 	    else
 		AddDiagnosis(&diag, GETMESSAGE(30, 4,
 "rpcbind (the RPC port mapper) is not installed. ToolTalk needs it:\n\

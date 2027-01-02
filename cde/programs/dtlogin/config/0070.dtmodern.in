@@ -471,8 +471,52 @@ _dtm_autostart_files() {
   done
 }
 
+# Start one autostart entry without dex: for systems with neither dex
+# nor systemd --user (OpenRC, runit, s6, dinit, the BSDs...).  The
+# [Desktop Entry] group's Exec, with its field codes dropped (no file
+# or URL is passed at login), in Path, in a dtterm when Terminal=true;
+# skipped like dex does when TryExec is missing, Type is not
+# Application, or X-GNOME-Autostart-enabled=false.
+_dtm_desktop_exec() {
+  _dtm_e=`awk '/^\[/ { g = ($0 == "[Desktop Entry]") } g' "$1"`
+  _dtm_x=`echo "$_dtm_e" | sed -n 's/^Exec=//p' | head -1`
+  [ -n "$_dtm_x" ] || return 0
+  _dtm_t=`echo "$_dtm_e" | sed -n 's/^TryExec=//p' | head -1`
+  if [ -n "$_dtm_t" ] && ! _dtm_have "$_dtm_t" && [ ! -x "$_dtm_t" ]; then
+    return 0
+  fi
+  case `echo "$_dtm_e" | sed -n 's/^Type=//p' | head -1` in
+    ""|Application) ;;
+    *) return 0 ;;
+  esac
+  echo "$_dtm_e" | grep -i '^X-GNOME-Autostart-enabled=false' >/dev/null &&
+    return 0
+  # %% is a percent sign; every other %x is a field code
+  _dtm_pc=`printf '\001'`
+  _dtm_x=`echo "$_dtm_x" |
+    sed -e "s/%%/$_dtm_pc/g" -e 's/%[a-zA-Z]//g' -e "s/$_dtm_pc/%/g"`
+  _dtm_p=`echo "$_dtm_e" | sed -n 's/^Path=//p' | head -1`
+  _dtm_t=`echo "$_dtm_e" | sed -n 's/^Terminal=//p' | head -1`
+  (
+    [ -n "$_dtm_p" ] && cd "$_dtm_p" 2>/dev/null
+    if [ "$_dtm_t" = true ] && _dtm_have dtterm; then
+      exec dtterm -e /bin/sh -c "$_dtm_x"
+    fi
+    exec /bin/sh -c "$_dtm_x"
+  ) </dev/null >/dev/null 2>&1 &
+  unset _dtm_e _dtm_x _dtm_t _dtm_p _dtm_pc
+}
+
 if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
   if _dtm_have dex; then
+    _dtm_launch=dex
+  elif _dtm_have systemctl &&
+       systemctl --user cat xdg-desktop-autostart.target >/dev/null 2>&1; then
+    _dtm_launch=
+  else
+    _dtm_launch=_dtm_desktop_exec
+  fi
+  if [ -n "$_dtm_launch" ]; then
     _dtm_autostart="_dtm_dex_autostart"
     _dtm_dex_autostart() {
       # A test session in a window (dtnested) shares the logind session
@@ -481,7 +525,7 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
       _dtm_autostart_files | while read _dtm_f; do
         if grep -i -E '^Exec=.*(polkit|authentication-agent)' "$_dtm_f" \
              >/dev/null; then
-          # TryExec missing: dex skips it, so it doesn't count
+          # TryExec missing: skipped, so it doesn't count
           _dtm_t=`sed -n 's/^TryExec=//p' "$_dtm_f" | head -1`
           if [ -n "$_dtm_t" ] && ! _dtm_have "$_dtm_t" &&
              [ ! -x "$_dtm_t" ]; then
@@ -490,14 +534,11 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
           [ -n "$_dtm_agent" ] && continue
           _dtm_agent=1
         fi
-        dex "$_dtm_f"
+        $_dtm_launch "$_dtm_f"
       done
     }
-  elif _dtm_have systemctl &&
-       systemctl --user cat xdg-desktop-autostart.target >/dev/null 2>&1; then
-    _dtm_autostart="systemctl --user start xdg-desktop-autostart.target"
   else
-    _dtm_autostart=""
+    _dtm_autostart="systemctl --user start xdg-desktop-autostart.target"
   fi
   if [ -n "$_dtm_autostart" ]; then
     (
@@ -523,7 +564,7 @@ if [ -z "$DT_NO_XDG_AUTOSTART" ]; then
       fi
     ) &
   fi
-  unset _dtm_autostart
+  unset _dtm_autostart _dtm_launch
 fi
 
 #
