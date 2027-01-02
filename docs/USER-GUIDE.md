@@ -777,7 +777,7 @@ login.
 |---|---|
 | `DT_WINDOW_MANAGER=dtwm` / `xfwm4` / `kwin_x11` / `i3` | Choose the window manager (default: xfwm4 when installed) |
 | `DT_NO_DBUS=1` | Don't start a D-Bus session bus |
-| `DT_NO_XDG_AUTOSTART=1` | Don't run autostart applications |
+| `DT_NO_XDG_AUTOSTART=1` | Don't run autostart applications (`~/.config/autostart`, `/etc/xdg/autostart`; started with `dex`, systemd's autostart target, or by the session itself when neither is there) |
 | `DT_NO_TOUCHPAD=1` | Don't apply the touchpad settings |
 | `DT_NO_LOCK_ON_SLEEP=1` | Don't lock before suspend |
 | `DT_NO_COMPOSITOR=1` | Never start the compositor |
@@ -850,7 +850,10 @@ Deleting one of these returns that part of the desktop to its defaults
   ToolTalk (`ttsession`) could not start. The message now says what
   it found wrong, also written to `~/.dt/errorlog`: rpcbind not
   installed or not running (install the `rpcbind` package; as root
-  `service rpcbind start` or `systemctl enable --now rpcbind`), the
+  `systemctl enable --now rpcbind`, `rc-update add rpcbind` with
+  OpenRC, `ln -s /etc/sv/rpcbind /var/service/` with runit,
+  `sysrc rpcbind_enable=YES` on FreeBSD, `rcctl enable portmap` on
+  OpenBSD, otherwise `service rpcbind start`), the
   loopback network down, this computer's name missing from
   `/etc/hosts` (add a line like `127.0.1.1  yourhostname`),
   `ttsession` not in `PATH`, or the home folder not writable.
