@@ -56,9 +56,14 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <sys/wait.h>
+#include <signal.h>
 #include <LocaleXlate.h>
 #include <RFCMIME.h>
 #include "rerule.h"			/* FALSE */
+
+#ifndef DTCM_SENDMAIL
+#define DTCM_SENDMAIL "/usr/lib/sendmail"
+#endif
 
 
 static char **
@@ -404,7 +409,7 @@ deliver(char ** addrs, char * msg)
     argv = (char **)malloc((n_addrs + 2) * sizeof(char *));
     if (argv == NULL)
 	return -1;
-    argv[0] = "/usr/lib/sendmail";
+    argv[0] = DTCM_SENDMAIL;
 
     /* Clanker: a recipient starting with '-' would be read by sendmail
        as an option (e.g. -C file, -O ...); such addresses are dropped.
@@ -425,37 +430,65 @@ deliver(char ** addrs, char * msg)
 	return -1;
     }
 
-    if(-1 == pipe(fd)) {
-	fprintf(stderr, "pipe() failed %d '%s'\n", errno, strerror(errno));
-	exit(EXIT_FAILURE);    
-    }
-
+    /* Clanker: sendmail runs in a detached helper.  dtcm used to wait
+       for it in the event loop: a relay wrapper (msmtp, ssmtp, nullmailer
+       with a smarthost) facing an SMTP server that does not answer froze
+       the calendar for minutes at every mail reminder, and when sendmail
+       was missing the write to the pipe killed dtcm (SIGPIPE) or the
+       error path exit()ed it. */
     c_pid = fork();
     if (c_pid < 0) {
-	close(fd[0]);
-	close(fd[1]);
 	free(argv);
-	return(c_pid);
+	return -1;
     }
+    if (c_pid == 0) {
+	pid_t	m_pid;
+	size_t	left;
+	ssize_t	n;
+	char	*p;
+	int	i, max;
 
-    if (c_pid == 0) { /* The child. */
-	dup2(fd[0], STDIN_FILENO);
-	close(fd[0]);
-	close(fd[1]);	/* else sendmail never sees end of input */
-
-	execvp("/usr/lib/sendmail", (char *const *)argv);
-	_exit(1); /* This had better never happen! */
-    }
-    else { /* The parent. */
-	close(fd[0]);
-	if(-1 == write(fd[1], msg, strlen(msg))) {
-	    fprintf(stderr, "write() failed %d '%s'\n", errno, strerror(errno));
-	    exit(EXIT_FAILURE);    
+	if (fork() != 0)	/* the grandchild works; no zombie left */
+	    _exit(0);
+	signal(SIGPIPE, SIG_IGN);
+	signal(SIGCHLD, SIG_DFL);
+	if (pipe(fd) == -1)
+	    _exit(1);
+	m_pid = fork();
+	if (m_pid == 0) {
+	    dup2(fd[0], STDIN_FILENO);
+	    max = (int) sysconf(_SC_OPEN_MAX);
+	    if (max < 0 || max > 1024)
+		max = 1024;
+	    for (i = 3; i < max; i++)	/* pipe, X connection, ... */
+		close(i);
+	    execv(DTCM_SENDMAIL, argv);
+	    execv("/usr/sbin/sendmail", argv);	/* BSD, some Linux */
+	    _exit(127);
 	}
-	close(fd[1]);
-
-	waitpid(c_pid, &status, 0);
+	close(fd[0]);
+	if (m_pid > 0) {
+	    for (p = msg, left = strlen(msg); left > 0; p += n, left -= n) {
+		n = write(fd[1], p, left);
+		if (n < 0 && errno == EINTR) {
+		    n = 0;
+		    continue;
+		}
+		if (n <= 0)
+		    break;
+	    }
+	}
+	close(fd[1]);	/* else sendmail never sees end of input */
+	if (m_pid > 0)
+	    while (waitpid(m_pid, &status, 0) < 0 && errno == EINTR)
+		;
+	_exit(0);
     }
+    /* the helper exits at once (dtcm ignores SIGCHLD, so waitpid may
+       report ECHILD once it has) */
+    while (waitpid(c_pid, &status, 0) < 0 && errno == EINTR)
+	;
+    status = 0;
     free(argv);
 
     return(status);
