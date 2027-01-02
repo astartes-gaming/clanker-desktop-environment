@@ -6726,6 +6726,19 @@ CreateFmPopup (Widget w)
    XmStringFree (label_string);
 
 
+   /* Create 'Eject' option -- removable media, either popup */
+   label_string = XmStringCreateLocalized ((GETMESSAGE(20, 190, "Eject")));
+   XtSetArg (args[0], XmNlabelString, label_string);
+   mnemonic = ((char *)GETMESSAGE(20, 191, "j"));
+   XtSetArg (args[1], XmNmnemonic, mnemonic[0]);
+   fileMgrPopup.eject = popupBtns[i] =
+          XmCreatePushButtonGadget (fileMgrPopup.menu, "eject", args, 2);
+   XtAddCallback(popupBtns[i++], XmNhelpCallback,
+                                 (XtCallbackProc)HelpRequestCB,
+                                 HELP_POPUP_MENU_STR);
+   XmStringFree (label_string);
+
+
    /* Create separator -- white space popup and object popup */
    fileMgrPopup.action_separator = popupBtns[i++] =
        XmCreateSeparatorGadget(fileMgrPopup.menu, "sep2", NULL, 0);
@@ -6733,6 +6746,7 @@ CreateFmPopup (Widget w)
 
    /* Manage popup buttons */
    XtManageChildren(popupBtns, i);
+   XtUnmanageChild(fileMgrPopup.eject);
 
 }
 

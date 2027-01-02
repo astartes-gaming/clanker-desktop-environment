@@ -95,6 +95,16 @@ see the [README](../README.md).
   (see [Using Xfce applications](#using-xfce-applications)).
 - **Open Terminal Here**: right-click a folder in the File Manager and
   choose *Open Terminal Here* for a Terminal that starts in that folder.
+- **Eject**: right-click a USB drive, memory card or disc (its folder
+  under `/media` or `/run/media`) in the File Manager and choose
+  *Eject*; inside the drive's folder it is also in the File menu and the
+  right-click menu of the empty area. Windows showing the drive move to
+  the folder above it, the data is written out, and the drive is
+  unmounted, then powered off (USB) or opened (discs, with `eject`), so
+  it can be pulled out. If a program still uses it, a dialog names the
+  program (with `fuser` or `lsof` installed). Needs `udisksctl`
+  (udisks2); without it, or on other systems than Linux, the item is
+  not shown.
 - **Web addresses in the Terminal**: hold Ctrl and click an address
   (`https://`, `http://`, `ftp://`, `file://`, `mailto:` or `www.`) to
   open it in your browser (through `xdg-open`).

@@ -1212,6 +1212,18 @@ $ Messages 160-164 are the Details view column titles
 177 B
 178 Forward
 179 r
+$ Clanker: Eject for removable media (Eject.c)
+190 Eject
+191 j
+192 File Manager - Eject
+193 Ejecting %s...\nPlease wait while its data is written.
+194 %s can now be removed safely.
+195 %s could not be unmounted:\n\n%s
+196 %s is in use and cannot be ejected.\nClose the programs and windows that use it first.\n\n%s
+197 %s was unmounted, but it could not be ejected or powered off:\n\n%s
+198 Another medium is being ejected.  Try again when it is done.
+199 %s could not be ejected: %s
+200 %s was unmounted.  Use the drive's eject button to take the disc out.
 
 
 

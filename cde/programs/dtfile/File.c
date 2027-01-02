@@ -219,6 +219,7 @@
 #include "Help.h"
 #include "SharedMsgs.h"
 #include "Preview.h"
+#include "Eject.h"
 
 
 extern Widget _DtDuplicateIcon ( Widget, Widget, XmString, String, XtPointer, Boolean );
@@ -4947,6 +4948,52 @@ FmPopup (
             for(i = num_of_children; i < action_pane->composite.num_children; i++)
               XtSetValues(action_pane->composite.children[i], args, 1);
          }
+      }
+   }
+
+
+   /* 'Eject' for a removable medium: its folder's popup, or the
+      white space popup of a window showing the medium */
+   XtUnmanageChild(fileMgrPopup.eject);
+   XtFree(fileMgrPopup.eject_path);
+   fileMgrPopup.eject_path = NULL;
+   if(file_mgr_data != trashFileMgrData && !file_mgr_data->toolbox)
+   {
+      char *mnt = NULL;
+      Dimension margin = 0;
+
+      if((w == NULL) && (client_data == NULL))
+      {
+         if(EjectCanEject(file_mgr_data->current_directory, False, &mnt))
+         {
+            XtSetArg(args[0], XmNmarginLeft, &margin);
+            XtGetValues(fileMgrPopup.wsPopup[BTN_SHOWHIDDEN], args, 1);
+         }
+      }
+      else if(fileViewData != NULL
+              && fileViewData->file_data->is_subdir
+              && fileViewData->directory_set != NULL
+              && !(file_mgr_data->selected_file_count > 1
+                   && InMultipleObjectRegion(file_mgr_data, fileViewData)))
+      {
+         char *dir = ((DirectorySet *)fileViewData->directory_set)->name;
+         char path[MAX_PATH];
+
+         if(dir != NULL
+            && snprintf(path, sizeof(path), "%s/%s", strcmp(dir, "/") ? dir : "",
+                        fileViewData->file_data->file_name) < (int)sizeof(path))
+            (void) EjectCanEject(path, True, &mnt);
+      }
+
+      if(mnt != NULL)
+      {
+         fileMgrPopup.eject_path = mnt;
+         XtSetArg(args[0], XmNmarginLeft, margin);
+         XtSetValues(fileMgrPopup.eject, args, 1);
+         XtRemoveAllCallbacks(fileMgrPopup.eject, XmNactivateCallback);
+         XtAddCallback(fileMgrPopup.eject, XmNactivateCallback,
+                       EjectMedia, (XtPointer) fileMgrPopup.eject_path);
+         XtManageChild(fileMgrPopup.eject);
       }
    }
 

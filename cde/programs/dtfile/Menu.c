@@ -97,17 +97,19 @@
 #include "Prefs.h"
 #include "Help.h"
 #include "SharedMsgs.h"
+#include "Eject.h"
 
 
 #define INDICATOR_TIME 12
 
 #if defined(ADD_SHOW_TRASH)
-static int menuItemCount = 57;
+static int menuItemCount = 58;
 #else
-static int menuItemCount = 56;
+static int menuItemCount = 57;
 #endif
 static MenuDesc * mainMenu = NULL;
 static Widget * actionsPaneId = NULL;
+static Widget * ejectBtn = NULL;
 static char * homeDir = NULL;
 
 /********    Static Function Declarations    ********/
@@ -310,6 +312,15 @@ CreateMenu(
       }
       else 
          --menuItemCount;
+
+      ejectBtn = &(mainMenu[j].widget);
+      mainMenu[j].type = MENU_BUTTON;
+      mainMenu[j].maskBit = EJECT;
+      mainMenu[j].label = XtNewString(GETMESSAGE(20, 190, "Eject"));
+      mainMenu[j].mnemonic = XtNewString(GETMESSAGE(20, 191, "j"));
+      mainMenu[j].helpData = HELP_FILE_MENU_STR;
+      mainMenu[j].name = "eject";
+      mainMenu[j++].activateCallback = EjectMedia;
 
       mainMenu[j].type = MENU_SEPARATOR;
       mainMenu[j].name = "separator";
@@ -1584,6 +1595,21 @@ SetMenuSensitivity(
 */
 
       XtManageChild(*findBtn);
+
+      /* Eject when this window shows a removable medium */
+      if (file_mgr_data != trashFileMgrData && !file_mgr_data->toolbox &&
+          EjectCanEject(file_mgr_data->current_directory, False, NULL))
+      {
+         file_mgr_rec->menuStates |= EJECT;
+         _DtGlobalUpdateMenuItemState(*ejectBtn, EJECT, True,
+                                      &currentMenuStates);
+      }
+      else
+      {
+         file_mgr_rec->menuStates &= ~(EJECT);
+         _DtGlobalUpdateMenuItemState(*ejectBtn, EJECT, False,
+                                      &currentMenuStates);
+      }
 
       /* The problem is when users have 2 views
          and selected one file on one view and popup the
