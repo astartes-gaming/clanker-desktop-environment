@@ -1,0 +1,10 @@
+#!/bin/sh
+# runit run script for the CDE login manager (Void, Artix...).  Installed
+# as <service dir>/dtlogin/run; see the README.  Optional settings in
+# ./conf: OPTS="..." (added to -nodaemon).
+[ -r ./conf ] && . ./conf
+# CDE sessions need rpcbind (ToolTalk): wait for it when it is a service
+if [ -d /var/service/rpcbind ] || [ -d /run/runit/service/rpcbind ]; then
+	sv check rpcbind >/dev/null || exit 1
+fi
+exec @CDE_BINDIR@/dtlogin -nodaemon ${OPTS} 2>&1

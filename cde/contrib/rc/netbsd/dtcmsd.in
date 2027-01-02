@@ -1,0 +1,28 @@
+#!/bin/sh
+#
+# CDE calendar server (rpc.cmsd) for NetBSD.  See the README next to
+# it.  Enable with dtcmsd=YES in /etc/rc.conf.  It answers only this
+# computer; dtcmsd_flags="-n" shares calendars over the network.
+#
+# PROVIDE: dtcmsd
+# REQUIRE: DAEMON rpcbind
+# KEYWORD: shutdown
+
+$_rc_subr_loaded . /etc/rc.subr
+
+name="dtcmsd"
+rcvar=$name
+command="@CDE_BINDIR@/rpc.cmsd"
+pidfile="/var/run/${name}.pid"
+start_cmd="dtcmsd_start"
+
+# rpc.cmsd -s stays in the foreground
+dtcmsd_start()
+{
+	echo "Starting ${name}."
+	${command} -s ${rc_flags} </dev/null >/dev/null 2>&1 &
+	echo $! > ${pidfile}
+}
+
+load_rc_config $name
+run_rc_command "$1"

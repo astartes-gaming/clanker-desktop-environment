@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# ToolTalk database server (rpc.ttdbserver) for OpenRC.  See the README
+# next to it; nothing here enables the service.
+# Extra arguments: ttdbserverd_args="..." in /etc/conf.d/ttdbserverd.
+
+name="ttdbserverd"
+description="ToolTalk database server"
+command="@CDE_BINDIR@/rpc.ttdbserver"
+# -S: stay in the foreground, so OpenRC tracks the process
+command_args="-S ${ttdbserverd_args}"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need localmount rpcbind
+	after net
+}

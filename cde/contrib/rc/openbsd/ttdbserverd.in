@@ -1,0 +1,13 @@
+#!/bin/ksh
+#
+# ToolTalk database server (rpc.ttdbserver) for OpenBSD.  See the README
+# next to it.  Enable with: rcctl enable ttdbserverd (portmap must be
+# enabled too).
+
+daemon="@CDE_BINDIR@/rpc.ttdbserver"
+
+. /etc/rc.d/rc.subr
+
+rc_reload=NO
+
+rc_cmd $1

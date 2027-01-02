@@ -1,0 +1,17 @@
+s6-rc source definitions (Artix/s6) for dtlogin, rpc.cmsd (dtcmsd)
+and rpc.ttdbserver (ttdbserverd): longruns ("type", "run") that
+depend on "rpcbind" (dependencies.d/rpcbind).
+
+"make install" put them in /usr/dt/config/s6 (or --with-init-dir); it
+enables nothing.  As root, on Artix (see its wiki on s6; the rpcbind service may be
+called rpcbind-srv: rename dependencies.d/rpcbind to match):
+
+  cp -R /usr/dt/config/s6/dtlogin /etc/s6/adminsv/
+  touch /etc/s6/adminsv/default/contents.d/dtlogin
+  s6-db-reload
+  s6-rc -u change dtlogin
+
+Elsewhere: copy the directory into your s6-rc source folder, add it to
+a bundle, recompile the database (s6-rc-compile) and switch to it
+(s6-rc-update).  Calendar server: dtcmsd; ToolTalk database server:
+ttdbserverd.

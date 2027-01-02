@@ -1,12 +1,12 @@
 # CDE Calendar server.  On older systems inetd started rpc.cmsd on
 # demand (see contrib/xinetd/cmsd); systemd has no inetd, so Calendar
 # found no server.  Enable it with:
-#     systemctl enable --now dtcmsd.service
+#     systemctl enable --now @CDE_INIT_DIR@/dtcmsd.service
 # rpc.cmsd -s answers only callers on this machine (add -n to share
 # calendars over the network).
 [Unit]
 Description=CDE calendar server (rpc.cmsd)
-Documentation=man:rpc.cmsd(1)
+Documentation=man:rpc.cmsd(1m)
 Requires=rpcbind.service
 After=rpcbind.service network.target
 

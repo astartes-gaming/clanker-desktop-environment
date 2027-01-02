@@ -1,0 +1,16 @@
+rc.d scripts for OpenBSD for dtlogin, rpc.cmsd (cmsd) and
+rpc.ttdbserver (ttdbserverd).  rpc.cmsd and rpc.ttdbserver need
+portmap, which /etc/rc starts before package scripts.
+
+"make install" put them in /usr/dt/config/rc.d (or --with-init-dir);
+it enables nothing.  As root:
+
+  cp /usr/dt/config/rc.d/dtlogin /etc/rc.d/
+  rcctl disable xenodm              # if it was on
+  rcctl enable dtlogin
+  rcctl start dtlogin
+
+  Calendar server:
+    cp /usr/dt/config/rc.d/cmsd /etc/rc.d/
+    rcctl enable portmap cmsd && rcctl start portmap cmsd
+  ToolTalk database server: the same with ttdbserverd.

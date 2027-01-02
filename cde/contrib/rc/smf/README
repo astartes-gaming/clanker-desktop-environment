@@ -1,0 +1,23 @@
+SMF manifests and method scripts (Solaris, illumos: OpenIndiana,
+OmniOS, Tribblix) for dtlogin, rpc.cmsd and rpc.ttdbserver.
+
+  dtlogin.xml      svc:/application/graphical-login/dtlogin
+  dtcmsd.xml       svc:/network/rpc/cde-calendar-manager
+  ttdbserverd.xml  svc:/network/rpc/cde-ttdbserver
+
+The manifests name their method scripts (svc-*) in the folder they
+were installed to: /usr/dt/config/smf unless configure
+--with-init-dir said otherwise.  They are imported disabled; "make
+install" imports and enables nothing.  As root:
+
+  svccfg import /usr/dt/config/smf/dtlogin.xml
+  svcadm disable svc:/application/graphical-login/gdm   # if present
+  svcadm enable svc:/network/rpc/bind
+  svcadm enable svc:/application/graphical-login/dtlogin
+
+  Calendar server: import dtcmsd.xml, then
+  svcadm enable svc:/network/rpc/cde-calendar-manager
+  ToolTalk database server: ttdbserverd.xml, cde-ttdbserver.
+
+On Solaris 10/11 with Oracle's own CDE, these names may already be
+taken by the system's services: use those instead.

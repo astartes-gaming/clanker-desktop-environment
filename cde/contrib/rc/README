@@ -1,0 +1,35 @@
+Service definitions for CDE's system daemons
+============================================
+
+  dtlogin       the CDE login screen (a display manager)
+  dtcmsd        rpc.cmsd, the Calendar server (OpenBSD: cmsd)
+  ttdbserverd   rpc.ttdbserver, the ToolTalk database server
+
+rpc.cmsd and rpc.ttdbserver need rpcbind (portmap on OpenBSD and older
+systems), and so do CDE sessions (ToolTalk); each definition starts
+after it.  Most desktops need only dtlogin, or none of them when
+another login screen starts CDE; rpc.cmsd only for Calendar.
+
+  systemd/   systemd units
+  sysv/      SysV init scripts (Debian/Devuan sysvinit, Slackware, older
+             Red Hat/SUSE; LSB headers)
+  openrc/    OpenRC (Gentoo, Alpine, Artix/OpenRC, Devuan with OpenRC)
+  runit/     runit service directories (Void, Artix/runit)
+  s6/        s6-rc source definitions (Artix/s6)
+  dinit/     dinit services (Chimera, Artix/dinit)
+  freebsd/   rc.d scripts for FreeBSD and DragonFly
+  netbsd/    rc.d scripts for NetBSD
+  openbsd/   rc.d scripts for OpenBSD
+  smf/       Solaris / illumos SMF manifests and method scripts
+
+"make install" copies the set chosen with configure --with-init (auto:
+the build host's init system) to DATADIR_TOP/config/<init>, for
+example /usr/dt/config/openrc, or to --with-init-dir=DIR.  It never
+enables or starts a service: the README in each folder tells how.
+
+  ./configure --with-init=openrc                  # /usr/dt/config/openrc
+  ./configure --with-init=sysv --with-init-dir=/etc/init.d
+  ./configure --with-init=systemd,sysv            # both, default places
+  ./configure --with-init=none                    # none
+
+inetd: ../xinetd has xinetd entries for rpc.cmsd and rpc.ttdbserver.

@@ -2331,13 +2331,15 @@ contrib/desktop2dt/desktop2dt
 contrib/desktopentry/cde.desktop
 contrib/desktopentry/cde-xwayland.desktop
 contrib/desktopentry/dtthemerestore.desktop
-contrib/rc/freebsd/dtlogin
-contrib/rc/linux/dtlogin
-contrib/rc/netbsd/dtlogin
+contrib/rc/*/dtlogin
+contrib/rc/*/dtcmsd
+contrib/rc/*/ttdbserverd
+contrib/rc/*/*.run
 contrib/rc/openbsd/cmsd
-contrib/rc/openbsd/dtlogin
-contrib/rc/systemd/dtlogin.service
-contrib/rc/systemd/dtcmsd.service
+contrib/rc/smf/*.xml
+contrib/rc/smf/svc-*
+!contrib/rc/smf/*.in
+contrib/rc/systemd/*.service
 contrib/xinetd/cmsd
 contrib/xinetd/ttdbserver
 

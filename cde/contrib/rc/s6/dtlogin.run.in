@@ -1,0 +1,5 @@
+#!/bin/sh
+# s6-rc longrun for the CDE login manager (Artix...).  Installed as
+# <source dir>/dtlogin/run with "type" and "dependencies.d"; see README.
+exec 2>&1
+exec @CDE_BINDIR@/dtlogin -nodaemon

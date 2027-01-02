@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# CDE calendar server (rpc.cmsd) for OpenRC.  See the README next to
+# it; nothing here enables the service.  It answers only this
+# computer; dtcmsd_args="-n" in /etc/conf.d/dtcmsd shares calendars
+# over the network.
+
+name="dtcmsd"
+description="CDE calendar server"
+command="@CDE_BINDIR@/rpc.cmsd"
+command_args="-s ${dtcmsd_args}"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need localmount rpcbind
+	after net
+}

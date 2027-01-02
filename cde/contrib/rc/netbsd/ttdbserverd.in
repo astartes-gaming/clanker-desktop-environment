@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# ToolTalk database server (rpc.ttdbserver) for NetBSD.  See the README
+# next to it.  Enable with ttdbserverd=YES in /etc/rc.conf.
+#
+# PROVIDE: ttdbserverd
+# REQUIRE: DAEMON rpcbind
+# KEYWORD: shutdown
+
+$_rc_subr_loaded . /etc/rc.subr
+
+name="ttdbserverd"
+rcvar=$name
+# rpc.ttdbserver puts itself in the background.
+command="@CDE_BINDIR@/rpc.ttdbserver"
+
+load_rc_config $name
+run_rc_command "$1"

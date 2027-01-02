@@ -1,0 +1,6 @@
+# dinit service for the CDE login manager (Chimera, Artix...).  See the
+# README next to it; nothing here enables the service.
+type            = process
+command         = @CDE_BINDIR@/dtlogin -nodaemon
+depends-on      = rpcbind
+restart         = true

@@ -1,0 +1,6 @@
+#!/bin/sh
+# s6-rc longrun for the CDE calendar server (rpc.cmsd).  Installed as
+# <source dir>/dtcmsd/run with "type" and "dependencies.d"; see README.
+# It answers only this computer; add -n to share calendars.
+exec 2>&1
+exec @CDE_BINDIR@/rpc.cmsd -s

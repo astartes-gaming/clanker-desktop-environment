@@ -1,0 +1,18 @@
+OpenRC services (Gentoo, Alpine, Artix/OpenRC) for dtlogin, rpc.cmsd
+(dtcmsd) and rpc.ttdbserver (ttdbserverd).  Each needs rpcbind, which
+OpenRC starts first.
+
+"make install" put them in /usr/dt/config/openrc (or --with-init-dir);
+it enables nothing.  As root:
+
+  cp /usr/dt/config/openrc/dtlogin /etc/init.d/
+  rc-update add rpcbind default
+  rc-update add dtlogin default
+  rc-service dtlogin start
+
+  Calendar server: the same with dtcmsd; ToolTalk database server:
+  ttdbserverd.  Remove the other login screen, e.g.
+  rc-update del display-manager default (Gentoo) or
+  rc-update del lightdm default (Alpine).
+
+Options, e.g. /etc/conf.d/dtcmsd:  dtcmsd_args="-n"  (share calendars)

@@ -196,10 +196,15 @@ to configure.
   <img src="docs/images/login.png" width="60%" alt="The dtlogin screen asking for a user name">
 
   ```sh
-  sudo cp cde/contrib/rc/systemd/dtlogin.service /etc/systemd/system/
+  sudo cp /usr/dt/config/systemd/dtlogin.service /etc/systemd/system/
   sudo systemctl disable --now sddm   # or gdm, lightdm...
   sudo systemctl enable --now dtlogin
   ```
+
+  Without systemd, `make install` put OpenRC, SysV init, runit, s6,
+  dinit, BSD rc.d or SMF files in `/usr/dt/config/<init>` instead
+  (`configure --with-init=...`); the README there says how to enable
+  them.
 
 - **With your current login screen** (SDDM, GDM, LightDM, greetd,
   LXDM...): `make install` puts the session entry in

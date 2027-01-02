@@ -1,0 +1,19 @@
+systemd units for dtlogin, rpc.cmsd and rpc.ttdbserver
+(installed to /usr/dt/config/systemd unless configure --with-init-dir
+said otherwise; below, DIR is that folder).  Nothing is enabled by
+"make install".  As root:
+
+  Login screen (replaces gdm, sddm, lightdm...):
+    systemctl disable gdm            # or sddm, lightdm... (your current one)
+    systemctl enable DIR/dtlogin.service
+    reboot
+
+  Calendar server:
+    systemctl enable --now rpcbind
+    systemctl enable --now DIR/dtcmsd.service
+
+  ToolTalk database server (rarely needed):
+    systemctl enable --now DIR/ttdbserverd.service
+
+"systemctl enable" with a full path links the unit into /etc/systemd.
+To undo: systemctl disable --now dtlogin (or dtcmsd, ttdbserverd).

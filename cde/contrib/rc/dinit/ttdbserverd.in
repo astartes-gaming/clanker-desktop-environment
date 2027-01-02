@@ -1,0 +1,7 @@
+# dinit service for the ToolTalk database server (rpc.ttdbserver).  See
+# the README next to it; nothing here enables the service.
+# -S keeps it in the foreground, so dinit supervises it.
+type            = process
+command         = @CDE_BINDIR@/rpc.ttdbserver -S
+depends-on      = rpcbind
+restart         = true
