@@ -92,6 +92,12 @@
 <ListItem Id="HFMGR.TOC.item.17">
 <Para><XRef Linkend="ToOpenATerminalWindowTA"></Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.40">
+<Para><XRef Linkend="ToGoBackForwardTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.41">
+<Para><XRef Linkend="ToTypeAFolderPathTA"></Para>
+</ListItem>
 </ItemizedList>
 </Step>
 </Procedure>
@@ -139,6 +145,9 @@
 <ItemizedList Mark="&bull;" Role="tight">
 <ListItem Id="HFMGR.TOC.item.26">
 <Para><XRef Linkend="BasicViewingPreferences"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.42">
+<Para><XRef Linkend="ToSwitchTheViewTA"></Para>
 </ListItem>
 <ListItem Id="HFMGR.TOC.item.27">
 <Para><XRef Linkend="ToUseDirectoryTree"></Para>
@@ -192,6 +201,9 @@
 <ItemizedList Mark="&bull;" Role="tight">
 <ListItem Id="HFMGR.TOC.item.39">
 <Para><XRef Linkend="FMMouseSI"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.43">
+<Para><XRef Linkend="FMKeyboardShortcutsSI"></Para>
 </ListItem>
 <ListItem Id="HFMGR.TOC.item.40">
 <Para><XRef Linkend="FMFileMenuDE"></Para>
