@@ -19,6 +19,9 @@
 <ListItem Id="HFMGR.REF.item.1">
 <Para><XRef Linkend="FMMouseSI"></Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.30">
+<Para><XRef Linkend="FMKeyboardShortcutsSI"></Para>
+</ListItem>
 </ItemizedList>
 </Step>
 </Procedure>
@@ -292,6 +295,98 @@ the desktop (including the workspace backdrop). See
 </Step>
 </Procedure>
 </Sect1>
+<Sect1 Id="FMKeyboardShortcutsSI">
+<Title>File Manager Keyboard Shortcuts</Title>
+<IndexTerm>
+<Primary>keyboard shortcuts: File Manager</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>File Manager: keyboard shortcuts</Primary>
+</IndexTerm>
+<Para>Click a file or folder first, so that the view has the keyboard
+focus. These keys then work in any File Manager window:
+</Para>
+<VariableList>
+<VarListEntry>
+<Term>Control+L</Term>
+<ListItem>
+<Para>Puts the cursor in the text path line with the path selected:
+type a folder and press Return.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Alt+Left Arrow, Alt+Right Arrow</Term>
+<ListItem>
+<Para>Back and Forward through the folders this window has shown.
+The back and forward buttons on the side of a mouse do the same.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Backspace, Alt+Up Arrow</Term>
+<ListItem>
+<Para>Go to the parent folder.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Home, End</Term>
+<ListItem>
+<Para>Go to the first or the last item in the folder.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Letters</Term>
+<ListItem>
+<Para>Typing the first letters of a name goes to the first item whose
+name starts with them.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Control+A</Term>
+<ListItem>
+<Para>Selects all files and folders in the view.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Control+1, Control+2, Control+3</Term>
+<ListItem>
+<Para>Show the folder as Icons, Small Icons, or Details.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Shift+F10</Term>
+<ListItem>
+<Para>Displays the pop-up menu of the selected object.
+</Para>
+</ListItem>
+</VarListEntry>
+</VariableList>
+<Para>The mouse wheel scrolls the view under the pointer; Shift with the
+wheel scrolls a page at a time.
+</Para>
+<Procedure>
+<Title>See Also</Title>
+<Step>
+<ItemizedList Mark="&bull;" Role="tight">
+<ListItem Id="HFMGR.CLDE.item.31">
+<Para><XRef Linkend="FMMouseSI"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.32">
+<Para><XRef Linkend="ToGoBackForwardTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.33">
+<Para><XRef Linkend="ToSwitchTheViewTA"></Para>
+</ListItem>
+</ItemizedList>
+</Step>
+</Procedure>
+</Sect1>
 <Sect1 Id="FMFileMenuDE">
 <Title>File Manager File Menu</Title>
 <Para><Anchor Id="FileManagerFileMenu">
@@ -326,6 +421,22 @@ Changes to your home folder.
 <ListItem>
 <Para><Anchor Id="FileManagerUpCommand">
 Moves up one level in the folder hierarchy.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Back</Term>
+<ListItem>
+<Para>Goes back to the folder this window showed before (Alt+Left Arrow,
+or the mouse's back button). (See <XRef Linkend="ToGoBackForwardTA">.)
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Forward</Term>
+<ListItem>
+<Para>Goes forward again after Back (Alt+Right Arrow, or the mouse's
+forward button).
 </Para>
 </ListItem>
 </VarListEntry>
@@ -395,6 +506,15 @@ appearance and behavior of the current File Manager view.
 </ListItem>
 </VarListEntry>
 <VarListEntry>
+<Term>Icons, Small Icons, Details</Term>
+<ListItem>
+<Para>Show the current folder as large icons (Control+1), small icons
+(Control+2), or one line per file with its size, type, date, and
+permissions (Control+3). (See <XRef Linkend="ToSwitchTheViewTA">.)
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
 <Term>Save As Default Options</Term>
 <ListItem>
 <Para><Anchor Id="FileManagerSaveSettingsCommand">
@@ -443,7 +563,10 @@ it with any changes that have been made to
 files since the last update.
 File Manager automatically updates and redisplays
 each displayed folder every 3 seconds (determined
-by the rereadTime resource).
+by the rereadTime resource). While nothing changes, it checks
+less and less often, up to every 30 seconds, and goes back to
+checking every few seconds as soon as you use the window or the
+folder changes.
 The only time you should need to use Update is if
 you have changed the File Manager's rereadTime
 resource to 0 (do not refresh folder
@@ -706,6 +829,9 @@ Displays the help for pop-up menus.
 <Para>If the object has any other actions, they are appended to the
 bottom of the pop-up menu. These are the same actions that
 appear in the menu bar Selected menu when the object is selected.
+</Para>
+<Para>Folders have an Open Terminal Here action, which opens a terminal
+whose current folder is that folder.
 </Para>
 </ListItem>
 </VarListEntry>
@@ -2293,6 +2419,14 @@ Within each type, the files are sorted alphabetically.
 <ListItem>
 <Para>Choose Ascending (smallest to largest) or Descending
 (largest to smallest).
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>By Permissions</Term>
+<ListItem>
+<Para>Sorts by the permission bits, as the Permissions column of the
+Details view shows them.
 </Para>
 </ListItem>
 </VarListEntry>

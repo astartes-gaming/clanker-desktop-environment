@@ -68,8 +68,10 @@ folder
 <Term>Message line</Term>
 <ListItem>
 <Para>This line at the bottom of the window shows how many objects
-are inside the folder you are viewing. It also shows messages
-when File Manager is busy doing actions such as opening a folder.</Para>
+are inside the folder you are viewing, how many are selected and
+their total size, and the free space on the folder's disk. It also
+shows messages when File Manager is busy doing actions such as
+opening a folder.</Para>
 </ListItem>
 </VarListEntry>
 </VariableList>

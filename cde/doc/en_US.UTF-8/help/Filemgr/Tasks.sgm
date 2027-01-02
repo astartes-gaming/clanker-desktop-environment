@@ -76,6 +76,12 @@
 <ListItem Id="HFMGR.TSKS.item.15">
 <Para><XRef Linkend="ToOpenATerminalWindowTA"></Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.1">
+<Para><XRef Linkend="ToGoBackForwardTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.2">
+<Para><XRef Linkend="ToTypeAFolderPathTA"></Para>
+</ListItem>
 </ItemizedList>
 </Step>
 </Procedure>
@@ -182,8 +188,14 @@
 <ListItem Id="HFMGR.TSKS.item.33">
 <Para><XRef Linkend="ToDisableIconBrowsingTA"></Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.3">
+<Para><XRef Linkend="ToSwitchTheViewTA"></Para>
+</ListItem>
 <ListItem Id="HFMGR.TSKS.item.34">
 <Para><XRef Linkend="ToChangeIconBrowsingTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.4">
+<Para><XRef Linkend="FMKeyboardShortcutsSI"></Para>
 </ListItem>
 </ItemizedList>
 <Para>These instructions assume that you are using a mouse. Most tasks
@@ -334,6 +346,10 @@ to it, then press Control+Spacebar.
 </Para>
 </ListItem>
 </OrderedList>
+<Para>To select every file and folder in the view, click one of them
+(so that the view has the keyboard focus) and press Control+A,
+or choose Select All from the Selected menu.
+</Para>
 </Step>
 </Procedure>
 <Procedure>
@@ -1218,6 +1234,11 @@ folder by double-clicking the word <ComputerOutput>tom</ComputerOutput>.
 <Para>Or, double-click the ..(go-up) icon
 </Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.5">
+<Para>Or, press Backspace or Alt+Up Arrow while the view has the
+keyboard focus.
+</Para>
+</ListItem>
 </ItemizedList>
 <Procedure>
 <Title>See Also</Title>
@@ -1251,7 +1272,16 @@ viewing.
 <Para>Choose Open Terminal from the File menu.
 </Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.6">
+<Para>Or, to open a terminal in a folder shown in the view without
+opening the folder first, display the folder's pop-up menu (press
+Shift+F10 or mouse button 3 over its icon) and choose Open Terminal Here.
+</Para>
+</ListItem>
 </ItemizedList>
+<Para>The terminal that opens is the desktop's terminal, chosen in
+Settings &gt; Session (kitty, Ghostty, Konsole, or Terminal).
+</Para>
 <Note>
 <Para>You must have execute permission for a folder before you can open
 a Terminal window from it.
@@ -1267,6 +1297,95 @@ a Terminal window from it.
 </Step>
 </Procedure>
 </Note>
+</Sect1>
+<Sect1 Id="ToGoBackForwardTA">
+<Title>To Go Back or Forward Through Folders</Title>
+<IndexTerm>
+<Primary>back, to previous folder</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>forward, to next folder</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>folder: going back to previous</Primary>
+</IndexTerm>
+<Para>Each File Manager window remembers the folders it has shown, like
+a web browser. You can go back to the folder you were in before, and
+forward again.
+</Para>
+<ItemizedList Mark="&bull;">
+<ListItem Id="HFMGR.CLDE.item.10">
+<Para>To go back, choose Back from the File menu, press Alt+Left Arrow,
+or press the back button on the side of your mouse.
+</Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.11">
+<Para>To go forward again, choose Forward from the File menu, press
+Alt+Right Arrow, or press the forward button on the side of your mouse.
+</Para>
+</ListItem>
+</ItemizedList>
+<Para>Going to a new folder after going back drops the folders that were
+ahead of you, as in a web browser.
+</Para>
+<Procedure>
+<Title>See Also</Title>
+<Step>
+<ItemizedList Mark="&bull;" Role="tight">
+<ListItem Id="HFMGR.CLDE.item.12">
+<Para><XRef Linkend="ToChangeToAnotherDirectoryTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.13">
+<Para><XRef Linkend="ToGoParentDirTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.14">
+<Para><XRef Linkend="FMKeyboardShortcutsSI"></Para>
+</ListItem>
+</ItemizedList>
+</Step>
+</Procedure>
+</Sect1>
+<Sect1 Id="ToTypeAFolderPathTA">
+<Title>To Type the Path of a Folder</Title>
+<IndexTerm>
+<Primary>path: typing</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>folder: typing the path of</Primary>
+</IndexTerm>
+<OrderedList>
+<ListItem Id="HFMGR.CLDE.item.15">
+<Para>Press Control+L.
+</Para>
+<Para>The text path line becomes a text field with the whole path
+selected, so that what you type replaces it.
+</Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.16">
+<Para>Type the path of the folder you want, for example
+<ComputerOutput>/usr/share/doc</ComputerOutput> or
+<ComputerOutput>~/Documents</ComputerOutput>, and press Return.
+</Para>
+</ListItem>
+</OrderedList>
+<Para>Go To from the File menu still opens the Go To dialog box, which
+also lists the folders you went to before. When the text path line is
+hidden (see <XRef Linkend="BasicViewingPreferences">), Control+L opens
+that dialog box too.
+</Para>
+<Procedure>
+<Title>See Also</Title>
+<Step>
+<ItemizedList Mark="&bull;" Role="tight">
+<ListItem Id="HFMGR.CLDE.item.17">
+<Para><XRef Linkend="ToChangeToAnotherDirectoryTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.18">
+<Para><XRef Linkend="FMChangeToDialogDE"></Para>
+</ListItem>
+</ItemizedList>
+</Step>
+</Procedure>
 </Sect1>
 <Sect1 Id="ToExecuteAnObjectsActionsTA">
 <Title>To Execute an Action for a File or Folder</Title>
@@ -2165,6 +2284,73 @@ files it contains.
 </Step>
 </Procedure>
 </Sect1>
+<Sect1 Id="ToSwitchTheViewTA">
+<Title>To Switch Between Icons, Small Icons, and Details</Title>
+<IndexTerm>
+<Primary>view: icons, small icons, details</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>details view</Primary>
+</IndexTerm>
+<IndexTerm>
+<Primary>File Manager: changing the view</Primary>
+</IndexTerm>
+<Para>You can change how the current folder is shown without opening
+the Set View Options dialog box:
+</Para>
+<VariableList>
+<VarListEntry>
+<Term>Icons (Control+1)</Term>
+<ListItem>
+<Para>Large icons with the names below them.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Small Icons (Control+2)</Term>
+<ListItem>
+<Para>Small icons with the names beside them; more files fit in the
+window.
+</Para>
+</ListItem>
+</VarListEntry>
+<VarListEntry>
+<Term>Details (Control+3)</Term>
+<ListItem>
+<Para>One line per file with its name, size, type, modification date,
+permissions and owner. Click a column heading to sort by that column;
+click it again to reverse the order.
+</Para>
+</ListItem>
+</VarListEntry>
+</VariableList>
+<ItemizedList Mark="&bull;">
+<ListItem Id="HFMGR.CLDE.item.20">
+<Para>Choose Icons, Small Icons, or Details from the View menu, or press
+the keys shown above.
+</Para>
+</ListItem>
+</ItemizedList>
+<Para>The change applies to the current window. To use it every time,
+choose Save As Default Options from the View menu.
+</Para>
+<Procedure>
+<Title>See Also</Title>
+<Step>
+<ItemizedList Mark="&bull;" Role="tight">
+<ListItem Id="HFMGR.CLDE.item.21">
+<Para><XRef Linkend="BasicViewingPreferences"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.22">
+<Para><XRef Linkend="ToChangeTheSortOrderTA"></Para>
+</ListItem>
+<ListItem Id="HFMGR.CLDE.item.23">
+<Para><XRef Linkend="ToSavePreferencesAsTheDefaultTA"></Para>
+</ListItem>
+</ItemizedList>
+</Step>
+</Procedure>
+</Sect1>
 <Sect1 Id="ToChangeTheSortOrderTA">
 <Title>To Change the Sort Order of Icons</Title>
 <IndexTerm>
@@ -2213,6 +2399,12 @@ of the same type, the icons are sorted alphabetically.
 largest to smallest (Descending).
 </Para>
 </ListItem>
+<ListItem Id="HFMGR.CLDE.item.7">
+<Para>By Permissions: by the permission bits (the rwx column of the
+Details view), fewest to most (Ascending) or the reverse
+(Descending).
+</Para>
+</ListItem>
 </ItemizedList>
 </ListItem>
 <ListItem Id="HFMGR.TSKS.item.217">
@@ -2229,10 +2421,18 @@ Placement is set to Rows and Columns, the icons are sorted
 each time there is a change to the folder's contents or
 when you choose Update from the View menu.
 </Para>
+<Para>In the Details view you can also click a column heading (Name,
+Size, Type, Modified or Permissions) to sort by that column. Click the
+same heading again to reverse the order. Size and Modified start with
+the largest and newest files.
+</Para>
 <Procedure>
 <Title>See Also</Title>
 <Step>
 <ItemizedList Mark="&bull;" Role="tight">
+<ListItem Id="HFMGR.CLDE.item.8">
+<Para><XRef Linkend="ToSwitchTheViewTA"></Para>
+</ListItem>
 <ListItem Id="HFMGR.TSKS.item.218">
 <Para><XRef Linkend="ToSavePreferencesAsTheDefaultTA"></Para>
 </ListItem>
