@@ -35,7 +35,7 @@ XCOMM if WIDTH > 1175
   *systemFont:            %|nls-4-dt-interface system-medium-r-normal-m*-*-*-*-*-*-*-*-*:^*FontList|
   *userFont:              %|nls-5-dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*:^*XmText*FontList|
   *DtEditor*textFontList: %|nls-6-dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*:^*DtEditor*textFontList|
-  *Font:                  %|nls-7-dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*^*Font|
+  *Font:                  %|nls-7-dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-iso8859-1^*Font|
   *FontSet:               %|nls-8-dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*^*FontSet|
 XCOMM else
 XCOMM if WIDTH > 850
@@ -51,7 +51,7 @@ XCOMM if WIDTH > 850
   *systemFont:            %|nls-12-dt-interface system-medium-r-normal-s*-*-*-*-*-*-*-*-*:^*FontList|
   *userFont:              %|nls-13-dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*:^*XmText*FontList|
   *DtEditor*textFontList: %|nls-14-dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*:^*DtEditor*textFontList|
-  *Font:                  %|nls-15-dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*^*Font|
+  *Font:                  %|nls-15-dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-iso8859-1^*Font|
   *FontSet:               %|nls-16-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*^*FontSet|
 XCOMM else
 !###
@@ -66,7 +66,7 @@ XCOMM else
   *systemFont:            %|nls-20-dt-interface system-medium-r-normal-xs*-*-*-*-*-*-*-*-*:^*FontList|
   *userFont:              %|nls-21-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*:^*XmText*FontList|
   *DtEditor*textFontList: %|nls-22-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*:^*DtEditor*textFontList|
-  *Font:                  %|nls-23-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*^*Font|
+  *Font:                  %|nls-23-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-iso8859-1^*Font|
   *FontSet:               %|nls-24-dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*^*FontSet|
 XCOMM endif
 XCOMM endif

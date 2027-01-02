@@ -78,6 +78,7 @@ extern int StartWM( void ) ;
 extern int RestoreResources(Boolean, ...) ;
 extern int RestorePreferences(char *) ;
 extern void RestoreIndependentResources(void) ;
+extern void FixLegacyFontResource(void) ;
 extern void StartEtc( Boolean ) ;
 extern void CreateExecString(char *) ;
 extern void KillParent( void ) ;

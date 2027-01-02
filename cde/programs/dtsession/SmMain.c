@@ -443,6 +443,11 @@ main (int argc, char **argv)
     }
 
     /*
+     * Old X applications draw with *Font: make sure it is a Latin font
+     */
+    FixLegacyFontResource();
+
+    /*
      * Now restore the rest of the clients and the settings
      */
     if((smGD.clientPath[0] != 0) && (smGD.compatMode == False))

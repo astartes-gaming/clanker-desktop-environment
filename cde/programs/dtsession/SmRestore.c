@@ -1591,6 +1591,62 @@ RestoreSettings( void )
 
 /*************************************<->*************************************
  *
+ *  FixLegacyFontResource ()
+ *
+ *  Description:
+ *  -----------
+ *  *Font is the one font old X applications draw 8-bit text with.  CDE
+ *  gave it a wildcard charset ("-dt-interface user-...-*-*"), so the
+ *  server may pick any charset the alias has, often a 16-bit CJK font
+ *  in which ASCII text draws as nothing (mgdiff shows empty lines).
+ *  Sessions saved before sys.resources asked for ISO 8859-1 still have
+ *  the wildcard: rewrite it once the resources are loaded.
+ *
+ *************************************<->***********************************/
+
+void
+FixLegacyFontResource( void )
+{
+    Atom actualType;
+    int actualFormat;
+    unsigned long nitems, leftover;
+    unsigned char *data = NULL;
+    XrmDatabase db;
+    char *type = NULL;
+    XrmValue value;
+    const char *font;
+    size_t len;
+
+    if (XGetWindowProperty(smGD.display, RootWindow(smGD.display, 0),
+                           XA_RESOURCE_MANAGER, 0L, 100000000L, False,
+                           XA_STRING, &actualType, &actualFormat, &nitems,
+                           &leftover, &data) != Success || data == NULL)
+        return;
+    db = XrmGetStringDatabase((char *) data);
+    XFree(data);
+    if (db == NULL)
+        return;
+
+    /* what a plain Xt application gets for its font */
+    if (XrmGetResource(db, "app.font", "App.Font", &type, &value) &&
+        value.addr != NULL &&
+        (font = (const char *) value.addr,
+         strncmp(font, "-dt-interface ", 14) == 0) &&
+        (len = strlen(font)) > 4 && len < 512 &&
+        strcmp(font + len - 4, "-*-*") == 0)
+    {
+        char res[600];
+
+        (void) snprintf(res, sizeof(res), "*Font: %.*siso8859-1\n",
+                        (int) (len - 3), font);
+        _DtAddToResource(smGD.display, res);
+    }
+    XrmDestroyDatabase(db);
+}
+
+
+/*************************************<->*************************************
+ *
  *  RestoreIndependentResources ()
  *
  *

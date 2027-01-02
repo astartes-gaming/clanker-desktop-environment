@@ -38,7 +38,7 @@ XCOMM if WIDTH > 1175
   *systemFont:            -dt-interface system-medium-r-normal-m*-*-*-*-*-*-*-*-*:
   *userFont:              -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*:
   *DtEditor*textFontList: -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*:
-  *Font:                  -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*
+  *Font:                  -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-iso8859-1
   *FontSet:               -dt-interface user-medium-r-normal-m*-*-*-*-*-*-*-*-*
 XCOMM else
 XCOMM if WIDTH < 851
@@ -54,7 +54,7 @@ XCOMM if WIDTH < 851
   *systemFont:            -dt-interface system-medium-r-normal-xs*-*-*-*-*-*-*-*-*:
   *userFont:              -dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*:
   *DtEditor*textFontList: -dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*:
-  *Font:                  -dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*
+  *Font:                  -dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-iso8859-1
   *FontSet:               -dt-interface user-medium-r-normal-xs*-*-*-*-*-*-*-*-*
 XCOMM else
 !###
@@ -69,7 +69,7 @@ XCOMM else
   *systemFont:            -dt-interface system-medium-r-normal-s*-*-*-*-*-*-*-*-*:
   *userFont:              -dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*:
   *DtEditor*textFontList: -dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*:
-  *Font:                  -dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*
+  *Font:                  -dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-iso8859-1
   *FontSet:               -dt-interface user-medium-r-normal-s*-*-*-*-*-*-*-*-*
 XCOMM endif
 XCOMM endif
