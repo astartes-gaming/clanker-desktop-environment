@@ -48,6 +48,7 @@
 
 #include <X11/Intrinsic.h>
 #include <Xm/Xm.h>
+#include <Xm/ColorObjP.h>	/* XmeGetColorObjData */
 
 #include "Main.h"
 #include "ColorMain.h"
@@ -59,10 +60,21 @@
 
 typedef struct { int r, g, b; } Rgb;
 
+/*
+ * The roles follow Motif's color object (ColorObj.c, UpdateXrm), which
+ * colors every Motif application under CDE: windows in the primary
+ * color set, dialogs and menus (menu bars included) in the secondary
+ * set, text fields, lists and terminals in the text set, and the
+ * keyboard focus in the active set.  Lists and text show selections in
+ * reversed colors (Motif's default select color).
+ */
 typedef struct {
     Rgb bg, fg, ts, bs, sc;	/* primary color set: windows, buttons */
-    Rgb base, text;		/* text fields, lists (primary select color) */
-    Rgb sel_bg, sel_fg;		/* active color set: selection, accent */
+    Rgb sec_bg, sec_fg, sec_ts, sec_bs, sec_sc;	/* secondary: dialogs, menus */
+    Rgb sec_dis;		/* insensitive text in dialogs and menus */
+    Rgb base, text;		/* text color set: text fields, lists */
+    Rgb sel_bg, sel_fg;		/* selections: the text set reversed */
+    Rgb acc_bg, acc_fg;		/* active color set: focus, accent */
     Rgb dis;			/* insensitive text */
     Rgb mid, midlight;		/* Qt bevel helpers */
     Rgb alt_base, placeholder;
@@ -112,42 +124,83 @@ valid_index(palette *p, int i)
 }
 
 /*
- * Which color sets are the windows' (primary) and the selection's
- * (active title, Motif's select color).  They are the color server's
- * (dtsession's) choice, the same for every palette; a palette picked
- * in the Color dialog's list does not carry them on displays without
- * dynamic colors (every TrueColor one), so ask the color server, as the
- * dialog does for the palette it starts with (AllocatePaletteCells).
+ * Which color sets are the windows' (primary), the dialogs' and menus'
+ * (secondary), the text fields' (text) and the keyboard focus's
+ * (active).  They are the color server's (dtsession's) choice, the
+ * same for every palette; a palette picked in the Color dialog's list
+ * does not carry them on displays without dynamic colors (every
+ * TrueColor one), so ask the color object, as the dialog does for the
+ * palette it starts with (AllocatePaletteCells).
+ *
+ * The answers number the color server's eight sets.  With fewer colors
+ * (Settings > Color > Number Of Colors) the palette has only 4 or 2
+ * sets, and the server shows palette set colormapping[i] as its set i
+ * (dtsession's convert_pixel_set): map them the same way, or the
+ * windows would get the active title's colors.
  */
+static int
+palette_set(int colorUse, int id)
+{
+    static const int colormapping[4][XmCO_MAX_NUM_COLORS] = {
+	{0, 1, 2, 3, 4, 5, 6, 7},	/* XmCO_HIGH_COLOR */
+	{0, 1, 2, 3, 1, 1, 2, 1},	/* XmCO_MEDIUM_COLOR */
+	{0, 1, 1, 1, 1, 1, 1, 1},	/* XmCO_LOW_COLOR */
+	{0, 1, 1, 1, 1, 1, 1, 1}	/* XmCO_BLACK_WHITE */
+    };
+    int row;
+
+    if (id < 0 || id >= XmCO_MAX_NUM_COLORS)
+	return id;
+    switch (colorUse) {
+    case XmCO_MEDIUM_COLOR: row = 1; break;
+    case XmCO_LOW_COLOR:    row = 2; break;
+    case XmCO_BLACK_WHITE:  row = 3; break;
+    default:                row = 0; break;
+    }
+    return colormapping[row][id];
+}
+
 static void
-color_roles(palette *p, int *pri, int *act)
+color_roles(palette *p, int *pri, int *sec, int *txt, int *act)
 {
     int        colorUse;
-    short      active, inactive, primary, secondary;
+    short      active, inactive, primary, secondary, text;
     XmPixelSet pixels[XmCO_MAX_NUM_COLORS];
 
     *pri = p->primary;
+    *sec = p->secondary;
+    *txt = 3;			/* Motif's default textColorSetId, 4 */
     *act = p->active;
     if (style.display != NULL &&
-	XmeGetPixelData(style.screenNum, &colorUse, pixels,
-			&active, &inactive, &primary, &secondary)) {
-	*pri = primary;
-	*act = active;
+	XmeGetColorObjData(ScreenOfDisplay(style.display, style.screenNum),
+			   &colorUse, pixels,
+			   XmCO_MAX_NUM_COLORS, &active, &inactive,
+			   &primary, &secondary, &text)) {
+	*pri = palette_set(colorUse, primary);
+	*sec = palette_set(colorUse, secondary);
+	*txt = palette_set(colorUse, text);
+	*act = palette_set(colorUse, active);
     }
 }
 
 static void
 make_scheme(palette *p, Scheme *s)
 {
-    int pri, act;
-    ColorSet *P, *A;
+    int pri, sec, txt, act;
+    ColorSet *P, *S, *T, *A;
 
-    color_roles(p, &pri, &act);
+    color_roles(p, &pri, &sec, &txt, &act);
     if (!valid_index(p, pri))
 	pri = 0;
+    if (!valid_index(p, sec))
+	sec = pri;
+    if (!valid_index(p, txt))
+	txt = pri;
     if (!valid_index(p, act))
 	act = pri;
     P = &p->color[pri];
+    S = &p->color[sec];
+    T = &p->color[txt];
     A = &p->color[act];
 
     s->bg   = rgb_of(&P->bg);
@@ -155,13 +208,19 @@ make_scheme(palette *p, Scheme *s)
     s->ts   = rgb_of(&P->ts);
     s->bs   = rgb_of(&P->bs);
     s->sc   = rgb_of(&P->sc);
-    /* Like Motif under CDE (see dtterm's backgroundIsSelect), text
-     * fields and lists use the primary set's select color. */
-    s->base = rgb_of(&P->sc);
-    s->text = rgb_of(&P->fg);
-    s->sel_bg = rgb_of(&A->bg);
-    s->sel_fg = rgb_of(&A->fg);
+    s->sec_bg = rgb_of(&S->bg);
+    s->sec_fg = rgb_of(&S->fg);
+    s->sec_ts = rgb_of(&S->ts);
+    s->sec_bs = rgb_of(&S->bs);
+    s->sec_sc = rgb_of(&S->sc);
+    s->base = rgb_of(&T->bg);
+    s->text = rgb_of(&T->fg);
+    s->sel_bg = s->text;
+    s->sel_fg = s->base;
+    s->acc_bg = rgb_of(&A->bg);
+    s->acc_fg = rgb_of(&A->fg);
     s->dis  = mix(s->fg, s->bg, 55);
+    s->sec_dis = mix(s->sec_fg, s->sec_bg, 55);
     s->mid  = mix(s->bg, s->bs, 50);
     s->midlight = mix(s->bg, s->ts, 50);
     s->alt_base = mix(s->base, s->bs, 8);
@@ -268,6 +327,9 @@ lookup_color(Scheme *s, const char *name, size_t len)
     C("base", base); C("text", text); C("sel_bg", sel_bg);
     C("sel_fg", sel_fg); C("dis", dis); C("mid", mid);
     C("midlight", midlight); C("alt_base", alt_base);
+    C("sec_bg", sec_bg); C("sec_fg", sec_fg); C("sec_ts", sec_ts);
+    C("sec_bs", sec_bs); C("sec_sc", sec_sc); C("sec_dis", sec_dis);
+    C("acc_bg", acc_bg); C("acc_fg", acc_fg);
     C("placeholder", placeholder);
 #undef C
     return NULL;
@@ -346,14 +408,21 @@ static const char *const gtkrc_lines[] = {
     "    text[INSENSITIVE] = \"%{dis}\"",
     "}",
     "",
-    "style \"cde-menuitem\" = \"cde-default\"",
+    "# menu bars and menus in the secondary color set, as in Motif",
+    "style \"cde-menu\" = \"cde-default\"",
     "{",
-    "    bg[PRELIGHT] = \"%{bg}\"",
-    "    fg[PRELIGHT] = \"%{fg}\"",
+    "    bg[NORMAL]        = \"%{sec_bg}\"",
+    "    bg[PRELIGHT]      = \"%{sec_sc}\"",
+    "    bg[INSENSITIVE]   = \"%{sec_bg}\"",
+    "    fg[NORMAL]        = \"%{sec_fg}\"",
+    "    fg[PRELIGHT]      = \"%{sec_fg}\"",
+    "    fg[INSENSITIVE]   = \"%{sec_dis}\"",
+    "    text[NORMAL]      = \"%{sec_fg}\"",
+    "    text[PRELIGHT]    = \"%{sec_fg}\"",
     "}",
     "",
     "class \"GtkWidget\" style \"cde-default\"",
-    "widget_class \"*MenuItem*\" style \"cde-menuitem\"",
+    "widget_class \"*Menu*\" style \"cde-menu\"",
     NULL
 };
 
@@ -367,11 +436,17 @@ emit_gtkrc(FILE *f, Scheme *s, const char *unused)
 /* ------------------------------------------------------------------ */
 /* GTK 3 / GTK 4                                                      */
 
-/* Raised (outset) and sunken (inset) Motif bevels as CSS borders. */
-#define RAISED	"border: 2px solid; border-color: @cde_ts @cde_bs @cde_bs @cde_ts;" \
+/* Raised (outset) and sunken (inset) Motif bevels as CSS borders, one
+ * pixel wide as CDE draws them (*enableThinThickness in sys.resources). */
+#define RAISED	"border: 1px solid; border-color: @cde_ts @cde_bs @cde_bs @cde_ts;" \
 		" border-radius: 0; box-shadow: none;"
-#define SUNKEN	"border: 2px solid; border-color: @cde_bs @cde_ts @cde_ts @cde_bs;" \
+#define SUNKEN	"border: 1px solid; border-color: @cde_bs @cde_ts @cde_ts @cde_bs;" \
 		" border-radius: 0; box-shadow: none;"
+/* The same in the secondary color set (dialogs, menus) */
+#define RAISED2	"border: 1px solid; border-color: @cde_sec_ts @cde_sec_bs @cde_sec_bs" \
+		" @cde_sec_ts; border-radius: 0; box-shadow: none;"
+#define SUNKEN2	"border: 1px solid; border-color: @cde_sec_bs @cde_sec_ts @cde_sec_ts" \
+		" @cde_sec_bs; border-radius: 0; box-shadow: none;"
 
 /* GTK's built-in theme gives sane metrics for every widget; the CDE
  * look is layered on top.  GTK 3 calls it Adwaita, GTK 4 "Default". */
@@ -397,6 +472,14 @@ static const char *const gtk_css_lines[] = {
     "@define-color cde_sel_bg %{sel_bg};",
     "@define-color cde_sel_fg %{sel_fg};",
     "@define-color cde_dis %{dis};",
+    "@define-color cde_sec_bg %{sec_bg};",
+    "@define-color cde_sec_fg %{sec_fg};",
+    "@define-color cde_sec_ts %{sec_ts};",
+    "@define-color cde_sec_bs %{sec_bs};",
+    "@define-color cde_sec_sc %{sec_sc};",
+    "@define-color cde_sec_dis %{sec_dis};",
+    "@define-color cde_acc_bg %{acc_bg};",
+    "@define-color cde_acc_fg %{acc_fg};",
     "",
     "/* Named colors that applications and libadwaita look up */",
     "@define-color theme_bg_color @cde_bg;",
@@ -412,15 +495,15 @@ static const char *const gtk_css_lines[] = {
     "@define-color window_fg_color @cde_fg;",
     "@define-color view_bg_color @cde_base;",
     "@define-color view_fg_color @cde_text;",
-    "@define-color accent_bg_color @cde_sel_bg;",
-    "@define-color accent_fg_color @cde_sel_fg;",
-    "@define-color accent_color @cde_sel_bg;",
+    "@define-color accent_bg_color @cde_acc_bg;",
+    "@define-color accent_fg_color @cde_acc_fg;",
+    "@define-color accent_color @cde_acc_bg;",
     "@define-color headerbar_bg_color @cde_bg;",
     "@define-color headerbar_fg_color @cde_fg;",
-    "@define-color popover_bg_color @cde_bg;",
-    "@define-color popover_fg_color @cde_fg;",
-    "@define-color dialog_bg_color @cde_bg;",
-    "@define-color dialog_fg_color @cde_fg;",
+    "@define-color popover_bg_color @cde_sec_bg;",
+    "@define-color popover_fg_color @cde_sec_fg;",
+    "@define-color dialog_bg_color @cde_sec_bg;",
+    "@define-color dialog_fg_color @cde_sec_fg;",
     "@define-color card_bg_color @cde_base;",
     "@define-color card_fg_color @cde_text;",
     "@define-color sidebar_bg_color @cde_bg;",
@@ -556,6 +639,82 @@ static const char *const gtk_css_lines[] = {
     "  border: 1px solid @cde_fg; border-radius: 0; box-shadow: none;",
     "}",
     "tooltip * { color: @cde_text; }",
+    "",
+    "/* Motif's color sets (see Scheme): accents in the active set ... */",
+    "switch:checked, progressbar progress, scale highlight,",
+    "scale trough highlight, levelbar block.filled {",
+    "  background-color: @cde_acc_bg;",
+    "}",
+    "/* ... dialogs, menu bars and menus in the secondary set ... */",
+    "dialog, dialog.background, messagedialog, messagedialog.background,",
+    "window.dialog, window.dialog.background, window.dialog > contents,",
+    "menubar, menu, .menu, .context-menu, popover, popover > contents,",
+    "popover.menu, popover.menu > contents {",
+    "  background-color: @cde_sec_bg; background-image: none; color: @cde_sec_fg;",
+    "}",
+    "menu, .menu, .context-menu, popover.menu, popover.menu > contents {",
+    "  padding: 2px; " RAISED2,
+    "}",
+    "/* the panes of dialogs (a file chooser's places, its action area) */",
+    "dialog .background, dialog .sidebar, dialog placessidebar, dialog stacksidebar,",
+    "dialog actionbar, dialog toolbar, dialog notebook > header,",
+    "dialog notebook > stack, window.dialog .sidebar, window.dialog actionbar,",
+    "window.dialog toolbar, window.dialog notebook > header,",
+    "window.dialog notebook > stack {",
+    "  background-color: @cde_sec_bg; background-image: none; color: @cde_sec_fg;",
+    "}",
+    "menubar > menuitem, menu menuitem, .menu menuitem, popover.menu modelbutton,",
+    "menubar > menuitem label, menu menuitem label, .menu menuitem label,",
+    "popover.menu modelbutton label, menu accelerator, popover accelerator {",
+    "  color: @cde_sec_fg;",
+    "}",
+    "dialog *:disabled, messagedialog *:disabled, window.dialog *:disabled,",
+    "menu *:disabled, .menu *:disabled, popover *:disabled,",
+    "menu menuitem:disabled, popover.menu modelbutton:disabled {",
+    "  color: @cde_sec_dis;",
+    "}",
+    "dialog button, messagedialog button, window.dialog button, popover button,",
+    "messagedialog .dialog-action-area button, dialog treeview.view header button,",
+    "window.dialog columnview > header > button {",
+    "  background-color: @cde_sec_bg; color: @cde_sec_fg; " RAISED2,
+    "}",
+    "dialog button:hover, messagedialog button:hover, window.dialog button:hover,",
+    "popover button:hover {",
+    "  background-color: shade(@cde_sec_bg, 1.04);",
+    "}",
+    "dialog button:active, dialog button:checked, messagedialog button:active,",
+    "window.dialog button:active, window.dialog button:checked,",
+    "popover button:active, popover button:checked {",
+    "  background-color: @cde_sec_sc; " SUNKEN2,
+    "}",
+    "dialog button.flat, window.dialog button.flat, popover button.flat {",
+    "  background-color: transparent; border-color: transparent;",
+    "}",
+    "dialog separator, window.dialog separator, menubar separator,",
+    "menu separator, .menu separator, popover separator.horizontal {",
+    "  border-top-color: @cde_sec_bs; border-bottom-color: @cde_sec_ts;",
+    "}",
+    "/* ... the highlighted menu item etched in, in the select color, as",
+    " * CDE's Motif draws it (*enableEtchedInMenu) */",
+    "menu menuitem, .menu menuitem, menubar > menuitem, popover.menu modelbutton {",
+    "  border: 1px solid transparent; border-radius: 0;",
+    "}",
+    "menu menuitem:hover, .menu menuitem:hover, menubar > menuitem:hover,",
+    "popover.menu modelbutton:hover, popover.menu modelbutton:selected {",
+    "  background-color: @cde_sec_sc; background-image: none; color: @cde_sec_fg;",
+    "  " SUNKEN2,
+    "}",
+    "/* Adwaita's white text on selections, unreadable on reversed ones */",
+    "label:selected, placessidebar row:selected, placessidebar row:selected label,",
+    "row:selected button.flat, row:selected button.sidebar-button,",
+    "treeview.view check:selected, treeview.view radio:selected,",
+    "modelbutton.flat:selected, .menuitem.button.flat:selected, calendar:selected {",
+    "  color: @cde_sel_fg;",
+    "}",
+    "/* ... and the keyboard focus of text fields in the active set */",
+    "entry:focus, entry:focus-within, spinbutton:focus-within {",
+    "  box-shadow: inset 0 0 0 1px @cde_acc_bg;",
+    "}",
     NULL
 };
 
@@ -792,11 +951,44 @@ emit_qt_colors(FILE *f, Scheme *s, const char *unused)
     emit_template(f, s, qt_color_lines);
 }
 
-/* Motif-style etched separators in menus and tool bars, as in GTK. */
+/*
+ * Menu bars and menus in the secondary color set with the highlighted
+ * item etched in, and Motif-style etched separators in menus and tool
+ * bars, as in GTK.
+ */
 static const char *const qss_lines[] = {
     "/* Generated by dtstyle from the current CDE palette (Settings > Color). */",
+    "QMenuBar { background-color: %{sec_bg}; color: %{sec_fg}; }",
+    "QMenuBar::item { background: transparent; padding: 3px 7px;"
+	" border: 1px solid transparent; }",
+    "QMenuBar::item:selected, QMenuBar::item:pressed {"
+	" background-color: %{sec_sc}; color: %{sec_fg};"
+	" border-color: %{sec_bs} %{sec_ts} %{sec_ts} %{sec_bs}; }",
+    "QMenu { background-color: %{sec_bg}; color: %{sec_fg}; padding: 2px;"
+	" border: 1px solid; border-color: %{sec_ts} %{sec_bs} %{sec_bs} %{sec_ts}; }",
+    "QMenu::item { padding: 3px 18px 3px 22px; border: 1px solid transparent; }",
+    "QMenu::item:selected { background-color: %{sec_sc}; color: %{sec_fg};"
+	" border-color: %{sec_bs} %{sec_ts} %{sec_ts} %{sec_bs}; }",
+    "QMenu::item:disabled { color: %{sec_dis}; }",
+    "QDialog, QMessageBox, QInputDialog, QProgressDialog {"
+	" background-color: %{sec_bg}; color: %{sec_fg}; }",
+    "QDialog QLabel, QDialog QCheckBox, QDialog QRadioButton, QDialog QGroupBox,"
+	" QMessageBox QLabel { color: %{sec_fg}; }",
+    "QDialog QLabel:disabled, QDialog QCheckBox:disabled,"
+	" QDialog QRadioButton:disabled { color: %{sec_dis}; }",
+    "QDialog QPushButton, QMessageBox QPushButton {"
+	" background-color: %{sec_bg}; color: %{sec_fg}; padding: 4px 12px;"
+	" min-width: 60px; border: 1px solid;"
+	" border-color: %{sec_ts} %{sec_bs} %{sec_bs} %{sec_ts}; }",
+    "QDialog QPushButton:pressed, QMessageBox QPushButton:pressed,"
+	" QDialog QPushButton:checked { background-color: %{sec_sc};"
+	" border-color: %{sec_bs} %{sec_ts} %{sec_ts} %{sec_bs}; }",
+    "QDialog QPushButton:focus, QMessageBox QPushButton:focus {"
+	" outline: 1px solid %{acc_bg}; }",
+    "QDialog QPushButton:disabled, QMessageBox QPushButton:disabled {"
+	" color: %{sec_dis}; }",
     "QMenu::separator { height: 0px; margin: 3px 0px;"
-	" border-top: 1px solid %{bs}; border-bottom: 1px solid %{ts}; }",
+	" border-top: 1px solid %{sec_bs}; border-bottom: 1px solid %{sec_ts}; }",
     "QToolBar::separator:horizontal { width: 0px; margin: 3px 2px;"
 	" border-left: 1px solid %{bs}; border-right: 1px solid %{ts}; }",
     "QToolBar::separator:vertical { height: 0px; margin: 2px 3px;"
@@ -883,13 +1075,13 @@ write_qt(Scheme *s, const char *tool)
     "BackgroundAlternate=%{rgb:" alt "}", \
     "ForegroundNormal=%{rgb:" fg "}", \
     "ForegroundInactive=%{rgb:" inact "}", \
-    "ForegroundActive=%{rgb:sel_bg}", \
+    "ForegroundActive=%{rgb:acc_bg}", \
     "ForegroundLink=0,0,238", \
     "ForegroundVisited=85,26,139", \
     "ForegroundNegative=191,3,3", \
     "ForegroundNeutral=176,128,0", \
     "ForegroundPositive=0,110,40", \
-    "DecorationFocus=%{rgb:sel_bg}", \
+    "DecorationFocus=%{rgb:acc_bg}", \
     "DecorationHover=%{rgb:bs}", \
     ""
 
@@ -921,13 +1113,13 @@ static const char *const kde_color_lines[] = {
     "ForegroundNegative=191,3,3",
     "ForegroundNeutral=176,128,0",
     "ForegroundPositive=0,110,40",
-    "DecorationFocus=%{rgb:sel_bg}",
-    "DecorationHover=%{rgb:sel_bg}",
+    "DecorationFocus=%{rgb:acc_bg}",
+    "DecorationHover=%{rgb:acc_bg}",
     "",
     "[WM]",
-    "activeBackground=%{rgb:sel_bg}",
-    "activeForeground=%{rgb:sel_fg}",
-    "activeBlend=%{rgb:sel_bg}",
+    "activeBackground=%{rgb:acc_bg}",
+    "activeForeground=%{rgb:acc_fg}",
+    "activeBlend=%{rgb:acc_bg}",
     "inactiveBackground=%{rgb:bg}",
     "inactiveForeground=%{rgb:fg}",
     "inactiveBlend=%{rgb:bg}",
