@@ -147,8 +147,11 @@ void MotifThread::Halt()
    if (pid != -1)
     {
       pid_t w;
-      while ((w = wait(&status)) != pid && w != -1);
-      status = (status >> 8) & 0xFF;
+      // this child only: wait() could reap one that Invoke waits for
+      do
+         w = waitpid(pid, &status, 0);
+      while (w == -1 && errno == EINTR);
+      status = (w == pid) ? (status >> 8) & 0xFF : 0;
     }
    else
       status = 0;
