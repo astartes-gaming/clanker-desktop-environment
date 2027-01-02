@@ -964,7 +964,7 @@ set_timezone(char *tzname)
 		else
 			perror("unsetenv");
 	} else {
-		sprintf(tzenv, "TZ=%s", tzname);
+		snprintf(tzenv, sizeof(tzenv), "TZ=%s", tzname);
 		putenv(tzenv);
 		tzset();
 	}
@@ -1007,7 +1007,12 @@ init_time(void)
 	_Xltimeparams localtime_buf;
 	_Xgtimeparams gmtime_buf;
 
-#if defined(SVR4)
+/* Only for old Solaris.  This file defines SVR4 on Linux too, where an
+ * unset TZ means /etc/localtime: rebuilding TZ from tzname[] and whole
+ * hours gave an invalid zone (read as UTC) for numeric abbreviations
+ * such as America/Santiago's "-04"/"-03", cut half-hour zones such as
+ * Asia/Kolkata, and gave every other zone the US daylight saving dates. */
+#if defined(SVR4) && defined(sun)
 	/* Fix for QAR 31607 */
 	tzset();
 	if (getenv("TZ") == NULL){
