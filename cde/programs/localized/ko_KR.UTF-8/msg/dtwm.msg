@@ -604,7 +604,7 @@ $ YOU DON'T NEED TO LOCALIZE MESSAGES 66 TO 68.
 68 단추 묶기 %s을(를) 찾을 수 없습니다. 내장된 단추 묶기를 사용합니다.
 
 $    This item renames the title of a window
-70 이름\\ 바꾸기\\.\\.\\. _a  f.rename
+70 이름\\ 바꾸기E\\.\\.\\. _E  f.rename
 
 $set 70
 $    THIS COMMENT FOR DTWM TEAM ONLY -- WmWinInfo.c --
