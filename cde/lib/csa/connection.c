@@ -36,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -49,6 +50,7 @@
 #include "convert2-4.h"
 #include "convert3-4.h"
 #include "rpccalls.h"
+#include "lutil.h"
 
 #define MAX_COUNT	40
 
@@ -799,6 +801,28 @@ get_new_client_handle(_DtCm_Connection *conn)
 }
 
 /*
+ * Does host name this machine?  Compares with gethostname(), with or
+ * without a domain on either side ("box" and "box.lan").
+ */
+static int
+is_this_host(const char *host)
+{
+	const char	*me = _DtCmGetLocalHost();
+	size_t		hl, ml;
+
+	if (host == NULL || me == NULL || *me == '\0')
+		return (0);
+	if (strcasecmp(host, "localhost") == 0 || strcasecmp(host, me) == 0)
+		return (1);
+	hl = strcspn(host, ".");
+	ml = strcspn(me, ".");
+	if (hl != ml || strncasecmp(host, me, hl) != 0)
+		return (0);
+	/* same first label: one of them has no domain */
+	return (host[hl] == '\0' || me[ml] == '\0');
+}
+
+/*
  * Get a client handle to a server that supports the highest
  * version between the given range.
  */
@@ -819,6 +843,14 @@ get_client_handle(
 
 	tv.tv_sec = 1;
 	tv.tv_usec = 0;
+
+	/* Clanker: rpc.cmsd answers only loopback callers (its systemd unit
+	 * also admits only loopback addresses), but rpcbind gives a client
+	 * that names this machine its network address, so such calls were
+	 * refused ("rpc.cmsd is not responding").  Reach this machine's
+	 * server over loopback; the calendar keeps its user@host name. */
+	if (is_this_host(host))
+		host = "localhost";
 
 	*clnt = NULL;
 	for (vers = vers_high; vers >= vers_low; vers--) {
