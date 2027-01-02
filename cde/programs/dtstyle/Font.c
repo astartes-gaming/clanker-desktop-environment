@@ -523,6 +523,22 @@ ButtonCB(
 		   len);
 
 	    /*
+	       *Font is one font for old X applications that draw 8-bit
+	       text: a wildcard charset lets the server pick any charset of
+	       the alias, often a 16-bit CJK font that draws no ASCII at
+	       all.  Ask for ISO 8859-1 instead.
+	    */
+	    if (len >= 4 && strcmp(fntstr + len - 4, "-*-*") == 0)
+	    {
+		char *latin = XtMalloc(len - 3 + sizeof("iso8859-1"));
+
+		memcpy(latin, fntstr, len - 3);
+		strcpy(latin + len - 3, "iso8859-1");
+		XtFree(fntstr);
+		fntstr = latin;
+	    }
+
+	    /*
 	      for *FontSet resource: if we got a font (instead of a font set)
 	      from the first entry, then wildcard its charset fields
 	     */
